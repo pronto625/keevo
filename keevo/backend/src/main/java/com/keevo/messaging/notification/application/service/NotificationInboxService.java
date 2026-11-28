@@ -46,6 +46,13 @@ public class NotificationInboxService implements NotificationInboxUseCase {
     }
 
     @Override
+    public void delete(String schema, UUID userId, UUID notificationId) {
+        if (inbox.delete(schema, notificationId, userId) == 0) {
+            throw new DomainException(ErrorCode.NOTIFICATION_NOT_FOUND, "Notification not found");
+        }
+    }
+
+    @Override
     public void markAllRead(String schema, UUID userId) {
         inbox.markAllRead(schema, userId);
     }

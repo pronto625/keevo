@@ -53,6 +53,12 @@ public interface ProductRepository {
      */
     List<Product> findAllActive();
 
+    /**
+     * Story P04 (parité V1) — archived products that were not merged into another one (a merged product is
+     * redirected, never restored), newest change first.
+     */
+    List<Product> findAllArchivedUnmerged();
+
     /** Story 21.8 — at most {@code limit} non-archived products matching {@code search} ({@code null} = all), by name. */
     List<Product> searchActive(String search, int limit);
     

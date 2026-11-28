@@ -10,6 +10,7 @@ import com.keevo.shared.module.RequiresEntitlement;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -83,6 +84,18 @@ public class NotificationController {
     @PatchMapping("/read-all")
     public ResponseEntity<Void> markAllRead() {
         inbox.markAllRead(TenantContext.getCurrentTenant(), CurrentActor.actorId());
+        return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * Story P04 (parité V1) — DELETE /api/v1/notifications/{id}: removes one of my notifications (204); another
+     * user's or an unknown one → 404 {@code NOTIFICATION_NOT_FOUND}.
+     */
+    @Operation(summary = "Delete one of my notifications")
+    @RequiresEntitlement("messaging")
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(@PathVariable UUID id) {
+        inbox.delete(TenantContext.getCurrentTenant(), CurrentActor.actorId(), id);
         return ResponseEntity.noContent().build();
     }
 }

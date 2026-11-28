@@ -235,6 +235,37 @@ class ProductControllerTest {
     }
 
     @Test
+    @DisplayName("P04: GET /products?archived=true (owner / manager) lists the archived, non-merged products")
+    void listArchived_ownerAndManager() throws Exception {
+        for (String role : new String[]{"OWNER", "MANAGER"}) {
+            org.mockito.Mockito.reset(productRepository);
+            when(productRepository.findAllArchivedUnmerged()).thenReturn(List.of(sampleProduct));
+            mockMvcAs(role).perform(get("/api/v1/products").param("archived", "true"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data[0].name").value("Test Product"));
+            verify(productRepository).findAllArchivedUnmerged();
+            verify(productRepository, never()).findAllActive();
+        }
+    }
+
+    @Test
+    @DisplayName("P04: GET /products?archived=true by an employee → 403, nothing read")
+    void listArchived_employeeRefused() throws Exception {
+        mockMvcAs("EMPLOYEE").perform(get("/api/v1/products").param("archived", "true"))
+                .andExpect(status().isForbidden());
+        verify(productRepository, never()).findAllArchivedUnmerged();
+    }
+
+    @Test
+    @DisplayName("P04: archived=false keeps the unchanged list (non-archived, drafts included)")
+    void listArchived_falseUnchanged() throws Exception {
+        when(productRepository.findAllActive()).thenReturn(List.of(sampleProduct));
+        mockMvcAs("EMPLOYEE").perform(get("/api/v1/products").param("archived", "false"))
+                .andExpect(status().isOk());
+        verify(productRepository).findAllActive();
+    }
+
+    @Test
     @DisplayName("GET /api/v1/products/{id} should return product details")
     @WithMockUser
     void should_return_product_details() throws Exception {

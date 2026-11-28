@@ -56,6 +56,13 @@ public class ProductRepositoryAdapter implements ProductRepository {
     }
 
     @Override
+    public List<Product> findAllArchivedUnmerged() {
+        return springRepository.findAllArchivedUnmerged().stream()
+                .map(this::toDomain)
+                .toList();
+    }
+
+    @Override
     public List<Product> searchActive(String search, int limit) {
         org.springframework.data.domain.Pageable page = org.springframework.data.domain.PageRequest.of(0,
                 Math.max(1, limit));

@@ -46,11 +46,28 @@ public interface SyncUseCase {
      *                 fail closed ({@link PullScope#NONE}: store-specific datasets empty).
      * @param deviceId the pulling device ({@code X-Device-Id}), null when unknown: the device's last pulled scope
      *                 is remembered so a scope change re-seeds the device (Story 16.13); none without a device
+     * @param entities Story P04 — the entity keys asked ({@code ?entities=sales}), {@code null} = every entity. A
+     *                 partial pull never commits the device's scope (only a full pull does)
      */
     record PullCommand(UUID actorId, String tenantId, Instant since, String cursor, boolean owner,
-                       PullScope scope, String deviceId) {
+                       PullScope scope, String deviceId, java.util.Set<String> entities) {
         public PullCommand {
             if (scope == null) scope = PullScope.NONE;
+            entities = entities == null || entities.isEmpty() ? null : java.util.Set.copyOf(entities);
+        }
+
+        /** Every entity (unchanged pull). */
+        public PullCommand(UUID actorId, String tenantId, Instant since, String cursor, boolean owner,
+                           PullScope scope, String deviceId) {
+            this(actorId, tenantId, since, cursor, owner, scope, deviceId, null);
+        }
+
+        /**
+         * Story P04 (parité V1) — true when this pull asked for a subset of entity keys ({@code ?entities=}) and
+         * {@code key} is not in it: that provider is not run.
+         */
+        public boolean skips(String key) {
+            return entities != null && !entities.contains(key);
         }
 
         public PullCommand(UUID actorId, String tenantId, Instant since, String cursor, boolean owner) {

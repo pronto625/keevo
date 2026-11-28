@@ -28,6 +28,9 @@ public interface NotificationInboxRepository {
     /** Sets {@code read_at} on the user's unread row; 0 when already read, of another user or unknown. */
     int markRead(String schema, UUID id, UUID userId);
 
+    /** Story P04 — deletes the user's own row; 0 when of another user or unknown. */
+    int delete(String schema, UUID id, UUID userId);
+
     /** True when the row exists and belongs to the user. */
     boolean exists(String schema, UUID id, UUID userId);
 

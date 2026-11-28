@@ -94,6 +94,11 @@ public class JdbcNotificationInboxAdapter implements NotificationInboxRepository
     }
 
     @Override
+    public int delete(String schema, UUID id, UUID userId) {
+        return jdbc.update("DELETE FROM " + table(schema) + " WHERE id = ? AND user_id = ?", id, userId);
+    }
+
+    @Override
     public boolean exists(String schema, UUID id, UUID userId) {
         Boolean found = jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM " + table(schema)
                 + " WHERE id = ? AND user_id = ?)", Boolean.class, id, userId);

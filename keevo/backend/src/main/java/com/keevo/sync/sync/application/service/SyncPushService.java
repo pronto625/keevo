@@ -685,6 +685,11 @@ public class SyncPushService implements SyncUseCase {
         for (DeltaEntityProvider provider : deltaProviders) {
             String key = provider.entityKey();
             List<Map<String, Object>> rows = List.of();
+            if (command.skips(key)) {
+                // Story P04 — partial pull (?entities=): the provider is not run and its key not sent.
+                state.positions().put(key, PullCursor.DONE);
+                continue;
+            }
             if (provider.ownerOnly() && !command.owner()) {
                 // Story v1s-18-7 — owner-only delta: never queried for other roles (FR98).
                 state.positions().put(key, PullCursor.DONE);
@@ -732,8 +737,9 @@ public class SyncPushService implements SyncUseCase {
             }
         }
 
-        if (!hasMore && !state.failed() && state.remember()) {
+        if (!hasMore && !state.failed() && state.remember() && command.entities() == null) {
             // Only a completed pull commits the scope: an interrupted or failed one re-seeds again next time.
+            // Story P04 — a partial pull (?entities=) never does: the other entities were not re-seeded.
             rememberScope(command, scope);
         }
 

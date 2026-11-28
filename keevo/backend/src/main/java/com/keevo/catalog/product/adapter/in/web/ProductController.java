@@ -159,12 +159,24 @@ public class ProductController {
     /**
      * List all active products
      * GET /api/v1/products
+     *
+     * <p>Story P04 (parité V1) — {@code ?archived=true} lists the archived, non-merged products instead (V1 tab
+     * « Archivés », restored by UNARCHIVE_PRODUCT); OWNER / MANAGER only (another role → 403). Absent / false =
+     * unchanged (non-archived, drafts included).
      */
     @RequiresEntitlement(value = "catalog", access = RequiresEntitlement.Access.READ)
     @GetMapping
     public ResponseEntity<ApiResponseWrapper<List<ProductResponseDto>>> listProducts(
-            @RequestParam(name = "storeId", required = false) UUID storeId) {
-        List<Product> products = productRepository.findAllActive();
+            @RequestParam(name = "storeId", required = false) UUID storeId,
+            @RequestParam(name = "archived", required = false) Boolean archived) {
+        boolean archivedOnly = Boolean.TRUE.equals(archived);
+        if (archivedOnly && !CurrentActor.isOwner() && !CurrentActor.isManager()) {
+            throw com.keevo.shared.domain.exception.DomainException.userFacing(
+                    com.keevo.shared.domain.exception.ErrorCode.FORBIDDEN,
+                    "Seuls le propriétaire et le gérant voient les produits archivés.");
+        }
+        List<Product> products = archivedOnly ? productRepository.findAllArchivedUnmerged()
+                : productRepository.findAllActive();
         boolean purchasePriceVisible = purchasePrices.currentActorCanView(); // once for the whole list
         // Story 22.19 (D19, D20) — one grouped query each: the photo flags, and the stock of ?storeId= when asked
         List<UUID> ids = products.stream().map(Product::getId).toList();

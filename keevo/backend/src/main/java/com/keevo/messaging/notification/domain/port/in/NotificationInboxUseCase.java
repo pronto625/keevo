@@ -23,6 +23,14 @@ public interface NotificationInboxUseCase {
 
     void markAllRead(String schema, UUID userId);
 
+    /**
+     * Story P04 (parité V1) — deletes one of the user's notifications.
+     *
+     * @throws com.keevo.shared.domain.exception.DomainException {@code NOTIFICATION_NOT_FOUND} when unknown or of
+     *         another user (both answered the same)
+     */
+    void delete(String schema, UUID userId, UUID notificationId);
+
     record Page(List<InboxNotification> items, long totalElements) {
     }
 }

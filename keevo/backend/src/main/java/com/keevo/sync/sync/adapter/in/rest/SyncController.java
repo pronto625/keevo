@@ -196,7 +196,8 @@ public class SyncController {
                     "Omit 'since' for full sync (first-time). " +
                     "Response includes serverTimestamp as the cursor for next pull. " +
                     "When hasMore is true, call again with cursor=nextCursor and the same 'since' " +
-                    "before saving serverTimestamp.")
+                    "before saving serverTimestamp. Optional 'entities' (comma list, e.g. sales) limits the " +
+                    "pull to those entity keys (send it on every page).")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Delta entities returned"),
             @ApiResponse(responseCode = "401", description = "Missing or invalid authentication")
@@ -204,6 +205,7 @@ public class SyncController {
     public ResponseEntity<ApiResponseWrapper<SyncPullResponseDto>> pull(
             @RequestParam(required = false) String since,
             @RequestParam(required = false) String cursor,
+            @RequestParam(required = false) String entities,
             @RequestHeader(value = "X-Device-Id", required = false) String deviceId,
             HttpServletRequest httpRequest) {
 
@@ -231,9 +233,25 @@ public class SyncController {
                 new SyncUseCase.PullCommand(actorId, tenantId, sinceInstant,
                         cursor != null && !cursor.isBlank() ? cursor : null,
                         owner, withPermissions(pullScope(owner, actorId)),
-                        deviceId != null && !deviceId.isBlank() ? deviceId : null));
+                        deviceId != null && !deviceId.isBlank() ? deviceId : null,
+                        entityKeys(entities)));
 
         return ResponseEntity.ok(ApiResponseWrapper.ok(SyncPullResponseDto.from(result)));
+    }
+
+    /**
+     * Story P04 (parité V1) — {@code ?entities=sales,products}: the comma-separated entity keys asked (blank items
+     * ignored), {@code null} when absent or blank = every entity (unchanged). Every page of a partial pull sends the
+     * same list.
+     */
+    static java.util.Set<String> entityKeys(String entities) {
+        if (entities == null || entities.isBlank()) {
+            return null;
+        }
+        java.util.Set<String> keys = java.util.Arrays.stream(entities.split(","))
+                .map(String::trim).filter(k -> !k.isEmpty())
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+        return keys.isEmpty() ? null : keys;
     }
 
     /**
