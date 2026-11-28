@@ -2,16 +2,37 @@
 title: 'P03 — POS sales history and POS parity without the invoicing module (V1 companies)'
 type: 'feature'
 created: '2026-11-28'
-status: 'in-review'
+status: 'done'
 baseline_revision: 'c5400dc4173575379ab7a65392861eaa47df5b4a'
 backend_baseline_revision: '4a2e55bb97f453ef0255e41a2a5964778bc57a7d'
 review_loop_iteration: 0
-followup_review_recommended: false
+followup_review_recommended: true
 context:
   - '{project-root}/_bmad-output/planning-artifacts/parite-keevo-v1-bref/SPEC.md'
   - '{project-root}/_bmad-output/test-artifacts/parite-v1-bref-2026-11-28/lot-B-caisse.md'
 warnings: ['multiple-goals', 'oversized']
-deferred: []
+deferred:
+  - summary: >-
+      Sales mirror IO paths (writeSaleRows, bridged POS-row cleanup in syncInvoices, recordAcceptedSale) have no automated test.
+    evidence: |-
+      Only the pure planMirror/saleToRow are tested; the repo has no WatermelonDB harness. Routed to mp04-parite-restante (Part P09) (local store and sync).
+    location: >-
+      lib/database/sync.ts writeSaleRows, syncInvoices
+    severity: medium
+  - summary: >-
+      Sales mirror pages /sales/history by offset on a non-unique sort instead of the existing keyset delta.
+    evidence: |-
+      GetSalesHistoryService sorts on occurredAt only; SaleDeltaProvider (updated_at + id keyset, idx_sales_store_employee_sync) already serves deltas. A sale inserted while paging can be skipped until the next refresh. Routed to mp04-parite-restante (Part P09).
+    location: >-
+      lib/database/sync.ts syncSales / fetchSalesPage
+    severity: medium
+  - summary: >-
+      Local invoices table (with mirrored POS rows) is observed whole by several consumers, without bounded queries or pruning.
+    evidence: |-
+      useLocalInvoices feeds dashboard (3 consumers), POS best sellers and closure preview; bounded sale_date queries or one shared subscription would cut the work. Routed to mp04-parite-restante (Part P09).
+    location: >-
+      hooks/use-local-data.ts useLocalInvoices
+    severity: medium
 ---
 
 <intent-contract>
@@ -113,6 +134,71 @@ App (`/var/tmp/keevo-e2e/bref-parite`):
 
 ## Review Triage Log
 
+### 2026-11-28 — Review pass
+- verdicts: 61 findings — high 0, medium 28, low 25, false 8, maybe-false 0 (5 layers: blind 17, edge 17, verification 10, intent 8, NFR11 9)
+- findings:
+  - `[medium]` `[patch]` Blind: unknown module list treated as "invoicing off" → local automatic invoices destroyed, /invoices skipped — `isInvoicingActive` returns undefined when unknown; unknown = previous behaviour (invoices read, invoice wins in the mirror).
+  - `[false]` `[reject]` Blind: new sale recorded COMPLETED although the server may put it PENDING_VALIDATION — the app never sends `requestedStatus`; `RecordSaleService:84` defaults to COMPLETED.
+  - `[medium]` `[patch]` Blind: home figures now need the `pos` entitlement; an invoicing-only tenant (Documents path) silently lost server figures — `/invoices/stats` kept as server source when pos is inactive.
+  - `[medium]` `[patch]` Blind: closure preview counts unpaid invoices/quotes and card/transfer/no-method as cash — only revenue sales, cash only for `cash`; test added.
+  - `[low]` `[patch]` Blind: seller without STORE_SALES_VIEW previews his own sales while the closure covers the store — preview labelled as his own sales.
+  - `[medium]` `[patch]` Blind: one failing shop forces a full 365-day re-read at every sync — offline-created shops skipped, stamp rules fixed.
+  - `[medium]` `[patch]` Blind: history cut at 20 pages (prod pilot store: 2 032 sales in 2 months) and short window limited to one page — first read 365 days / 100 pages, 12 h refresh 31 days, short window paged to the end (cap 10).
+  - `[low]` `[patch]` Blind: rowChanged ignores MoMo ref, payment mode, client phone, day, shop… — compares every field written.
+  - `[low]` `[patch]` Blind: "Toutes" chip count from the server, other chips local — sum of local status counts.
+  - `[low]` `[reject]` Blind: "Depuis le début" = 10 years — no Keevo data is older than 2025; app 3 650 < server 3 660; a missing-from branch would be new surface.
+  - `[low]` `[reject]` Blind: phone time zone ≠ WAT shifts day bounds — Cameroon phones are WAT; fixing needs a time-zone layer for every local date (more than a direct fix).
+  - `[low]` `[patch]` Blind: REST cancel writes an empty `cancelledBy` — current user id passed.
+  - `[low]` `[patch]` Blind: doc comment says pending sales cancel by REST, code uses sync — comment fixed (sync path accepts pending sales: `ValidateSaleService.cancelPendingSale` PENDING branch).
+  - `[false]` `[reject]` Blind: `recordAcceptedSale` reads another cache key — `CURRENT_USER_QUERY_KEY` is `['auth','me']`.
+  - `[low]` `[patch]` Blind: untranslated texts — plural keys for the day's sales count; "Mobile money" / " F" pre-exist in the closure screen, FCFA / % are units (kept).
+  - `[medium]` `[patch]` Blind: several new helpers untested — tests added (see verification rows).
+  - `[false]` `[reject]` Blind: correction refuses qty 0 / negotiated price unbounded — the server refuses qty ≤ 0 (`CorrectSaleService`), and accepts an applied price for every seller (V1 allowed negotiation; override audited by `SalePriceOverriddenEvent`).
+  - `[medium]` `[patch]` Edge: concurrent `writeSaleRows` create the same id → batch failure — writes serialized through a promise chain.
+  - `[medium]` `[patch]` Edge: modules fetch failure destroys invoices — same fix as the first Blind row.
+  - `[medium]` `[patch]` Edge: short window > 100 sales — paged to the end.
+  - `[medium]` `[patch]` Edge: > 2 000 sales or offset shift — cap raised and refresh window narrowed; offset-vs-keyset part deferred to mp04-parite-restante (Part P09) (see NFR11 row).
+  - `[medium]` `[patch]` Edge: offline-created shop errors every sync — skipped.
+  - `[medium]` `[patch]` Edge: cart survives logout / account switch — cleared in `clearLocalUserData`.
+  - `[low]` `[reject]` Edge: kept cart with stale price/stock — the server re-checks stock; a stale catalogue price is recorded as an override; rebinding is new logic, rare.
+  - `[low]` `[reject]` Edge: clampQuantity forces 1 when stock dropped to 0 — the server refuses beyond stock with its message; extra branch for a rare case.
+  - `[low]` `[reject]` Edge: absurdly long numbers — needs new guards, nobody types 10-digit quantities.
+  - `[low]` `[patch]` Edge: category filter kept after shop switch — reset when absent.
+  - `[medium]` `[patch]` Edge: closure preview counts quotes/unpaid invoices — same fix as the Blind row.
+  - `[low]` `[reject]` Edge: closure screen open across midnight — reopening refreshes; guard for a rare case.
+  - `[low]` `[patch]` Edge: quote view stuck when invoicing resolves off — reset to sales.
+  - `[low]` `[patch]` Edge: "Toutes" chip mismatch — same fix as the Blind row.
+  - `[low]` `[reject]` Edge: custom period > 3 660 days / time zone — date pickers stay in recent years; time-zone row above.
+  - `[low]` `[reject]` Edge: extreme years give 500 — needs a new range guard; only reachable by hand-made requests.
+  - `[low]` `[patch]` Edge: rowChanged — same fix as the Blind row.
+  - `[medium]` `[patch]` Verification: `invoicingActiveIn` untested — extracted and tested.
+  - `[medium]` `[patch]` Verification: `countsAsRevenue` adoption in `computeInvoiceStats` / `computeTopProducts` untested — tested.
+  - `[medium]` `[patch]` Verification: `weekStartIso` untested — Sunday / Monday / month boundary tested.
+  - `[medium]` `[patch]` Verification: `refusalText` untested — extracted and tested.
+  - `[medium]` `[patch]` Verification: `MAX_DAYS` untested — 3 650 days → 200, beyond → 422 added.
+  - `[medium]` `[defer]` Verification: `writeSaleRows` / bridged cleanup in `syncInvoices` untested (no WatermelonDB harness) — routed to mp04-parite-restante (Part P09).
+  - `[medium]` `[patch]` Verification: cart store shop change untested — tested.
+  - `[medium]` `[patch]` Verification (other): error → "invoicing off" — same fix as the first Blind row.
+  - `[low]` `[patch]` Verification (other): dead mutation key `correct-sale` — removed.
+  - `[low]` `[reject]` Verification (other): negotiated price mapping untested — played and checked in DB (video P03-02, `applied_unit_price` 4 000); extraction is refactoring.
+  - `[false]` `[reject]` Intent: `/sales/summary` instead of `/dashboard/summary` — the intent says "prefer"; `/dashboard/summary` is owner-only with fixed periods; the new endpoint reads the same revenue source and the PostgreSQL test asserts equality with `todayCA`.
+  - `[low]` `[reject]` Intent: local summing offline and in the closure preview — product rule 2 (offline-first) needs local figures offline; online figures come from the server.
+  - `[medium]` `[defer]` Intent: dedup IO paths untested — same as the verification row, mp04-parite-restante (Part P09).
+  - `[false]` `[reject]` Intent: price negotiation / closure not gated by permission — the server has no such permission (any seller may override a price, any member may close his store's day); V1 allowed both to employees.
+  - `[low]` `[patch]` Intent: history only partly loaded — same fix as the history row (365 days, 10 000 per shop).
+  - `[medium]` `[patch]` Intent: tests only on pure helpers — same group as the verification rows.
+  - `[false]` `[reject]` Intent: receipt not specific — POS rows use the same ticket templates/print/PDF as invoices (`renderInvoiceHtml` reads the row).
+  - `[false]` `[reject]` Intent: additions beyond the list — consequences of the intent (no failure banner, French messages), not defects.
+  - `[medium]` `[patch]` NFR11: `useLocalInvoices` not memoised → every derived memo recomputes per render — `useMemo` on the query data.
+  - `[medium]` `[defer]` NFR11: whole `invoices` table observed by several consumers, no bounded queries / pruning — routed to mp04-parite-restante (Part P09) (local store and sync).
+  - `[medium]` `[defer]` NFR11: offset paging on a non-unique sort instead of the existing keyset delta (`SaleDeltaProvider`, `idx_sales_store_employee_sync`) — routed to mp04-parite-restante (Part P09); short-window paging patched here.
+  - `[medium]` `[patch]` NFR11: `syncSales` called outside the single-flight guard — writes serialized (same fix as the Edge row).
+  - `[low]` `[patch]` NFR11: per accepted sale the whole users table is read — sellers map from the current user only.
+  - `[medium]` `[patch]` NFR11: `['sales','summary']` not invalidated by invoice writes — key moved under the `invoices` prefix.
+  - `[low]` `[reject]` NFR11: shops synced one after another — bounded by shops (2–7), parallelism adds complexity.
+  - `[low]` `[patch]` NFR11: pending-writes scan per page — computed once per sync.
+  - `[false]` `[reject]` NFR11: `localeCompare` in comparators — p ≤ a few hundred products per shop; no measurable cost.
+
 ## Design Notes
 
 Patterns. **Read-model mirror** (CQRS-style): the server's sales are projected into the existing local read model (`invoices`), so screens stay on one query path and work offline; the projection is a **pure mapper** (`sale-mirror.ts`) plus a thin IO sync. **Strategy by module state** for dedup (invoicing active → invoice wins; inactive → sale wins). **Ports and adapters** backend: a read port on the shared revenue capability, scope decided once by `SalesReadScope`. POS cart: a **module-level store** (survives leaving the screen, like V1's provider) with pure total/discount/change functions.
@@ -130,3 +216,27 @@ Example row (sale → `invoices`): `{id: sale.id, source:'pos', sale_id: sale.id
 
 **Manual checks (if no CLI):**
 - Release APK on `emulator-5554`, backend restarted with messaging off, scenarios filmed (`videos/P03-*.mp4`, index `videos/P03.md`), DB effects checked, screenshots read.
+
+## Auto Run Result
+
+**Summary.** POS sales of a V1 company (invoicing disabled by V50) are visible again in the RN app: `/sales/history` is mirrored into the local `invoices` table as `source='pos'` rows (one row per sale; invoicing on → the automatic invoice wins, off → the sale wins; unknown module state → previous behaviour), V1 history included (first run 365 days / up to 10 000 sales per shop, 31-day refresh every 12 h, today/yesterday at each sync). Revenue figures come from the new additive `GET /api/v1/sales/summary` (single revenue source, 20-9: bridged sale counted once), local only offline. Sale detail: Mobile Money reference, cancel (sync same day; owner online REST `/sales/{id}/cancel` for an earlier day, reason ≥ 10), quantity correction (owner, `/correct`), pending sales validate/cancel. POS: kept cart (cleared at logout), best sellers first, category chips, typed quantity, negotiated price with "modifié", discount FCFA or %, amount received + change due, "Vider", "Créer « … »" from the search (owner/admin). "Cette semaine" period (Ventes and Accueil). Members: "Mes ventes du jour" card and "Clôturer la journée" with a preview (cash / mobile money / pending / top) before confirming; sync refusals show the server's French message.
+
+**Commits.**
+- Backend (`refonte/modulaire`, pushed origin + origin2, develop fast-forward): `51344bb4` (GET /sales/summary), `aee5148c` (review: period bound tests); docs `74e5e56f`.
+- App (AI/bref `feat/parite-keevo-v1`, pushed origin): `57f3028` (implementation), `feeb3ce` (review fixes).
+
+**Files changed (main).**
+- Backend: `commerce/sale/domain/port/out/SalesSummaryPort`, `adapter/out/persistence/impl/JdbcSalesSummary`, `adapter/in/rest/SaleSummaryController` + `dto/SaleSummaryDto`; tests `SaleSummaryControllerTest` (9), `JdbcSalesSummaryTest` (2), `RevenueSourceAcceptancePostgresIntegrationTest.salesSummaryBridgedOnce`.
+- App: schema v19 + migration + model (`source`, `sale_status`, `mobile_money_ref`); `lib/database/sale-mirror.ts` (pure mapping/dedup/ranking/preview/cancel route/correction); `lib/database/sync.ts` (`syncSales`, serialized `writeSaleRows`, invoices gating and bridged cleanup); `features/dashboard/utils/module-state.ts`, `use-module-access.ts`; `features/invoice/hooks/use-sales-stats.ts`, `use-sale-actions.ts`; Sales tab, home, sale detail, day closure, POS screen + `use-pos-cart.ts` / `pos-cart.ts`; `lib/sdk/sync-refusal.ts`; product form `name` prefill; fr/en keys; tests `sale-mirror`, `pos-cart`, `pos-cart-store`, `module-state`, `report-aggregations` (+ `scripts/alias-hooks.mjs`).
+
+**Review findings.** 61 rows (high 0, medium 28, low 25, false 8): patched — unknown module state no longer destroys invoices, history windows/caps and paging, offline-created shops skipped, serialized writes, field-by-field row comparison, revenue key under `invoices`, `/invoices/stats` kept for a pos-less tenant, memoised local rows, closure preview (paid sales, cash only for cash, seller label), cart cleared at logout, category/quote resets, "Toutes" count, cancelledBy, plurals, tests (module state, refusal text, week start, local aggregates, cart store, closure preview, period bounds). Deferred → `mp04-parite-restante` Part P09: mirror IO untested (no WatermelonDB harness), offset paging vs the existing keyset delta, whole-table local observation. Split-off goal → Part P06: seller draft product created at the POS with pending validation (lot B item 9 second half). Rejected with reasons in the triage log (10-year "all time", phone time zone, stale kept-cart prices, rare guards, `/sales/summary` vs `/dashboard/summary`, permission gates the server does not have, false claims on pending status / cache key / correction).
+
+**Follow-up review recommendation: true.** More than two medium entries patched (28 medium rows, 0 high). Unverified risk: the mirror's IO paths (concurrent sync + accepted-sale writes, bridged-invoice cleanup) rest on device runs only, and the 100-page first read was not exercised on a shop with thousands of sales (prod pilot store: 2 032 sales in 2 months).
+
+**Verification.**
+- Backend, one class at a time: SaleSummaryControllerTest 9/9, JdbcSalesSummaryTest 2/2, RevenueSourceAcceptancePostgresIntegrationTest green (subagent run).
+- App: `pnpm test` 53/53; `tsc` 42 errors (baseline, none in changed files); `pnpm lint` 5 problems (baseline).
+- Device: release APK of `feeb3ce` on emulator-5554, backend `51344bb4` code with messaging noop. Clips P03-01…08 (pre-review build) and P03-09…12c (review build), index `test-artifacts/parite-v1-bref-2026-11-28/videos/P03.md`, all OK: V1 history from 23/11 + new sale in Ventes and home (= `/sales/summary` = `/dashboard/summary` todayCA), invoicing on → one line per sale then off → sale rows again without duplicate, earlier-day owner cancel (`CANCELLED`, stock restored), correction, pending sale validated, % discount / negotiated price / typed quantity / change due (DB: discount 8 550, applied price 4 000), Awa's refused cancel (French message), Awa and paul.vendeur "Mes ventes du jour" + closure preview + closure row, cart emptied after logout. Screenshots read.
+- Fixtures at the end: invoicing `activated=false`, Awa `username` NULL and password unchanged, paul.vendeur deactivated again with his original password hash; test sales/closures documented in `videos/P03.md`.
+
+**Residual risks.** Closure preview = sales known to the phone for today; the server closure also catches up earlier unclosed days (unchanged server rule). The module list is cached 10 min (one `/invoices` 403 right after switching invoicing off; module switching is P04). A sync started before login shows the "Certaines données…" banner for ~1 min (pre-existing, P09 durable sync). The preview card still reads "1 vente(s)" (existing closure key). Not filmed: "Créer « … »" from the POS search, typed quantity above stock (unit-tested). iOS not tested.

@@ -333,14 +333,8 @@ development_status:
   # 2026-11-28 Epic P — parité Keevo V1 → app RN (demande user : toutes les vues et fonctions Keevo dans Bref) ; spec _bmad-output/planning-artifacts/parite-keevo-v1-bref/ ; code AI/bref branche feat/parite-keevo-v1 ; audit _bmad-output/test-artifacts/parite-v1-bref-2026-11-28/RAPPORT.md
   mp01-theme-keevo: done  # 2026-11-28 spec stories/P01-keevo-theme-selectable-in-settings.md ; app AI/bref feat/parite-keevo-v1 3f95027b97d38e4fa7f419f010e8ae85073da5fc (impl 134a536) ; vidéos test-artifacts/parite-v1-bref-2026-11-28/videos/P01-01-choix-theme-keevo.mp4, P01-02-keevo-sombre-redemarrage-deconnexion.mp4, P01-03-retour-bref.mp4, P01-04-revue-systeme-bref-demarrage-keevo.mp4 (index P01.md, captures P01-screens/) ; contraste AA Bref existant → mp10
   mp02-comptes-connexion-v1: done  # 2026-11-28 spec stories/P02-v1-accounts-and-login-parity.md ; backend d9ceb068 + revue 4b8cc5cc (index core V5) ; app AI/bref feat/parite-keevo-v1 1f7220e, c0dcff8, revue c5400dc ; vidéos P02-01 à P02-12 (videos/P02.md) ; reportés → mp05, mp08, mp09
-  mp03-ventes-caisse-sans-facturation: review  # 2026-11-28 spec stories/P03-pos-sales-history-and-pos-parity-without-invoicing.md ; backend 51344bb4 (GET /sales/summary) ; app AI/bref feat/parite-keevo-v1 57f3028 ; vidéos P03-01 à P03-08 (videos/P03.md) ; revue à faire
-  mp04-mes-modules: backlog  # 2026-11-28 activation des modules par le propriétaire (19-13), fonctions selon le plan
-  mp05-notifications-liens: backlog  # 2026-11-28 toucher une notification ouvre sa cible, annonces
-  mp06-catalogue-stock-v1: backlog  # 2026-11-28 archivés, brouillons, catégories, mouvements, accès vendeur
-  mp07-pilotage-rapports-audit: backlog  # 2026-11-28 historique des rapports, classement, rentabilité, exports, accueil, audit
-  mp08-clients-fournisseurs-admin: backlog  # 2026-11-28 clients/fournisseurs archivés, entrepôts, jauges, bandeaux
-  mp09-hors-ligne-durable: backlog  # 2026-11-28 file hors ligne durable, opérations bloquées, conflits, appareils, verrou 7 j
-  mp10-contraste-aa-bref: backlog  # 2026-11-28 revue P01 — 2 items (contraste AA de la palette Bref existante)
+  mp03-ventes-caisse-sans-facturation: done  # 2026-11-28 spec stories/P03-pos-sales-history-and-pos-parity-without-invoicing.md ; backend 51344bb4 (GET /sales/summary) + revue aee5148c ; app AI/bref feat/parite-keevo-v1 57f3028, revue feeb3ce ; vidéos P03-01 à P03-12c (videos/P03.md) ; reportés → mp04-parite-restante (Part P09 ×3, Part P06 ×1)
+  mp04-parite-restante: backlog  # 2026-11-28 anciennes mp04→mp10 fusionnées en une story (demande user) : modules, notifications, catalogue/stock, pilotage/audit, clients/fournisseurs/admin, hors ligne durable, contraste Bref ; tests surtout sur téléphone (Redmi) + émulateur
   # Directives : section « ## Mobile (React Native — dépôt AI/bref) » à la fin de chaque spec.
   # Statuts : backlog → in-progress (dev mobile démarré) → review (livré, à tester ici) → done (testé ici sur appareil).
   # m16-11 porte les conventions d'API ; m16-10 porte le protocole de synchro : à lire en premier.
