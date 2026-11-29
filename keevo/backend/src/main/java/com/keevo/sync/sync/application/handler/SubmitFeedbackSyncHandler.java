@@ -61,7 +61,8 @@ public class SubmitFeedbackSyncHandler extends AbstractSyncOperationHandler {
                 p.get("platform") != null ? String.valueOf(p.get("platform")) : null,
                 p.get("screenContext") != null ? String.valueOf(p.get("screenContext")) : null,
                 tenantId,
-                actorId
+                actorId,
+                p.get("screenshotBase64") instanceof String shot ? shot : null // P07 (E9)
         );
 
         UUID savedId = feedbackSubmission.submit(input);

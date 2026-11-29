@@ -188,7 +188,7 @@ public class ExportJobRunner {
         String deepLink = "/exports/" + job.getId();
         NotificationPayload payload = ready
                 ? NotificationPayload.of(TYPE_READY, "Votre export est prêt",
-                        "Votre export " + job.getFormat() + " est prêt. Il reste disponible "
+                        "Votre export " + formatLabel(job.getFormat()) + " est prêt. Il reste disponible "
                                 + retention.toHours() + " h.", deepLink, metadata)
                 : NotificationPayload.of(TYPE_FAILED, "Échec de l'export",
                         "Votre export n'a pas pu être généré. Veuillez réessayer.", deepLink, metadata);
@@ -203,5 +203,15 @@ public class ExportJobRunner {
 
     private static String errorCode(Exception e) {
         return e instanceof DomainException de && de.getDomainCode() != null ? de.getDomainCode() : FAILURE_CODE;
+    }
+
+    /** P07 (VT §4.4) — the format as the owner names it: « Excel », « PDF », « CSV » (never « XLSX »). */
+    static String formatLabel(com.keevo.reporting.export.domain.model.ExportFormat format) {
+        if (format == null) return "";
+        return switch (format) {
+            case XLSX -> "Excel";
+            case PDF -> "PDF";
+            case CSV -> "CSV";
+        };
     }
 }

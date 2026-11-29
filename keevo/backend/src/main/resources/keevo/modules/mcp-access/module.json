@@ -1,7 +1,7 @@
 {
   "id": "mcp-access",
   "version": "1.0.0",
-  "displayName": "Accès IA externe (MCP)",
+  "displayName": "Accès IA externe",
   "category": "premium",
   "requires": [
     "core"

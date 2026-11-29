@@ -25,13 +25,23 @@ public class SubmitFeedbackService implements SubmitFeedbackUseCase {
     );
 
     private final FeedbackRepository feedbackRepository;
+    private final com.keevo.feedback.feedback.domain.port.out.FeedbackScreenshotStore screenshots; // P07 (E9)
 
     public SubmitFeedbackService(FeedbackRepository feedbackRepository) {
+        this(feedbackRepository, com.keevo.feedback.feedback.domain.port.out.FeedbackScreenshotStore.NONE);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public SubmitFeedbackService(FeedbackRepository feedbackRepository,
+                                 com.keevo.feedback.feedback.domain.port.out.FeedbackScreenshotStore screenshots) {
         this.feedbackRepository = feedbackRepository;
+        this.screenshots = screenshots;
     }
 
     @Override
     public Feedback submit(SubmitFeedbackCommand command) {
+        // P07 (E9) — checked before anything is written: a refused screenshot refuses the feedback (422)
+        var screenshot = com.keevo.feedback.feedback.domain.model.FeedbackScreenshot.decode(command.screenshotBase64());
         String priority = determinePriority(command.description());
 
         Feedback feedback = new Feedback(
@@ -47,7 +57,11 @@ public class SubmitFeedbackService implements SubmitFeedbackUseCase {
                 priority
         );
 
-        return feedbackRepository.save(feedback);
+        Feedback saved = feedbackRepository.save(feedback);
+        if (screenshot != null) {
+            screenshots.attach(saved.getId(), screenshot);
+        }
+        return saved;
     }
 
     /**

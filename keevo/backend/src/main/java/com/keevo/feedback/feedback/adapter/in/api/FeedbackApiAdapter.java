@@ -46,7 +46,7 @@ class FeedbackApiAdapter implements FeedbackSubmissionPort, FeedbackInboxPort {
         }
         return submitFeedback.submit(new SubmitFeedbackCommand(
                 input.type(), input.description(), input.appVersion(), input.platform(),
-                input.screenContext(), input.tenantSchema(), input.userId())).getId();
+                input.screenContext(), input.tenantSchema(), input.userId(), input.screenshotBase64())).getId();
     }
 
     @Override

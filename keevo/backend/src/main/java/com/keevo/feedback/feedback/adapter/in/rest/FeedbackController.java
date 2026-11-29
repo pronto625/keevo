@@ -48,7 +48,8 @@ public class FeedbackController {
                 request.platform(),
                 request.screenContext(),
                 tenantId,
-                userId
+                userId,
+                request.screenshotBase64() // P07 (E9)
         );
 
         Feedback saved = submitFeedbackUseCase.submit(command);
@@ -62,6 +63,7 @@ public class FeedbackController {
             @NotBlank @Size(min = 10, max = 500) String description,
             @Size(max = 20) String appVersion,
             @Size(max = 20) String platform,
-            @Size(max = 200) String screenContext
+            @Size(max = 200) String screenContext,
+            String screenshotBase64 // P07 (E9): optional, ≤ 700 KB decoded, JPEG / PNG / WebP (422 otherwise)
     ) {}
 }

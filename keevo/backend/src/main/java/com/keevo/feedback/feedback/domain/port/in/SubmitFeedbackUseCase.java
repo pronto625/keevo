@@ -18,6 +18,12 @@ public interface SubmitFeedbackUseCase {
             String platform,
             String screenContext,
             String tenantId,
-            UUID userId
-    ) {}
+            UUID userId,
+            String screenshotBase64 // P07 (E9): optional, ≤ 700 KB decoded, JPEG / PNG / WebP
+    ) {
+        public SubmitFeedbackCommand(String type, String description, String appVersion, String platform,
+                                     String screenContext, String tenantId, UUID userId) {
+            this(type, description, appVersion, platform, screenContext, tenantId, userId, null);
+        }
+    }
 }

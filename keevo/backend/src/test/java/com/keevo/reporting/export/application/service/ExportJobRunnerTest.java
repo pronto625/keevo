@@ -234,4 +234,15 @@ class ExportJobRunnerTest {
             throw new IllegalStateException(e);
         }
     }
+
+    @org.junit.jupiter.api.Test
+    @org.junit.jupiter.api.DisplayName("P07 — the ready notification names the format « Excel » / « PDF » / « CSV », never XLSX")
+    void p07_formatLabel() {
+        org.assertj.core.api.Assertions.assertThat(ExportJobRunner.formatLabel(
+                com.keevo.reporting.export.domain.model.ExportFormat.XLSX)).isEqualTo("Excel");
+        org.assertj.core.api.Assertions.assertThat(ExportJobRunner.formatLabel(
+                com.keevo.reporting.export.domain.model.ExportFormat.PDF)).isEqualTo("PDF");
+        org.assertj.core.api.Assertions.assertThat(ExportJobRunner.formatLabel(
+                com.keevo.reporting.export.domain.model.ExportFormat.CSV)).isEqualTo("CSV");
+    }
 }
