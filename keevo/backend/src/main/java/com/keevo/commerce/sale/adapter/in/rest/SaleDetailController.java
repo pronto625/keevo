@@ -53,6 +53,12 @@ public class SaleDetailController {
         } catch (DomainException e) {
             throw notFound(); // another store, or no store: the sale does not exist for this actor
         }
+        // P07 review — a member only reads a sale of HIS store: a sale without store (resolve(null) falls back to
+        // his store) or of another store does not exist for him; the owner reads any sale
+        if (!com.keevo.shared.infrastructure.security.CurrentActor.isOwner()
+                && (sale.getStoreId() == null || !sale.getStoreId().equals(resolved.store()))) {
+            throw notFound();
+        }
         if (resolved.ownSalesOnly() && !resolved.employeeFilter().equals(sale.getEmployeeId())) {
             throw notFound();
         }

@@ -68,7 +68,7 @@ class SaleDeltaProviderTest {
     }
 
     private void stubExtras(List<Object[]> rows) {
-        when(em.createNativeQuery(contains("to_regclass('clients')"))).thenReturn(presenceQuery);
+        when(em.createNativeQuery(contains("to_regclass(quote_ident(current_schema())"))).thenReturn(presenceQuery);
         when(presenceQuery.getSingleResult()).thenReturn(Boolean.TRUE);
         when(em.createNativeQuery(contains("SALE_CANCELLED"))).thenReturn(extrasQuery);
         when(extrasQuery.getResultList()).thenReturn(new java.util.ArrayList<>(rows));
@@ -88,14 +88,18 @@ class SaleDeltaProviderTest {
         when(em.createNativeQuery(contains("FROM sale_items"))).thenReturn(itemQuery);
         when(itemQuery.setParameter(eq("saleIds"), any())).thenReturn(itemQuery);
         when(itemQuery.getResultList()).thenReturn(Collections.emptyList());
-        stubExtras(List.<Object[]>of(new Object[]{saleId.toString(), "Marie Ngo", "+237699445577", "Erreur de saisie"}));
+        var cancelledAt = Timestamp.from(Instant.parse("2026-11-28T15:31:00Z"));
+        stubExtras(List.<Object[]>of(new Object[]{saleId.toString(), cancelled, "Marie Ngo", "+237699445577",
+                cancelledAt, "Erreur de saisie"}));
 
         var sale = provider.queryDeltaPage(Instant.EPOCH, null, DeltaEntityProvider.PAGE_SIZE,
                 PullScope.UNRESTRICTED).rows().get(0);
 
         assertThat(sale).containsEntry("clientName", "Marie Ngo").containsEntry("clientPhone", "+237699445577")
                 .containsEntry("cancellationReason", "Erreur de saisie");
-        assertThat(sale.get("updatedAt")).isNotNull().isEqualTo(sale.get("cancelledAt"));
+        assertThat(sale.get("updatedAt")).isNotNull();
+        // the cancellation's own time (audit entry), not the sale's last change
+        assertThat(sale.get("cancelledAt")).isNotNull().isNotEqualTo(sale.get("updatedAt"));
         verify(em).createNativeQuery(argThat((String sql) -> sql.contains("LEFT JOIN clients c")
                 && sql.contains("WHERE s.id IN (:saleIds)")));
     }

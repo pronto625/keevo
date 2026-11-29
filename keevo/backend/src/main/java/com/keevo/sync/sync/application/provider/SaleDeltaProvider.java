@@ -123,22 +123,21 @@ public class SaleDeltaProvider implements DeltaEntityProvider {
             sale.put("clientPhone", null);
             sale.put("cancellationReason", null);
         }
-        Object present = em.createNativeQuery("SELECT to_regclass('clients') IS NOT NULL").getSingleResult();
+        Object present = em.createNativeQuery(com.keevo.commerce.api.SaleExtrasSql.CLIENTS_PRESENT).getSingleResult();
         boolean clients = Boolean.TRUE.equals(present);
-        String sql = "SELECT CAST(s.id AS text), " + (clients ? "c.name, c.phone" : "NULL, NULL") + ", "
-                + "CASE WHEN s.status = 'CANCELLED' THEN (SELECT NULLIF(TRIM(a.metadata ->> 'justification'), '') "
-                + "FROM audit_log a WHERE a.entity_type = 'Sale' AND a.entity_id = s.id AND a.action = 'SALE_CANCELLED' "
-                + "ORDER BY a.occurred_at DESC LIMIT 1) END FROM sales s "
-                + (clients ? "LEFT JOIN clients c ON c.id = s.client_id " : "")
-                + "WHERE s.id IN (:saleIds)";
+        // P07 review — the same statement as the sales history (cancellation time from the audit entry)
+        String sql = com.keevo.commerce.api.SaleExtrasSql.select(clients, "s.id IN (:saleIds)");
         Query query = em.createNativeQuery(sql);
         query.setParameter("saleIds", saleIds.stream().map(java.util.UUID::fromString).toList());
         for (Object[] row : (List<Object[]>) query.getResultList()) {
             Map<String, Object> sale = saleMaps.get(str(row[0]));
             if (sale == null) continue;
-            sale.put("clientName", str(row[1]));
-            sale.put("clientPhone", str(row[2]));
-            sale.put("cancellationReason", str(row[3]));
+            sale.put("clientName", str(row[2]));
+            sale.put("clientPhone", str(row[3]));
+            if (row[4] != null) {
+                sale.put("cancelledAt", ts(row[4])); // the cancellation's own time (audit), not the last change
+            }
+            sale.put("cancellationReason", str(row[5]));
         }
     }
 
@@ -159,7 +158,7 @@ public class SaleDeltaProvider implements DeltaEntityProvider {
         // P07 (C-4) — last change, and the cancellation time of a cancelled sale (null otherwise)
         String updatedAt = row.length > 11 ? ts(row[11]) : null;
         map.put("updatedAt", updatedAt);
-        map.put("cancelledAt", "CANCELLED".equals(map.get("status")) ? updatedAt : null);
+        map.put("cancelledAt", null); // P07 review: the cancellation's time comes from its audit entry (page extras)
         return map;
     }
 

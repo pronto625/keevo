@@ -103,4 +103,28 @@ class SaleDetailControllerTest {
         ShippedActorPermissions.authenticate(UUID.randomUUID(), "OWNER", null);
         mvc.perform(get("/api/v1/sales/" + UUID.randomUUID())).andExpect(status().isNotFound());
     }
+
+    @Test
+    @DisplayName("review — a sale without store: 404 for a member (manager, viewer), 200 for the owner")
+    void saleWithoutStore() throws Exception {
+        UUID id = UUID.randomUUID();
+        Sale noStore = new Sale(id, null, seller, null, PaymentMode.CASH, 1000, 0, SaleStatus.COMPLETED,
+                Instant.now(), Instant.now(), List.of());
+        when(sales.findSale(id)).thenReturn(Optional.of(noStore));
+        ShippedActorPermissions.authenticate(UUID.randomUUID(), "MANAGER", store);
+        mvc.perform(get("/api/v1/sales/" + id)).andExpect(status().isNotFound());
+        ShippedActorPermissions.authenticate(UUID.randomUUID(), "VIEWER", store);
+        mvc.perform(get("/api/v1/sales/" + id)).andExpect(status().isNotFound());
+        ShippedActorPermissions.authenticate(UUID.randomUUID(), "OWNER", null);
+        mvc.perform(get("/api/v1/sales/" + id)).andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("review — viewer of the sale's store → 200, of another store → 404")
+    void viewer() throws Exception {
+        ShippedActorPermissions.authenticate(UUID.randomUUID(), "VIEWER", store);
+        mvc.perform(get("/api/v1/sales/" + sale.getId())).andExpect(status().isOk());
+        ShippedActorPermissions.authenticate(UUID.randomUUID(), "VIEWER", UUID.randomUUID());
+        mvc.perform(get("/api/v1/sales/" + sale.getId())).andExpect(status().isNotFound());
+    }
 }

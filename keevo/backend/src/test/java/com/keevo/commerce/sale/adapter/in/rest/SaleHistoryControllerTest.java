@@ -98,6 +98,31 @@ class SaleHistoryControllerTest {
     // ── GET /api/v1/sales/history ─────────────────────────────────────────────
 
     @Test
+    void p07_history_carriesTheExtrasOfThePage_inOneCall() throws Exception {
+        mockJwt("OWNER");
+        var sale = createSale();
+        when(getSalesHistoryUseCase.getSalesHistory(any(SalesHistoryQuery.class)))
+                .thenReturn(new PageImpl<>(List.of(sale)));
+        java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
+        com.keevo.commerce.sale.domain.port.out.SaleExtrasPort extras = ids -> {
+            calls.incrementAndGet();
+            return java.util.Map.of(sale.getId(), new com.keevo.commerce.sale.domain.port.out.SaleExtrasPort.Extras(
+                    "Marie Ngo", "+237699445577", null, null, null));
+        };
+        var controller = new SaleHistoryController(getSalesHistoryUseCase,
+                new com.keevo.commerce.sale.adapter.in.SalesReadScope(
+                        com.keevo.shared.infrastructure.security.ShippedActorPermissions.get()), extras);
+        var mvc = MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(new GlobalExceptionHandler()).build();
+
+        mvc.perform(get("/api/v1/sales/history").param("storeId", storeId.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].clientName").value("Marie Ngo"))
+                .andExpect(jsonPath("$.data.content[0].clientPhone").value("+237699445577"))
+                .andExpect(jsonPath("$.data.content[0].cancelledAt").doesNotExist());
+        org.assertj.core.api.Assertions.assertThat(calls).hasValue(1);
+    }
+
+    @Test
     void GET_salesHistory_returns200_forOwner() throws Exception {
         mockJwt("OWNER");
 
