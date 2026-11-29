@@ -185,7 +185,7 @@ public class StockTransferController {
 
     /** P07 (S8) — one transfer with its product and store names (two primary-key reads). */
     private StockTransferResponseDto named(com.keevo.inventory.transfer.domain.model.StockTransfer t) {
-        return StockTransferResponseDto.from(t, names.productNames(java.util.List.of(t.getProductId())),
+        return StockTransferResponseDto.from(t, names.productNames(java.util.Collections.singletonList(t.getProductId())),
                 names.storeNames(java.util.Arrays.asList(t.getSourceStoreId(), t.getDestinationStoreId())));
     }
 }

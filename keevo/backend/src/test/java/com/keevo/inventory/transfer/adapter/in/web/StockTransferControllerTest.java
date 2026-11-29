@@ -163,6 +163,36 @@ class StockTransferControllerTest {
     }
 
     @Test
+    void p07_history_carriesProductAndStoreNames_oneCallPerKind() throws Exception {
+        java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
+        var names = new com.keevo.inventory.stock.domain.port.out.InventoryNamesPort() {
+            @Override
+            public java.util.Map<UUID, String> productNames(java.util.Collection<UUID> ids) {
+                calls.incrementAndGet();
+                return java.util.Map.of(prodId, "Riz 5 kg");
+            }
+
+            @Override
+            public java.util.Map<UUID, String> storeNames(java.util.Collection<UUID> ids) {
+                calls.incrementAndGet();
+                return java.util.Map.of(srcId, "Boutique A", destId, "Boutique B");
+            }
+        };
+        var named = new StockTransferController(executeTransferService, completeTransferService,
+                getTransferHistoryService, names);
+        var mvc = MockMvcBuilders.standaloneSetup(named).setControllerAdvice(new GlobalExceptionHandler()).build();
+        when(getTransferHistoryService.execute(any()))
+            .thenReturn(new PageImpl<>(List.of(completedTransfer(), completedTransfer())));
+
+        mvc.perform(get("/api/v1/stock/transfers").param("page", "0").param("size", "25"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.content[0].productName").value("Riz 5 kg"))
+            .andExpect(jsonPath("$.data.content[0].sourceStoreName").value("Boutique A"))
+            .andExpect(jsonPath("$.data.content[1].destinationStoreName").value("Boutique B"));
+        org.assertj.core.api.Assertions.assertThat(calls).hasValue(2);
+    }
+
+    @Test
     void GET_stock_transfers_history_shouldApply_sourceStoreFilter() throws Exception {
         when(getTransferHistoryService.execute(any()))
             .thenReturn(new PageImpl<>(List.of(completedTransfer())));

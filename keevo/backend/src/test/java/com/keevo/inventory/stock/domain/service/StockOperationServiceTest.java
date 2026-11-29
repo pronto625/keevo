@@ -93,6 +93,26 @@ class StockOperationServiceTest {
     // ── GREEN: happy path ──────────────────────────────────────────────────
 
     @Test
+    void p07_counterpartStore_savedOnTransfers_only() {
+        UUID destination = UUID.randomUUID();
+        when(productQuery.findById(TenantContext.getCurrentTenant(), PRODUCT_ID)).thenReturn(Optional.of(productWithThreshold(0)));
+        when(stockLevelRepository.findByProductAndStore(PRODUCT_ID, STORE_ID))
+            .thenReturn(Optional.of(levelWithQuantity(10)));
+        when(stockMovementRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(stockLevelRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        service.recordOperation(PRODUCT_ID, null, STORE_ID, MovementType.TRANSFER_OUT, -3, ACTOR_ID, "transfert",
+                destination);
+        service.recordOperation(PRODUCT_ID, null, STORE_ID, MovementType.STOCK_ENTRY, 5, ACTOR_ID, "livraison",
+                destination);
+
+        ArgumentCaptor<StockMovement> saved = ArgumentCaptor.forClass(StockMovement.class);
+        verify(stockMovementRepository, org.mockito.Mockito.times(2)).save(saved.capture());
+        assertThat(saved.getAllValues().get(0).getCounterpartStoreId()).isEqualTo(destination);
+        assertThat(saved.getAllValues().get(1).getCounterpartStoreId()).isNull();
+    }
+
+    @Test
     void should_record_stock_entry_and_update_level() {
         when(productQuery.findById(TenantContext.getCurrentTenant(), PRODUCT_ID)).thenReturn(Optional.of(productWithThreshold(0)));
         when(stockLevelRepository.findByProductAndStore(PRODUCT_ID, STORE_ID))

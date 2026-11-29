@@ -197,6 +197,34 @@ class StockControllerTest {
     }
 
     @Test
+    void p07_history_carriesTheCounterpartStoreName() throws Exception {
+        UUID dest = UUID.randomUUID();
+        var transfer = new StockMovement(UUID.randomUUID(), productId, null, storeId, MovementType.TRANSFER_OUT,
+                10, -3, 7, actorId, null, java.time.Instant.now(), dest);
+        when(getStockMovementHistoryUseCase.execute(any(), any(), any(), any(), any(), anyInt(), anyInt()))
+            .thenReturn(new PageImpl<>(List.of(transfer), PageRequest.of(0, 20), 1));
+        var names = new com.keevo.inventory.stock.domain.port.out.InventoryNamesPort() {
+            @Override
+            public java.util.Map<UUID, String> productNames(java.util.Collection<UUID> ids) {
+                return java.util.Map.of();
+            }
+
+            @Override
+            public java.util.Map<UUID, String> storeNames(java.util.Collection<UUID> ids) {
+                return java.util.Map.of(dest, "Boutique Akwa");
+            }
+        };
+        var controller = new StockController(getCurrentStockUseCase, recordStockEntryUseCase, adjustStockUseCase,
+                setStockThresholdUseCase, getStockMovementHistoryUseCase, null, purchasePrices, names);
+        var mvc = MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(new GlobalExceptionHandler()).build();
+
+        mvc.perform(get("/api/v1/products/{id}/stock/history", productId))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.content[0].counterpartStoreId").value(dest.toString()))
+            .andExpect(jsonPath("$.data.content[0].counterpartStoreName").value("Boutique Akwa"));
+    }
+
+    @Test
     void get_history_with_all_filters_should_return_200() throws Exception {
         var page = new PageImpl<>(List.of(sampleMovement(MovementType.ADJUSTMENT)), PageRequest.of(0, 10), 1);
         when(getStockMovementHistoryUseCase.execute(any(), any(), any(), any(), any(), anyInt(), anyInt()))
