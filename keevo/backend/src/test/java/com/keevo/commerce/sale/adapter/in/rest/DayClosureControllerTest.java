@@ -337,4 +337,25 @@ class DayClosureControllerTest {
                 .andExpect(jsonPath("$.data.periodStart").value("2026-11-23T08:10:00Z"))
                 .andExpect(jsonPath("$.data.periodEnd").value("2026-11-28T22:59:00Z"));
     }
+
+    @Test
+    void POST_dayClosures_periodFailure_stillAnswers201WithoutPeriod() throws Exception {
+        var periods = mock(com.keevo.commerce.sale.application.service.ClosurePeriodService.class);
+        var controller = new DayClosureController(closeDayUseCase, dayClosureRepository, jwtTokenProvider);
+        controller.setClosurePeriods(periods);
+        var mvc = MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(new GlobalExceptionHandler()).build();
+        mockJwt("OWNER");
+        DayClosure closure = new DayClosure(UUID.randomUUID(), storeId, actorId, Instant.now(),
+                new DayClosureSummary(1, 500, null, null, 0, 500, 0, 0, 0), false, "kv_test");
+        when(closeDayUseCase.closeDay(any())).thenReturn(closure);
+        when(periods.periodOf(closure)).thenThrow(new IllegalStateException("db"));
+
+        mvc.perform(post("/api/v1/day-closures")
+                        .header("Authorization", "Bearer fake-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"storeId\":\"" + storeId + "\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.summary.totalSales").value(1))
+                .andExpect(jsonPath("$.data.periodStart").doesNotExist());
+    }
 }

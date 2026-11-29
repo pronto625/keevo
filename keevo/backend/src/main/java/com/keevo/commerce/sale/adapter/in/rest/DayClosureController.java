@@ -118,6 +118,7 @@ public class DayClosureController {
      */
     @RequiresEntitlement(value = "pos", access = RequiresEntitlement.Access.READ)
     @GetMapping
+    @PreAuthorize("hasAnyRole('OWNER','MANAGER','EMPLOYEE','VIEWER')")
     public ResponseEntity<ApiResponseWrapper<DayClosureResponseDto>> getClosure(
             @RequestParam UUID storeId,
             @RequestParam(required = false) String date,
@@ -157,7 +158,16 @@ public class DayClosureController {
 
     /** P05 (K18) — the closure with the real period it counts (absent when the period service is not there). */
     private DayClosureResponseDto withPeriod(DayClosure closure, DayClosureSummaryDto summary) {
-        var period = closurePeriods == null ? null : closurePeriods.periodOf(closure);
+        com.keevo.commerce.sale.application.service.ClosurePeriodService.ClosurePeriod period = null;
+        if (closurePeriods != null) {
+            try {
+                period = closurePeriods.periodOf(closure);
+            } catch (RuntimeException e) {
+                // the closure is saved (POST) or read (GET): never a 500 for the optional period
+                org.slf4j.LoggerFactory.getLogger(DayClosureController.class).warn(
+                        "Day closure {}: period not computed ({})", closure.getId(), e.getClass().getSimpleName());
+            }
+        }
         return new DayClosureResponseDto(closure.getId(), closure.getStoreId(), closure.getActorId(),
                 closure.getClosedAt(), closure.isAutomatic(), summary,
                 period == null ? null : period.start(), period == null ? null : period.end());

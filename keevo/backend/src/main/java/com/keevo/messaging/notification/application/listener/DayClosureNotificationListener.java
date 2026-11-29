@@ -87,7 +87,9 @@ public class DayClosureNotificationListener {
                             "tenantId",     event.tenantId(),
                             "totalSales",   String.valueOf(s.totalSales()),
                             "totalRevenue", String.valueOf(s.totalRevenue()),
-                            "isAutomatic",  String.valueOf(event.isAutomatic())
+                            "isAutomatic",  String.valueOf(event.isAutomatic()),
+                            // P05: the closure instant, so the app opens the right day for a closure near midnight
+                            "closedAt",     String.valueOf(event.occurredAt())
                     )
             ));
         } catch (Exception e) {

@@ -114,4 +114,15 @@ class DayClosureNotificationListenerTest {
         assertThat(pushed().body()).startsWith("Boutique — Clôture manuelle");
         assertThat(TenantContext.getCurrentTenant()).isNull();
     }
+
+    @Test
+    void p05_metadataCarriesTheClosureInstant() {
+        storeIs("Boutique Akwa", StoreType.STORE);
+        Instant closedAt = Instant.parse("2026-11-28T22:59:00Z");
+        listener.onDayClosed(new DayClosedEvent(UUID.randomUUID(), STORE_ID, UUID.randomUUID(),
+                new DayClosureSummary(1, 500, null, null, 0, 500, 0, 0, 0),
+                true, TENANT, closedAt, closedAt, closedAt));
+
+        assertThat(pushed().metadata()).containsEntry("closedAt", "2026-11-28T22:59:00Z");
+    }
 }
