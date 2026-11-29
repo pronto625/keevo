@@ -926,10 +926,13 @@ public class AuditEventListener {
 
     @EventListener
     public void on(SaleCancelledEvent event) {
+        // P07 — « a annulé une vente de 4 500 FCFA » (V1): the total and the store in the entry, the amount in its object
         write(event.actorId(), event.tenantId(), "SALE_CANCELLED", "Sale", event.saleId(),
                 null,
-                map("status", "CANCELLED", "itemsSnapshot", event.itemsSnapshot()),
-                event.storeId(), LABEL_SALE,
+                map("status", "CANCELLED", "itemsSnapshot", event.itemsSnapshot(),
+                        "totalAmount", event.totalAmount(),
+                        "storeName", names.storeName(schema(event.tenantId()), event.storeId())),
+                event.storeId(), event.totalAmount() == null ? LABEL_SALE : saleLabel(event.totalAmount()),
                 map("justification", event.justification() != null ? event.justification() : ""),
                 null);
         log.info("AUDIT: sale_cancelled saleId={} tenantId={} actorId={}",
@@ -941,7 +944,7 @@ public class AuditEventListener {
     public void on(SaleCorrectedEvent event) {
         writeRaw(event.actorId(), event.tenantId(), "SALE_CORRECTED", "Sale", event.saleId(),
                 event.beforeSnapshot(), event.afterSnapshot(),
-                event.storeId(), LABEL_SALE,
+                event.storeId(), event.totalAmount() == null ? LABEL_SALE : saleLabel(event.totalAmount()), // P07
                 map("justification", event.justification()),
                 null);
         log.info("AUDIT: sale_corrected saleId={} tenantId={} actorId={}",

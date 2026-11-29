@@ -237,4 +237,22 @@ class AuditEventListenerSubjectTest {
                 com.keevo.shared.event.catalog.auth.DeviceSessionClosedEvent.Scope.ALL_OTHERS, null, 2, Instant.now()));
         assertThat(written().entityLabel()).isEqualTo("Tous les autres appareils");
     }
+
+    @Test
+    @DisplayName("P07 device pass — a cancelled / corrected sale carries its total (« une vente de 4 500 FCFA ») and store")
+    void cancelledSaleTotal() throws Exception {
+        listener.on(new com.keevo.shared.event.catalog.sale.SaleCancelledEvent(UUID.randomUUID(), user,
+                "Erreur de saisie", "[]", SCHEMA, Instant.now(), store, 4500L));
+        AuditPort.AuditEntry cancelled = written();
+        assertThat(cancelled.entityLabel()).isEqualTo("Vente de 4 500 FCFA");
+        Map<?, ?> after = new ObjectMapper().readValue(cancelled.valueAfter(), Map.class);
+        assertThat(after.get("totalAmount")).isEqualTo(4500);
+        assertThat(after.get("storeName")).isEqualTo("Boutique Centre");
+
+        audit = mock(AuditPort.class);
+        listener = new AuditEventListener(audit, new ObjectMapper(), null, new AuditWriteContextResolver(), names);
+        listener.on(new com.keevo.shared.event.catalog.sale.SaleCorrectedEvent(UUID.randomUUID(), user, "Prix", "[]",
+                "[]", SCHEMA, Instant.now(), store, List.of(), 3000L, null, "CASH"));
+        assertThat(written().entityLabel()).isEqualTo("Vente de 3 000 FCFA");
+    }
 }

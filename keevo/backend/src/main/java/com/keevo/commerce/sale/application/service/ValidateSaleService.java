@@ -178,7 +178,7 @@ public class ValidateSaleService implements ValidateSaleUseCase, CancelPendingSa
                 eventPublisher.publishEvent(new SaleCancelledEvent(
                         sale.getId(), command.actorId(), command.justification(),
                         serializeItems(sale.getItems(), sale.getId()), tenantId, Instant.now(),
-                        sale.getStoreId()));
+                        sale.getStoreId(), (long) sale.getTotalAmount())); // P07: the total in the history
             }
             case COMPLETED -> {
                 if (command.pendingOnly()) {
@@ -219,7 +219,7 @@ public class ValidateSaleService implements ValidateSaleUseCase, CancelPendingSa
                 eventPublisher.publishEvent(new SaleCancelledEvent(
                         sale.getId(), command.actorId(), command.justification(),
                         serializeItems(sale.getItems(), sale.getId()), tenantId, Instant.now(),
-                        sale.getStoreId()));
+                        sale.getStoreId(), (long) sale.getTotalAmount())); // P07: the total in the history
             }
         }
     }
