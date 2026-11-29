@@ -114,6 +114,36 @@ class DashboardServicePostgresIntegrationTest extends PostgresIntegrationTest {
         assertThat(totals.allTime().salesCount()).isGreaterThanOrEqualTo(5);
     }
 
+    @Test
+    @DisplayName("P05 K07: restock lines = (active store × product) at or below the threshold, drafts/archived/untracked and inactive stores left out")
+    void restockLineCount() {
+        Clock clock = at("2041-06-01T12:00:00Z");
+        int before = summary(clock).restockLineCount();
+        int lowBefore = summary(clock).lowStockCount();
+        UUID active = insertStore();
+        UUID inactive = insertStore();
+        jdbc.update("UPDATE stores SET is_active = false WHERE id = ?", inactive);
+        UUID atDefault = insertProduct("ACTIVE", false, true, 0);   // default threshold 5
+        UUID ownThreshold = insertProduct("ACTIVE", false, true, 12);
+        UUID plenty = insertProduct("ACTIVE", false, true, 0);
+        UUID draft = insertProduct("DRAFT", false, true, 0);
+        UUID archived = insertProduct("ACTIVE", true, true, 0);
+        UUID untracked = insertProduct("ACTIVE", false, false, 0);
+        insertLevel(atDefault, active, 5);        // counted (at the threshold)
+        insertLevel(atDefault, inactive, 0);      // inactive store: no
+        insertLevel(ownThreshold, active, 12);    // counted
+        insertLevel(plenty, active, 30);          // above: no
+        insertLevel(draft, active, 0);            // draft: no
+        insertLevel(archived, active, 0);         // archived: no
+        insertLevel(untracked, active, 0);        // untracked: no
+
+        DashboardSummary after = summary(clock);
+
+        assertThat(after.restockLineCount() - before).isEqualTo(2);
+        // V1 lowStockCount keeps its own rule (distinct products, any store)
+        assertThat(after.lowStockCount()).isGreaterThanOrEqualTo(lowBefore);
+    }
+
     // ── helpers ──
 
     private static Clock at(String instant) {
@@ -133,6 +163,22 @@ class DashboardServicePostgresIntegrationTest extends PostgresIntegrationTest {
         return summary.storeOverviews().stream()
                 .filter(o -> o.storeId().equals(store.toString()))
                 .findFirst().orElseThrow();
+    }
+
+    private UUID insertProduct(String status, boolean archived, boolean tracked, int threshold) {
+        UUID id = UUID.randomUUID();
+        Timestamp now = Timestamp.from(Instant.parse("2025-01-01T00:00:00Z"));
+        jdbc.update("INSERT INTO products (id, archived, buy_price, created_at, name, price, sku, status, "
+                        + "stock_quantity, updated_at, minimum_threshold, track_stock) "
+                        + "VALUES (?, ?, 0, ?, ?, 100, ?, ?, 0, ?, ?, ?)",
+                id, archived, now, "P05 " + id, "KEV-" + id.toString().substring(0, 6).toUpperCase(), status, now,
+                threshold, tracked);
+        return id;
+    }
+
+    private void insertLevel(UUID product, UUID store, int quantity) {
+        jdbc.update("INSERT INTO stock_levels (id, product_id, quantity, store_id, updated_at, minimum_threshold) "
+                + "VALUES (?, ?, ?, ?, now(), 0)", UUID.randomUUID(), product, quantity, store);
     }
 
     private UUID insertStore() {

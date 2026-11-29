@@ -24,8 +24,29 @@ public record DashboardSummary(
         List<DailyCAEntry> monthlyCA,
         List<DailyCAEntry> yearlyCA,
         List<StoreOverviewEntry> storeOverviews,
-        PeriodTotals periodTotals
+        PeriodTotals periodTotals,
+        // P05 (K07) — product lines to restock, counted like the stock overview cards: one per (active store, product)
+        // with a stock level at or below its threshold (default 5), tracked, non-archived, non-draft products
+        int restockLineCount
 ) {
+
+    /** Without the restock line count (callers predating P05). */
+    public DashboardSummary(
+            long todayCA, long yesterdayCA, long dayBeforeYesterdayCA, double heroTrendPercent,
+            int totalTransactionsMonth, int prevMonthTransactions,
+            long averageBasketMonth, long prevMonthAverageBasket,
+            int lowStockCount, int todaySalesCount,
+            List<TopProductEntry> weeklyTopProducts, List<TopProductEntry> weeklyWorstProducts,
+            List<DailyCAEntry> dailyCALast30, List<DailyCAEntry> weeklyCA,
+            List<DailyCAEntry> monthlyCA, List<DailyCAEntry> yearlyCA,
+            List<StoreOverviewEntry> storeOverviews, PeriodTotals periodTotals) {
+        this(todayCA, yesterdayCA, dayBeforeYesterdayCA, heroTrendPercent,
+                totalTransactionsMonth, prevMonthTransactions,
+                averageBasketMonth, prevMonthAverageBasket,
+                lowStockCount, todaySalesCount,
+                weeklyTopProducts, weeklyWorstProducts, dailyCALast30,
+                weeklyCA, monthlyCA, yearlyCA, storeOverviews, periodTotals, 0);
+    }
 
     /** Without period totals (callers predating the « Chiffre d'affaires total » card). */
     public DashboardSummary(

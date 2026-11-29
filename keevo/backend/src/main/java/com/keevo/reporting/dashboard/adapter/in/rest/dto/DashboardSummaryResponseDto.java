@@ -26,7 +26,10 @@ public record DashboardSummaryResponseDto(
         List<DailyCADto> monthlyCA,
         List<DailyCADto> yearlyCA,
         List<StoreOverviewDto> storeOverviews,
-        PeriodTotalsDto periodTotals
+        PeriodTotalsDto periodTotals,
+        // P05 (K07) — additive: restock lines (active store × product), same rule as the stock overview cards;
+        // lowStockCount (distinct products, V1) is unchanged
+        int restockLineCount
 ) {
 
     public record PeriodTotalDto(long amount, int salesCount) {
@@ -105,7 +108,8 @@ public record DashboardSummaryResponseDto(
                 s.monthlyCA().stream().map(DailyCADto::from).toList(),
                 s.yearlyCA().stream().map(DailyCADto::from).toList(),
                 s.storeOverviews().stream().map(StoreOverviewDto::from).toList(),
-                PeriodTotalsDto.from(s.periodTotals())
+                PeriodTotalsDto.from(s.periodTotals()),
+                s.restockLineCount()
         );
     }
 }

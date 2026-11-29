@@ -77,6 +77,7 @@ class DashboardControllerTest {
                 .andExpect(jsonPath("$.data.totalTransactionsMonth").value(45))
                 .andExpect(jsonPath("$.data.averageBasketMonth").value(15000))
                 .andExpect(jsonPath("$.data.lowStockCount").value(3))
+                .andExpect(jsonPath("$.data.restockLineCount").value(0)) // P05 (K07): additive
                 .andExpect(jsonPath("$.data.todaySalesCount").value(8))
                 .andExpect(jsonPath("$.data.weeklyTopProducts").isArray())
                 .andExpect(jsonPath("$.data.weeklyTopProducts[0].productName").value("iPhone X"))

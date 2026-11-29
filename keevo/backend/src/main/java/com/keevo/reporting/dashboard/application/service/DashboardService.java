@@ -107,6 +107,7 @@ public class DashboardService implements GetDashboardSummaryUseCase {
         long prevMonthAverageBasket = averageBasket(prevMonthCA, prevMonthTransactions);
 
         int lowStockCount = countLowStock();
+        int restockLineCount = countRestockLines(); // P05 (K07)
 
         long weekLinesRevenue = linesRevenue(lines, start7DaysAgo, startTomorrow); // share base, computed once
         List<TopProductEntry> topProducts   =
@@ -136,7 +137,7 @@ public class DashboardService implements GetDashboardSummaryUseCase {
                 averageBasketMonth, prevMonthAverageBasket,
                 lowStockCount, todaySalesCount,
                 topProducts, worstProducts, dailyCA,
-                weeklyCA, monthlyCA, yearlyCA, stores, periodTotals
+                weeklyCA, monthlyCA, yearlyCA, stores, periodTotals, restockLineCount
         );
     }
 
@@ -180,6 +181,23 @@ public class DashboardService implements GetDashboardSummaryUseCase {
         Integer result = jdbc.queryForObject(
                 "SELECT COUNT(DISTINCT sl.product_id) FROM stock_levels sl " +
                 "INNER JOIN products p ON p.id = sl.product_id AND p.archived = false AND p.track_stock = true " +
+                "WHERE sl.quantity <= COALESCE(NULLIF(p.minimum_threshold, 0), 5)",
+                Integer.class);
+        return result != null ? result : 0;
+    }
+
+    /**
+     * P05 (K07) — the restock lines of the owner's home card, with the stock overview's rule
+     * ({@code MultiStoreStockRepositoryAdapter}): one per stock level of an ACTIVE store whose quantity is at or below
+     * the product threshold (default 5), negative included, for tracked, non-archived products; drafts left out. A
+     * product never stocked in a store is not a line. One aggregate.
+     */
+    private int countRestockLines() {
+        Integer result = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM stock_levels sl " +
+                "INNER JOIN stores s ON s.id = sl.store_id AND s.is_active = true " +
+                "INNER JOIN products p ON p.id = sl.product_id AND p.archived = false AND p.track_stock = true " +
+                "AND p.status <> 'DRAFT' " +
                 "WHERE sl.quantity <= COALESCE(NULLIF(p.minimum_threshold, 0), 5)",
                 Integer.class);
         return result != null ? result : 0;
