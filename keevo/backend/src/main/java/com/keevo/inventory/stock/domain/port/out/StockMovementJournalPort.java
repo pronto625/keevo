@@ -20,7 +20,12 @@ public interface StockMovementJournalPort {
      */
     List<JournalRow> page(Filter filter, Position after, long offset, int limit);
 
-    record Filter(String movementType, Instant from, Instant to, UUID storeId, UUID productId) {
+    /** @param actorId P07 (PIL-06) — only the movements of this actor ({@code null} = everyone's) */
+    record Filter(String movementType, Instant from, Instant to, UUID storeId, UUID productId, UUID actorId) {
+
+        public Filter(String movementType, Instant from, Instant to, UUID storeId, UUID productId) {
+            this(movementType, from, to, storeId, productId, null);
+        }
     }
 
     /** P04 review — keyset position of a journal row (its {@code occurred_at} and id). */

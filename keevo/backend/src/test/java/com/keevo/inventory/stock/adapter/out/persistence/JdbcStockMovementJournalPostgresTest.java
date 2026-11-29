@@ -123,6 +123,9 @@ class JdbcStockMovementJournalPostgresTest {
         assertThat(journal.page(new Filter(null, null, null, DEPOT, null), null, 0, 10))
                 .extracting(JournalRow::movementType).containsExactly("TRANSFER_OUT");
         assertThat(journal.page(new Filter(null, null, null, STORE, RICE), null, 0, 10)).hasSize(3);
+        // P07 (PIL-06) — one actor's movements
+        assertThat(journal.page(new Filter(null, null, null, null, null, CASHIER), null, 0, 10))
+                .extracting(JournalRow::movementType).containsExactly("SALE");
         assertThat(journal.page(new Filter(null, T0.plusSeconds(3600), T0.plusSeconds(3 * 3600), null, null), null, 0, 10))
                 .extracting(JournalRow::movementType).containsExactly("TRANSFER_OUT", "SALE");
     }

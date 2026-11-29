@@ -111,7 +111,7 @@ class ClasspathModuleManifestsTest {
         // 21.9: mcp-access — premium (paid) (TEAM, BUSINESS, BUSINESS_TRIAL, PREMIUM, PREMIUM_TRIAL by V66), core only
         assertThat(byId.get("mcp-access").requires()).containsExactly("core");
         assertThat(byId.get("mcp-access").category()).isEqualTo(ModuleCategory.PREMIUM);
-        assertThat(byId.get("mcp-access").displayName()).isEqualTo("Accès IA externe") // P07 (PIL-11): no acronym;
+        assertThat(byId.get("mcp-access").displayName()).isEqualTo("Accès IA externe"); // P07 (PIL-11): no acronym
         assertThat(byId.get("mcp-access").free()).isFalse();
         // 21.5: whatsapp-cloud — premium (paid) (BUSINESS, BUSINESS_TRIAL, PREMIUM, PREMIUM_TRIAL by V68), core only
         assertThat(byId.get("whatsapp-cloud").requires()).containsExactly("core");

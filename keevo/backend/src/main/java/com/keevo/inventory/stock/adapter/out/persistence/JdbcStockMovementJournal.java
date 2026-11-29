@@ -67,6 +67,10 @@ public class JdbcStockMovementJournal implements StockMovementJournalPort {
             sql.append(" AND m.product_id = ?");
             args.add(filter.productId());
         }
+        if (filter.actorId() != null) { // P07 (PIL-06) — idx_stock_movements_actor (actor_id, occurred_at DESC)
+            sql.append(" AND m.actor_id = ?");
+            args.add(filter.actorId());
+        }
         if (after != null) {
             // P04 review — keyset: a row comparison the occurred_at index (or the store / product one) walks
             sql.append(" AND (m.occurred_at, CAST(m.id AS text)) < (?, ?)");

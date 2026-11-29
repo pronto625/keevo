@@ -62,7 +62,8 @@ public class StockMovementJournalController {
             @RequestParam(required = false) UUID productId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "30") int size,
-            @RequestParam(required = false) String cursor) {
+            @RequestParam(required = false) String cursor,
+            @RequestParam(required = false) UUID actorId) { // P07 (PIL-06): one actor's movements
         if (page < 0) {
             throw new InvalidRequestParameterException("page", "page must be >= 0");
         }
@@ -75,7 +76,7 @@ public class StockMovementJournalController {
             throw new InvalidRequestParameterException("page", "page too deep, use cursor",
                     "Page trop lointaine : utilisez le curseur de la page précédente.");
         }
-        Filter filter = new Filter(movementType(type), from, to, storeId, productId);
+        Filter filter = new Filter(movementType(type), from, to, storeId, productId, actorId);
         List<JournalRow> rows = journal.page(filter, after, offset, size + 1);
         boolean hasMore = rows.size() > size;
         List<JournalRow> items = hasMore ? rows.subList(0, size) : rows;

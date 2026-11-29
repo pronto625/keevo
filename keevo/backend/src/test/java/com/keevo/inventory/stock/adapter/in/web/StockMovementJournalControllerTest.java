@@ -34,6 +34,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** Story P04 — GET /api/v1/stock/movements: filters passed through, one extra row → hasMore, size bounds, owner only. */
 @DisplayName("P04 — StockMovementJournalController")
 class StockMovementJournalControllerTest {
+    private static final UUID ACTOR_P07 = UUID.randomUUID();
+
 
     private final StockMovementJournalPort port = mock(StockMovementJournalPort.class);
     private MockMvc mvc;
@@ -61,7 +63,7 @@ class StockMovementJournalControllerTest {
         mvc.perform(get("/api/v1/stock/movements").param("type", "TRANSFER_IN")
                         .param("from", "2026-11-01T00:00:00Z").param("to", "2026-11-28T00:00:00Z")
                         .param("storeId", store.toString()).param("productId", product.toString())
-                        .param("page", "1").param("size", "2"))
+                        .param("page", "1").param("size", "2").param("actorId", ACTOR_P07.toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items.length()").value(2))
                 .andExpect(jsonPath("$.data.items[0].productName").value("Riz 0"))
@@ -74,7 +76,7 @@ class StockMovementJournalControllerTest {
         ArgumentCaptor<Filter> filter = ArgumentCaptor.forClass(Filter.class);
         verify(port).page(filter.capture(), isNull(), eq(2L), eq(3));
         assertThat(filter.getValue()).isEqualTo(new Filter("TRANSFER_IN", Instant.parse("2026-11-01T00:00:00Z"),
-                Instant.parse("2026-11-28T00:00:00Z"), store, product));
+                Instant.parse("2026-11-28T00:00:00Z"), store, product, ACTOR_P07)); // P07 (PIL-06)
     }
 
     @Test
