@@ -156,3 +156,22 @@ stories:
     \ is 3.9:1\n  [constants/theme.ts brefDark.error]\nInterim AC: every Bref text token used as text reaches 4.5:1 (3:1 for\
     \ icons / ≥ 18 pt) on its background in light and dark, Keevo unchanged, screenshots of the affected screens before/after.\n\
     \n"
+- id: P05
+  key: mp05-corrections-campagne
+  title: Corrections campagne telephone (phone campaign defects K01 to K30)
+  description: "Fix every defect K01–K30 found by the 2026-11-29 phone campaign\
+    \ (_bmad-output/test-artifacts/parite-v1-bref-2026-11-28/videos/CAMPAGNE.md, section \"Détail des KO\":\
+    \ steps, expected, observed, screenshot, probable file for each) in ONE story, one acceptance criterion\
+    \ per K id. Blockers first: K25 (a POS sale made while the company is suspended is announced saved then\
+    \ silently lost: a server-refused write is never dropped, it lands in \"Opérations bloquées\" and is retried\
+    \ after reactivation, and/or the POS refuses up front in French when the tenant is known suspended; unit\
+    \ tests on the outbox outcome; check every other op type for the same drop-on-refusal pattern) and K22\
+    \ (shared leaderboard tile never shown to a seller: use-module-items reads tenant preferences from cache only;\
+    \ fetch the preference through an endpoint the seller may call). Backend additive, V1 2.0.1 compatible:\
+    \ K10 (draft promotion stock goes to the sale's store; validating a pending sale moves the stock of every\
+    \ line), K12 (SKU duplicate → clear French message, SKU without dash → 4xx not 500), K18 (auto closure\
+    \ catching up previous days shows its real period; sending status \"Envoyé\" with 0 attempts). K21 (no push\
+    \ token on the emulator): investigate, document with evidence if bench-only. Minor items all fixed too,\
+    \ French number formatting (66,7 %, spaces as thousands separator). Then replay every K scenario on the\
+    \ Redmi (emulator for sharing and multi-device), filmed as videos/P05-<nn>-<device>-<slug>.mp4 with index\
+    \ videos/P05.md, plus a non-regression set, until 100 % OK.\n"
