@@ -45,7 +45,7 @@ class AuditEventListenerSubjectTest {
     private AuditEventListener listener;
 
     /** Names as the database would give them, without a database. */
-    private final AuditSubjectNames names = new AuditSubjectNames(null) {
+    private final AuditSubjectNames names = new AuditSubjectNames(null, null) {
         @Override
         public String userName(String schema, UUID id) {
             return SCHEMA.equals(schema) && user.equals(id) ? "Awa Ngo" : null;
@@ -67,8 +67,13 @@ class AuditEventListenerSubjectTest {
         }
 
         @Override
-        public List<String> productNames(String schema, Collection<UUID> ids) {
-            return ids.stream().map(id -> productName(schema, id)).filter(n -> n != null).toList();
+        public Map<UUID, String> productNamesById(String schema, Collection<UUID> ids) {
+            Map<UUID, String> m = new java.util.HashMap<>();
+            ids.forEach(id -> {
+                String n = productName(schema, id);
+                if (n != null) m.put(id, n);
+            });
+            return m;
         }
     };
 
@@ -140,7 +145,21 @@ class AuditEventListenerSubjectTest {
                 SCHEMA, Instant.now(), store));
         Map<?, ?> metadata = new ObjectMapper().readValue(written().metadataJson(), Map.class);
         assertThat(metadata.get("forcedProducts")).isEqualTo(List.of(product.toString(), other.toString()));
-        assertThat(metadata.get("forcedProductNames")).isEqualTo(List.of("Huile Mayor 1L"));
+        // aligned with forcedProducts: an unknown product is « Produit inconnu »
+        assertThat(metadata.get("forcedProductNames")).isEqualTo(List.of("Huile Mayor 1L", "Produit inconnu"));
+    }
+
+    @Test
+    @DisplayName("review — names carried by the events are used as they are (no lookup)")
+    void carriedNames() throws Exception {
+        listener.on(new StockForcedZeroEvent(other, store, 5, 2, user, SCHEMA, Instant.now(), "Savon Azur"));
+        assertThat(written().entityLabel()).isEqualTo("Savon Azur");
+        audit = mock(AuditPort.class);
+        listener = new AuditEventListener(audit, new ObjectMapper(), null, new AuditWriteContextResolver(), names);
+        listener.on(new SaleManuallyValidatedEvent(UUID.randomUUID(), user, "Arrivage", List.of(other, product),
+                SCHEMA, Instant.now(), store, java.util.Arrays.asList("Savon Azur", null)));
+        Map<?, ?> metadata = new ObjectMapper().readValue(written().metadataJson(), Map.class);
+        assertThat(metadata.get("forcedProductNames")).isEqualTo(List.of("Savon Azur", "Produit inconnu"));
     }
 
     @Test

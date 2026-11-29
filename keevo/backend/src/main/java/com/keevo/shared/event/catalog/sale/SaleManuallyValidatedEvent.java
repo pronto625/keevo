@@ -17,5 +17,12 @@ public record SaleManuallyValidatedEvent(
         List<UUID> forcedProducts,
         String tenantId,
         Instant occurredAt,
-        UUID storeId          // v1s-18-6: store the action happened in (audit store_id)
-) implements DomainEvent {}
+        UUID storeId,         // v1s-18-6: store the action happened in (audit store_id)
+        List<String> forcedProductNames // P07 (AUD-6): names aligned with forcedProducts (sale line names)
+) implements DomainEvent {
+    /** Without the names (pre-P07 shape). */
+    public SaleManuallyValidatedEvent(UUID saleId, UUID actorId, String justification, List<UUID> forcedProducts,
+                                      String tenantId, Instant occurredAt, UUID storeId) {
+        this(saleId, actorId, justification, forcedProducts, tenantId, occurredAt, storeId, null);
+    }
+}

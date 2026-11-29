@@ -104,6 +104,7 @@ public class ValidateSaleService implements ValidateSaleUseCase, CancelPendingSa
         Instant now = Instant.now();
 
         List<UUID> forcedProducts = new ArrayList<>();
+        List<String> forcedProductNames = new ArrayList<>(); // P07 (AUD-6): aligned with forcedProducts
 
         // Decrement stock for each item — floored at 0 if insufficient. Availability is read on the level that is
         // decremented (the item's variant, null for a simple product), as RecordSaleService does (Story 12.2c).
@@ -122,11 +123,12 @@ public class ValidateSaleService implements ValidateSaleUseCase, CancelPendingSa
                 // even when it is on several lines
                 if (!forcedProducts.contains(item.getProductId())) {
                     forcedProducts.add(item.getProductId());
+                    forcedProductNames.add(item.getProductName());
                 }
                 eventPublisher.publishEvent(new StockForcedZeroEvent(
                         item.getProductId(), sale.getStoreId(),
                         item.getQuantity(), available,
-                        command.actorId(), tenantId, now));
+                        command.actorId(), tenantId, now, item.getProductName()));
             }
 
             stockCommand.recordMovement(tenantId, new StockMovementInput(
@@ -147,7 +149,7 @@ public class ValidateSaleService implements ValidateSaleUseCase, CancelPendingSa
 
         eventPublisher.publishEvent(new SaleManuallyValidatedEvent(
                 sale.getId(), command.actorId(), command.justification(),
-                forcedProducts, tenantId, now, sale.getStoreId()));
+                forcedProducts, tenantId, now, sale.getStoreId(), forcedProductNames));
 
         eventPublisher.publishEvent(new SaleCompletedEvent(
                 sale.getId(), command.actorId(), tenantId, sale.getStoreId(),

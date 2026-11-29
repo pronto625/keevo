@@ -879,7 +879,7 @@ public class AuditEventListener {
                 map("justification", event.justification(),
                         "forcedProducts", event.forcedProducts().stream().map(UUID::toString).toList(),
                         // P07 (AUD-6) — the names next to the ids (one query), null when none is known
-                        "forcedProductNames", forcedNames(event.tenantId(), event.forcedProducts())),
+                        "forcedProductNames", forcedNames(event)),
                 null);
         log.info("AUDIT: sale_manually_validated saleId={} forcedProducts={} tenantId={}",
                 event.saleId(), event.forcedProducts().size(), event.tenantId());
@@ -915,7 +915,8 @@ public class AuditEventListener {
                 null,
                 map("requestedQuantity", event.requestedQuantity(),
                         "availableQuantity", event.availableQuantity()),
-                event.storeId(), names.productName(schema(event.tenantId()), event.productId()), // P07 (AUD-6)
+                event.storeId(), event.productName() != null && !event.productName().isBlank() // P07 (AUD-6)
+                        ? event.productName() : names.productName(schema(event.tenantId()), event.productId()),
                 map("storeId", str(event.storeId())),
                 null);
         log.info("AUDIT: stock_forced_zero productId={} storeId={} requested={} available={}",
@@ -1119,11 +1120,22 @@ public class AuditEventListener {
                 event.number(), event.tenantId(), event.actorId());
     }
 
-    /** P07 (AUD-6) — names of the products forced to zero (one query), null when none is known. */
-    private List<String> forcedNames(String tenantId, List<UUID> ids) {
+    static final String UNKNOWN_PRODUCT = "Produit inconnu";
+
+    /**
+     * P07 (AUD-6) — names of the products forced to zero, aligned with {@code forcedProducts} (« Produit inconnu »
+     * for a missing one): carried by the event (sale line names), else one lookup for the whole list; null when no
+     * product was forced.
+     */
+    private List<String> forcedNames(SaleManuallyValidatedEvent event) {
+        List<UUID> ids = event.forcedProducts();
         if (ids == null || ids.isEmpty()) return null;
-        List<String> found = names.productNames(schema(tenantId), ids);
-        return found.isEmpty() ? null : found;
+        List<String> carried = event.forcedProductNames();
+        if (carried != null && carried.size() == ids.size()) {
+            return carried.stream().map(n -> n == null || n.isBlank() ? UNKNOWN_PRODUCT : n).toList();
+        }
+        java.util.Map<UUID, String> byId = names.productNamesById(schema(event.tenantId()), ids);
+        return ids.stream().map(id -> byId.getOrDefault(id, UNKNOWN_PRODUCT)).toList();
     }
 
     /** P07 (AUD-6) — the counted store's name, or « Comptage d'inventaire » when it is unknown. */
