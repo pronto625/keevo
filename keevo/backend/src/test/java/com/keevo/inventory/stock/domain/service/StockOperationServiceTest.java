@@ -229,6 +229,21 @@ class StockOperationServiceTest {
     }
 
     @Test
+    void p05_floorNote_wordsTheAutomaticAdjustment() {
+        when(productQuery.findById(TenantContext.getCurrentTenant(), PRODUCT_ID)).thenReturn(Optional.of(productWithThreshold(0)));
+        when(stockLevelRepository.findByProductAndStore(PRODUCT_ID, STORE_ID)).thenReturn(Optional.empty());
+        when(stockMovementRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(stockLevelRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        service.recordOperation(PRODUCT_ID, null, STORE_ID, MovementType.SALE, -1, ACTOR_ID, "Validation manuelle vente",
+                UUID.randomUUID(), true, "Stock insuffisant à la validation de la vente");
+
+        verify(stockMovementRepository).save(argThat(m -> m.getMovementType() == MovementType.ADJUSTMENT
+                && "Stock insuffisant à la validation de la vente".equals(m.getNotes())));
+        verify(stockLevelRepository).save(argThat(l -> l.getQuantity() == 0));
+    }
+
+    @Test
     void legacyCounter_keptEqualToTheSumOfTheStoreLevels() {
         // Story 22.19 (D11)
         when(productQuery.findById(TenantContext.getCurrentTenant(), PRODUCT_ID)).thenReturn(Optional.of(productWithThreshold(0)));

@@ -87,16 +87,24 @@ public class SaleValidationCascadeService {
 
         // Check stock for ALL products (including the trigger product), on the level that is
         // decremented below — the item's variant, null for a simple product (Story 12.2c).
+        // P05 (K10): the sale waits until each level is fully covered; P05 review: lines of the same product/variant
+        // are summed first (two lines of 1 need 2), so the validation never overdraws. One read per level.
+        java.util.Map<java.util.List<UUID>, Integer> needed = new java.util.LinkedHashMap<>();
+        java.util.Map<java.util.List<UUID>, String> names = new java.util.HashMap<>();
         for (SaleItem item : sale.getItems()) {
             // Story 17.12: an untracked product never blocks the validation (no stock to wait for)
             if (stockQuery.isUntracked(tenantId, item.getProductId())) continue;
-            int available = stockQuery.availableQuantity(tenantId, item.getProductId(), item.getVariantId(), sale.getStoreId());
-            // P05 (K10): the sale waits until each line is fully covered. Before, a partial stock (0 < available <
-            // quantity) passed this check and the decrement below threw INSUFFICIENT_STOCK inside the product
-            // activation, rolling the promotion back.
-            if (available < item.getQuantity()) {
+            java.util.List<UUID> level = java.util.Arrays.asList(item.getProductId(), item.getVariantId());
+            needed.merge(level, item.getQuantity(), Integer::sum);
+            names.putIfAbsent(level, item.getProductName());
+        }
+        for (var entry : needed.entrySet()) {
+            UUID productId = entry.getKey().get(0);
+            UUID variantId = entry.getKey().get(1);
+            int available = stockQuery.availableQuantity(tenantId, productId, variantId, sale.getStoreId());
+            if (available < entry.getValue()) {
                 log.warn("Vente #{} en attente : le produit '{}' n'a pas assez de stock",
-                        sale.getId().toString().substring(0, 8), item.getProductName());
+                        sale.getId().toString().substring(0, 8), names.get(entry.getKey()));
                 return false;
             }
         }

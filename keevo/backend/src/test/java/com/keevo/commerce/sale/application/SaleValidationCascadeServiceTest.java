@@ -290,4 +290,39 @@ class SaleValidationCascadeServiceTest {
         verifyNoInteractions(stockCommand);
         verify(eventPublisher, never()).publishEvent(any());
     }
+
+    // P05 review: two lines of the same product need their sum — 2 available for 1 + 2 keeps the sale pending
+    @Test
+    void p05_twoLinesOfTheSameProduct_needTheirSum() {
+        var items = List.of(new SaleItem(UUID.randomUUID(), SALE_ID, PRODUCT_A, null, "Biscuit", 500, 500, 1),
+                new SaleItem(UUID.randomUUID(), SALE_ID, PRODUCT_A, null, "Biscuit", 450, 450, 2));
+        Sale pending = new Sale(SALE_ID, STORE_ID, ACTOR_ID, null,
+                PaymentMode.CASH, 1400, 0, SaleStatus.PENDING_VALIDATION, NOW, NOW, items);
+        when(saleRepository.findPendingByProductId(PRODUCT_A)).thenReturn(List.of(pending));
+        when(productStatusPort.getProductStatus(PRODUCT_A)).thenReturn("ACTIVE");
+        when(stockQuery.availableQuantity(TenantContext.getCurrentTenant(), PRODUCT_A, null, STORE_ID)).thenReturn(2);
+
+        service.onProductActivated(PRODUCT_A, ACTOR_ID);
+
+        verify(saleRepository, never()).updateStatusIfCurrent(any(), any(), any());
+        verifyNoInteractions(stockCommand);
+        // one read for the level, not one per line
+        verify(stockQuery, times(1)).availableQuantity(TenantContext.getCurrentTenant(), PRODUCT_A, null, STORE_ID);
+    }
+
+    @Test
+    void p05_twoLinesOfTheSameProduct_coveredBySum_validates() {
+        var items = List.of(new SaleItem(UUID.randomUUID(), SALE_ID, PRODUCT_A, null, "Biscuit", 500, 500, 1),
+                new SaleItem(UUID.randomUUID(), SALE_ID, PRODUCT_A, null, "Biscuit", 450, 450, 2));
+        Sale pending = new Sale(SALE_ID, STORE_ID, ACTOR_ID, null,
+                PaymentMode.CASH, 1400, 0, SaleStatus.PENDING_VALIDATION, NOW, NOW, items);
+        when(saleRepository.findPendingByProductId(PRODUCT_A)).thenReturn(List.of(pending));
+        when(productStatusPort.getProductStatus(PRODUCT_A)).thenReturn("ACTIVE");
+        when(stockQuery.availableQuantity(TenantContext.getCurrentTenant(), PRODUCT_A, null, STORE_ID)).thenReturn(3);
+
+        service.onProductActivated(PRODUCT_A, ACTOR_ID);
+
+        verify(saleRepository).updateStatusIfCurrent(SALE_ID, SaleStatus.PENDING_VALIDATION, SaleStatus.COMPLETED);
+        verify(stockCommand, times(2)).recordMovement(any(), any());
+    }
 }

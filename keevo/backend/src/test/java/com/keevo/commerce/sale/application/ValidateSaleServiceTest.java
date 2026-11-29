@@ -126,7 +126,7 @@ class ValidateSaleServiceTest {
     }
 
     @Test
-    void manualValidate_insufficientStock_forcesToZero_emitsStockForcedZeroEvent() {
+    void manualValidate_insufficientStock_forcesToZero_floorWordedForTheValidation() {
         when(saleRepository.findById(SALE_ID)).thenReturn(Optional.of(pendingSale()));
         // Product A: have 1, need 2 → force to 0
         when(stockQuery.availableQuantity(TenantContext.getCurrentTenant(), PRODUCT_A, null, STORE_ID)).thenReturn(1);
@@ -139,10 +139,15 @@ class ValidateSaleServiceTest {
 
         var eventCaptor = ArgumentCaptor.forClass(Object.class);
         verify(eventPublisher, atLeastOnce()).publishEvent(eventCaptor.capture());
-        assertThat(eventCaptor.getAllValues()).anyMatch(e -> e instanceof StockForcedZeroEvent);
+        // P05 review: the forced product stays in the validation's trail; no separate StockForcedZeroEvent (the
+        // inventory's floor adjustment records it, worded for the validation)
+        assertThat(eventCaptor.getAllValues()).anyMatch(e -> e instanceof SaleManuallyValidatedEvent v
+                && v.forcedProducts().contains(PRODUCT_A));
+        assertThat(eventCaptor.getAllValues()).noneMatch(e -> e instanceof StockForcedZeroEvent);
         // P05 (K10b): the full quantity leaves the stock (the inventory floors the level at 0), not just what was left
         verify(stockCommand).recordMovement(any(), argThat(m -> PRODUCT_A.equals(m.productId())
-                && m.kind() == StockMovementKind.SALE && m.quantityChange() == -2 && m.allowNegative()));
+                && m.kind() == StockMovementKind.SALE && m.quantityChange() == -2 && m.allowNegative()
+                && "Stock insuffisant à la validation de la vente".equals(m.floorNote())));
     }
 
     @Test
@@ -161,8 +166,8 @@ class ValidateSaleServiceTest {
                 && m.quantityChange() == -1));
         var eventCaptor = ArgumentCaptor.forClass(Object.class);
         verify(eventPublisher, atLeastOnce()).publishEvent(eventCaptor.capture());
-        assertThat(eventCaptor.getAllValues()).anyMatch(e -> e instanceof StockForcedZeroEvent f
-                && PRODUCT_A.equals(f.productId()) && f.availableQuantity() == 0 && f.requestedQuantity() == 2);
+        assertThat(eventCaptor.getAllValues()).anyMatch(e -> e instanceof SaleManuallyValidatedEvent v
+                && v.forcedProducts().equals(java.util.List.of(PRODUCT_A)));
     }
 
     // 12.2c: availability is read on the level that is decremented — the item's variant — as
@@ -209,8 +214,8 @@ class ValidateSaleServiceTest {
                 && m.quantityChange() == -1 && m.allowNegative()));
         var eventCaptor = ArgumentCaptor.forClass(Object.class);
         verify(eventPublisher, atLeastOnce()).publishEvent(eventCaptor.capture());
-        assertThat(eventCaptor.getAllValues()).anyMatch(e -> e instanceof StockForcedZeroEvent f
-                && f.availableQuantity() == 0 && f.requestedQuantity() == 1);
+        assertThat(eventCaptor.getAllValues()).anyMatch(e -> e instanceof SaleManuallyValidatedEvent v
+                && v.forcedProducts().contains(PRODUCT_A));
     }
 
     @Test

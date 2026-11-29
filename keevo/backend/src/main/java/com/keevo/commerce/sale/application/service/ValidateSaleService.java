@@ -42,6 +42,9 @@ import java.util.UUID;
 @Transactional
 public class ValidateSaleService implements ValidateSaleUseCase, CancelPendingSaleUseCase, GetPendingSalesUseCase {
 
+    /** P05 review — wording of the floor adjustment when a validated sale exceeds the store's stock. */
+    static final String FLOOR_NOTE = "Stock insuffisant à la validation de la vente";
+
     private final SaleRepository saleRepository;
     private final StockQueryPort stockQuery;
     private final StockCommandPort stockCommand;
@@ -115,12 +118,10 @@ public class ValidateSaleService implements ValidateSaleUseCase, CancelPendingSa
             int available = stockQuery.availableQuantity(tenantId, item.getProductId(), item.getVariantId(), sale.getStoreId());
 
             if (available < item.getQuantity()) {
-                // Stock forced to 0 (alert + justification trail unchanged)
+                // Stock forced to 0: kept in the validation's trail (SaleManuallyValidatedEvent.forcedProducts). P05
+                // review: no StockForcedZeroEvent any more — the inventory's floor adjustment below already records
+                // it (adjustment movement + its audit + the stock alert), worded for this validation.
                 forcedProducts.add(item.getProductId());
-                eventPublisher.publishEvent(new StockForcedZeroEvent(
-                        item.getProductId(), sale.getStoreId(),
-                        item.getQuantity(), available,
-                        command.actorId(), tenantId, now));
             }
 
             stockCommand.recordMovement(tenantId, new StockMovementInput(
@@ -134,7 +135,8 @@ public class ValidateSaleService implements ValidateSaleUseCase, CancelPendingSa
                     // Story v1s-13-10: the sale item id is the SALE movement id on both app and
                     // backend, so the device's pull does not add a second SALE movement.
                     item.getId(),
-                    true
+                    true,
+                    FLOOR_NOTE
             ));
         }
 

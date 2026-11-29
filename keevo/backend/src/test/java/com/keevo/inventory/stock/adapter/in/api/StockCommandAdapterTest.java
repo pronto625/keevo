@@ -71,6 +71,15 @@ class StockCommandAdapterTest {
     }
 
     @Test
+    void p05_recordMovement_withFloorNote_passesIt() {
+        adapter.recordMovement(TenantContext.getCurrentTenant(), new StockMovementInput(PRODUCT, VARIANT, STORE,
+                StockMovementKind.SALE, -2, ACTOR, "Vente 1", MOVEMENT, true, "Stock insuffisant à la validation de la vente"));
+
+        verify(stockOperationService).recordOperation(PRODUCT, VARIANT, STORE, MovementType.SALE,
+                -2, ACTOR, "Vente 1", MOVEMENT, true, "Stock insuffisant à la validation de la vente");
+    }
+
+    @Test
     void recordMovement_onlineConstructor_serverIdAndNegativeStockRefused() {
         adapter.recordMovement(TenantContext.getCurrentTenant(), new StockMovementInput(PRODUCT, null, STORE, StockMovementKind.STOCK_ENTRY,
                 5, ACTOR, "Import CSV ligne 2"));

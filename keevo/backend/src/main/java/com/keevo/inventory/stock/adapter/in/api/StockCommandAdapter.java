@@ -50,6 +50,13 @@ class StockCommandAdapter implements StockCommandPort {
         if (trackingPolicy.isUntracked(tenantSchema, in.productId())) {
             return;
         }
+        if (in.floorNote() != null) { // P05 review: a caller-specific wording of the floor adjustment
+            stockOperationService.recordOperation(
+                    in.productId(), in.variantId(), in.storeId(),
+                    toMovementType(in.kind()), in.quantityChange(),
+                    in.actorId(), in.notes(), in.movementId(), in.allowNegative(), in.floorNote());
+            return;
+        }
         stockOperationService.recordOperation(
                 in.productId(), in.variantId(), in.storeId(),
                 toMovementType(in.kind()), in.quantityChange(),

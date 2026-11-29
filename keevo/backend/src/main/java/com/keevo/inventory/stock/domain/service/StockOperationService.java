@@ -112,7 +112,20 @@ public class StockOperationService {
                                          UUID actorId, String notes,
                                          UUID movementId, boolean allowNegative) {
         return recordOperation(productId, variantId, storeId, movementType, quantityChange,
-                actorId, notes, movementId, allowNegative, null);
+                actorId, notes, movementId, allowNegative, null, null);
+    }
+
+    /**
+     * P05 review — same, with the note of the automatic floor adjustment when the level would go below 0
+     * ({@code null} → {@link StockFloor#NOTE}, the offline-sync wording); e.g. an online manual sale validation.
+     */
+    @Transactional
+    public StockMovement recordOperation(UUID productId, UUID variantId, UUID storeId,
+                                         MovementType movementType, int quantityChange,
+                                         UUID actorId, String notes,
+                                         UUID movementId, boolean allowNegative, String floorNote) {
+        return recordOperation(productId, variantId, storeId, movementType, quantityChange,
+                actorId, notes, movementId, allowNegative, null, floorNote);
     }
 
     /**
@@ -127,14 +140,15 @@ public class StockOperationService {
                                          MovementType movementType, int quantityChange,
                                          UUID actorId, String notes, UUID counterpartStoreId) {
         return recordOperation(productId, variantId, storeId, movementType, quantityChange,
-                actorId, notes, null, false, counterpartStoreId);
+                actorId, notes, null, false, counterpartStoreId, null);
     }
 
     private StockMovement recordOperation(UUID productId, UUID variantId, UUID storeId,
                                           MovementType movementType, int quantityChange,
                                           UUID actorId, String notes,
                                           UUID movementId, boolean allowNegative,
-                                          UUID counterpartStoreId) {
+                                          UUID counterpartStoreId, String floorNote) {
+        String floorWording = floorNote != null ? floorNote : StockFloor.NOTE;
         // 1. Load product (for name + threshold)
         var product = productQuery.findById(TenantContext.getCurrentTenant(), productId)
                 .orElseThrow(() -> new DomainException(ErrorCode.PRODUCT_NOT_FOUND,
@@ -185,7 +199,7 @@ public class StockOperationService {
                     productId, variantId, storeId,
                     MovementType.ADJUSTMENT,
                     quantityAfter, -quantityAfter, 0,
-                    actorId, StockFloor.NOTE, now));
+                    actorId, floorWording, now));
         }
         int levelAfter = floor != null ? 0 : quantityAfter;
 
@@ -246,7 +260,7 @@ public class StockOperationService {
             eventPublisher.publishEvent(new StockAdjustedEvent(
                 productId, variantId, storeId, MovementKind.ADJUSTMENT,
                 quantityAfter, -quantityAfter, 0,
-                actorId, StockFloor.NOTE,
+                actorId, floorWording,
                 tenantId,
                 actorRole, actorName, storeName, product.name(),
                 now,
