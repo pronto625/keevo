@@ -248,5 +248,14 @@ class AuditLogRepositoryAdapterTest {
         adapter.count(new com.keevo.shared.application.port.AuditPort.AuditQuery(null, null, null, null, null, null,
                 null, null));
         verify(nativeQuery, never()).setParameter(eq("fromTs"), any());
+
+        // review: with « to » and no « from », 365 days back from « to »
+        reset(nativeQuery);
+        when(entityManager.createNativeQuery(anyString())).thenReturn(nativeQuery);
+        when(nativeQuery.getSingleResult()).thenReturn(0L);
+        java.time.Instant to = java.time.Instant.parse("2025-06-30T00:00:00Z");
+        adapter.count(new com.keevo.shared.application.port.AuditPort.AuditQuery(null, to, null, null, null, null,
+                null, "Riz"));
+        verify(nativeQuery).setParameter("fromTs", to.minus(java.time.Duration.ofDays(365)));
     }
 }

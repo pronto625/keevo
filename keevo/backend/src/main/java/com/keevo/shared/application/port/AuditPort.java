@@ -174,6 +174,21 @@ public interface AuditPort {
         public static AuditQuery none() {
             return new AuditQuery(null, null, null, null, null, null, null, null);
         }
+
+        /** P07 — the period a text search reads when no start date is given (the label is partly computed). */
+        public static final java.time.Duration TEXT_SEARCH_WINDOW = java.time.Duration.ofDays(365);
+
+        /**
+         * P07 — a text search ({@code q}) without {@code from} reads {@link #TEXT_SEARCH_WINDOW} back from {@code to}
+         * (else from {@code now}); any other query unchanged.
+         */
+        public AuditQuery withTextSearchBound(Instant now) {
+            if (q == null || q.isBlank() || from != null) {
+                return this;
+            }
+            Instant end = to != null ? to : now;
+            return new AuditQuery(end.minus(TEXT_SEARCH_WINDOW), to, storeId, userId, action, entityType, entityId, q);
+        }
     }
 
     /** Result of {@link #search}: {@code nextCursor} is non-null iff {@code hasMore}. */

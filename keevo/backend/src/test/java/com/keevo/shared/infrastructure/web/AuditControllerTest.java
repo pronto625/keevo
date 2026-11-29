@@ -403,12 +403,16 @@ class AuditControllerTest {
         @Test
         @DisplayName("v1s-18-7 — q is trimmed and bound into the AuditQuery")
         void q_bound() throws Exception {
-            var expected = new AuditPort.AuditQuery(null, null, null, null, null, "Product", null, "pagne");
-            when(auditPort.search(eq(expected), isNull(), eq(0), eq(20))).thenReturn(slice(List.of()));
+            // P07 — without « from », the text search is bounded to the last 365 days
+            org.mockito.ArgumentMatcher<AuditPort.AuditQuery> expected = qy -> "pagne".equals(qy.q())
+                    && "Product".equals(qy.entityType()) && qy.from() != null && qy.to() == null;
+            when(auditPort.search(org.mockito.ArgumentMatchers.argThat(expected), isNull(), eq(0), eq(20)))
+                    .thenReturn(slice(List.of()));
 
             mockMvc.perform(get("/api/v1/audit").param("entityType", "Product").param("q", "  pagne "))
-                    .andExpect(status().isOk());
-            verify(auditPort).search(eq(expected), isNull(), eq(0), eq(20));
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.searchFrom").exists());
+            verify(auditPort).search(org.mockito.ArgumentMatchers.argThat(expected), isNull(), eq(0), eq(20));
         }
 
         @Test
@@ -499,5 +503,23 @@ class AuditControllerTest {
                     .andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.domainCode").value("AUDIT_ENTRY_NOT_FOUND"));
         }
+    }
+
+    @org.junit.jupiter.api.Test
+    @org.junit.jupiter.api.DisplayName("P07 — a text search without « from » states the 365-day bound it used (searchFrom)")
+    void p07_textSearchBound() throws Exception {
+        org.mockito.Mockito.when(auditPort.search(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.isNull(),
+                org.mockito.ArgumentMatchers.eq(0), org.mockito.ArgumentMatchers.eq(20)))
+                .thenReturn(new AuditPort.AuditSlice(java.util.List.of(), false, null));
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/audit")
+                        .param("q", "Riz").param("to", "2025-06-30T00:00:00Z"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.data.searchFrom").exists());
+        var captor = org.mockito.ArgumentCaptor.forClass(AuditPort.AuditQuery.class);
+        org.mockito.Mockito.verify(auditPort).search(captor.capture(), org.mockito.ArgumentMatchers.isNull(),
+                org.mockito.ArgumentMatchers.eq(0), org.mockito.ArgumentMatchers.eq(20));
+        org.assertj.core.api.Assertions.assertThat(captor.getValue().from())
+                .isEqualTo(java.time.Instant.parse("2024-06-30T00:00:00Z"));
     }
 }

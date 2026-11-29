@@ -45,9 +45,15 @@ public class AuditController {
     static final int MAX_QUERY_LENGTH = 100;
 
     private final AuditPort auditPort;
+    private java.time.Clock clock = java.time.Clock.systemUTC(); // P07: the text-search bound
 
     public AuditController(AuditPort auditPort) {
         this.auditPort = auditPort;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setClock(java.time.Clock clock) {
+        this.clock = clock != null ? clock : java.time.Clock.systemUTC();
     }
 
     /**
@@ -105,8 +111,11 @@ public class AuditController {
             }
         }
 
+        // P07 — a text search without « from » reads 365 days back from « to » (else now): the bound is stated in
+        // the answer (searchFrom) so the app can say « 12 derniers mois »
         AuditPort.AuditQuery query = new AuditPort.AuditQuery(
-                from, to, storeId, userId, blankToNull(action), blankToNull(entityType), entityId, search);
+                from, to, storeId, userId, blankToNull(action), blankToNull(entityType), entityId, search)
+                .withTextSearchBound(java.time.Instant.now(clock));
         AuditPort.AuditSlice slice = auditPort.search(query, effectiveCursor, page, size);
 
         AuditPageResponse response = new AuditPageResponse(
@@ -114,7 +123,8 @@ public class AuditController {
                 slice.hasMore(),
                 page,
                 size,
-                slice.nextCursor()
+                slice.nextCursor(),
+                from == null ? query.from() : null
         );
         return ResponseEntity.ok(ApiResponseWrapper.ok(response));
     }

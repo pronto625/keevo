@@ -22,5 +22,11 @@ public record AuditPageResponse(
         boolean hasMore,
         int page,
         int size,
-        String nextCursor
-) {}
+        String nextCursor,
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        java.time.Instant searchFrom // P07 — the lower bound a text search used when no « from » was given
+) {
+    public AuditPageResponse(List<AuditEntryResponse> entries, boolean hasMore, int page, int size, String nextCursor) {
+        this(entries, hasMore, page, size, nextCursor, null);
+    }
+}

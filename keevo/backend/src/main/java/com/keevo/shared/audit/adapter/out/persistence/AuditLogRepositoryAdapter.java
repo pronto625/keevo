@@ -85,13 +85,17 @@ public class AuditLogRepositoryAdapter implements AuditPort {
             ) e ON TRUE
             """;
 
-    /** P07 — the period a text search reads when no start date is given. */
-    static final int Q_WINDOW_DAYS = 365;
-
     private static final String ORDER_BY = " ORDER BY a.occurred_at DESC, a.id DESC";
 
     private final AuditLogSpringRepository repository;
     private final EntityManager            entityManager;
+
+    private java.time.Clock clock = java.time.Clock.systemUTC(); // P07: the text-search bound
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setClock(java.time.Clock clock) {
+        this.clock = clock != null ? clock : java.time.Clock.systemUTC();
+    }
 
     public AuditLogRepositoryAdapter(AuditLogSpringRepository repository,
                                      EntityManager entityManager) {
@@ -146,6 +150,8 @@ public class AuditLogRepositoryAdapter implements AuditPort {
     @Override
     @Transactional(readOnly = true)
     public AuditSlice search(AuditQuery q, String cursor, Integer page, int size) {
+        // P07 (FUS-NFR11) — a text search over « Toutes les dates » reads the last 365 days (see AuditQuery)
+        q = q != null ? q.withTextSearchBound(Instant.now(clock)) : null;
         AuditQuery query = q != null ? q : AuditQuery.none();
         AuditCursor after = cursor != null ? AuditCursor.decode(cursor) : null;
 
@@ -191,7 +197,7 @@ public class AuditLogRepositoryAdapter implements AuditPort {
     @Override
     @Transactional(readOnly = true)
     public long count(AuditQuery q) {
-        AuditQuery query = q != null ? q : AuditQuery.none();
+        AuditQuery query = q != null ? q.withTextSearchBound(Instant.now(clock)) : AuditQuery.none();
         Map<String, Object> params = new LinkedHashMap<>();
         List<String> where = where(query, params);
         StringBuilder sql = new StringBuilder("SELECT COUNT(*) FROM audit_log a"
@@ -210,11 +216,6 @@ public class AuditLogRepositoryAdapter implements AuditPort {
         if (query.from() != null) {
             where.add("a.occurred_at >= :fromTs");
             params.put("fromTs", query.from());
-        } else if (query.q() != null && !query.q().isBlank()) {
-            // P07 (FUS-NFR11) — a text search over « Toutes les dates » reads the last 365 days (the label is partly
-            // computed, no index can serve it): bounded by idx_audit_log_occurred instead of the whole log
-            where.add("a.occurred_at >= :fromTs");
-            params.put("fromTs", Instant.now().minus(Q_WINDOW_DAYS, ChronoUnit.DAYS));
         }
         if (query.to() != null) {
             where.add("a.occurred_at <= :toTs");
