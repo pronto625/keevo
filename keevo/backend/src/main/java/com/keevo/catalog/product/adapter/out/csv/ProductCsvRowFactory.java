@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.regex.Pattern;
+import com.keevo.catalog.product.domain.entity.Product;
 
 /**
  * ProductCsvRowFactory — Factory Method that creates {@link CreateProductUseCase.CreateProductDto}
@@ -22,7 +22,6 @@ import java.util.regex.Pattern;
 @Component
 public class ProductCsvRowFactory {
 
-    private static final Pattern SKU_PATTERN = Pattern.compile("^KEV-[A-Z0-9]{6}$");
     private static final String SKU_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 
     /**
@@ -65,10 +64,10 @@ public class ProductCsvRowFactory {
         int initialQty    = optionalInteger.validate( get(row, mapping.quantityColumn()),      lineNumber, "Quantité initiale");
         String rawSku     = optionalString.validate(  get(row, mapping.skuColumn()),           lineNumber, "SKU");
 
-        // SKU: auto-generate if absent or invalid pattern
-        String sku = (rawSku != null && SKU_PATTERN.matcher(rawSku).matches())
-                ? rawSku
-                : generateSku();
+        // SKU: a typed reference is kept (P07 decision 3: free text, trimmed, upper-cased, ≤ 20 characters);
+        // absent, blank or too long → generated
+        String typedSku = Product.normalizeSku(rawSku);
+        String sku = Product.isValidSku(typedSku) ? typedSku : generateSku();
 
         // Category matching (case-insensitive)
         UUID categoryId = null;

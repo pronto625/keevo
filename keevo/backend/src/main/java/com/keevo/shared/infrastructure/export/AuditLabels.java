@@ -451,5 +451,6 @@ public final class AuditLabels {
     /** Keys whose string values are codes (translated through {@link #VALUES}, else humanized). */
     public static final Set<String> CODE_KEYS = Set.of(
             "status", "type", "movementType", "role", "scope", "source", "previousRole", "newRole",
-            "storeType", "sectorType", "mode", "channel", "kind");
+            "storeType", "sectorType", "mode", "channel", "kind",
+            "method", "paymentMethod"); // P07 (AUD-4): lower-case payment codes of old rows (VALUES cash, mobile_money…)
 }

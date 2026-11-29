@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
  * 
  * Domain validation:
  * - name non-empty
- * - SKU format KEV-[A-Z0-9]{6}
+ * - SKU: free text (P07 decision 3), non-null; the length (≤ 20, column size) is checked by the use cases
  * - description nullable
  * - price/buyPrice/transportCost as Money value objects (non-negative enforced by Money)
  * - archived default false
@@ -23,7 +23,8 @@ import java.util.regex.Pattern;
  *   (true: price typed by a person), mergedIntoId (the product this one was merged into; written by the merge only)
  */
 public class Product {
-    private static final Pattern SKU_PATTERN = Pattern.compile("^KEV-[A-Z0-9]{6}$");
+    /** P07 decision 3 — the longest reference ({@code products.sku VARCHAR(20)}). */
+    public static final int MAX_SKU_LENGTH = 20;
     
     private final UUID id;
     private final String name;
@@ -112,9 +113,6 @@ public class Product {
         if (sku == null) {
             throw new IllegalArgumentException("Product SKU cannot be null");
         }
-        if (!SKU_PATTERN.matcher(sku).matches()) {
-            throw new IllegalArgumentException("Product SKU must follow format KEV-[A-Z0-9]{6}");
-        }
         
         // transportCost pre-check before Money wrapping (for backward compat. with Integer API)
         if (transportCost != null && transportCost < 0) {
@@ -153,9 +151,20 @@ public class Product {
     public String getDescription() { return description; }
     public String getSku() { return sku; }
 
-    /** P05 (K12) — {@code true} when the reference follows {@code KEV-XXXXXX} (the rule the constructor enforces). */
+    /**
+     * P07 decision 3 — {@code true} for a reference a product may carry: free text, not blank, at most
+     * {@value #MAX_SKU_LENGTH} characters (generated references keep the {@code KEV-XXXXXX} form).
+     */
     public static boolean isValidSku(String sku) {
-        return sku != null && SKU_PATTERN.matcher(sku).matches();
+        return sku != null && !sku.isBlank() && sku.length() <= MAX_SKU_LENGTH;
+    }
+
+    /** P07 decision 3 — a typed reference as stored: trimmed, upper-cased like the app; null / blank → null. */
+    public static String normalizeSku(String sku) {
+        if (sku == null || sku.isBlank()) {
+            return null;
+        }
+        return sku.strip().toUpperCase(java.util.Locale.ROOT);
     }
     public UUID getCategoryId() { return categoryId; }
     /** Returns price as Money value object */

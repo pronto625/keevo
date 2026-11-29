@@ -193,7 +193,9 @@ public class UpdateProductUseCase {
         String resolvedBarcode = dto.barcode() == null ? existing.getBarcode() : ProductKeys.cleanBarcode(dto.barcode());
 
         // Resolve SKU: keep existing if not provided
-        String resolvedSku = (dto.sku() != null) ? dto.sku() : existing.getSku();
+        // P07 decision 3: free text, trimmed, upper-cased; blank = unchanged
+        String typedSku = Product.normalizeSku(dto.sku());
+        String resolvedSku = typedSku != null ? typedSku : existing.getSku();
 
         // Validate SKU uniqueness (only if SKU actually changed)
         // P05 (K12): malformed → French 422 (never a 500); used by another product → names that product

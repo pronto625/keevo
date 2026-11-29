@@ -255,18 +255,33 @@ class CreateProductUseCaseTest {
     }
 
     @Test
-    @DisplayName("P05 K12: référence mal formée (KEVZZTEST1) → 422 en français, jamais IllegalArgumentException")
-    void malformedReference_isAFrenchValidationError() {
+    @DisplayName("P07 décision 3: référence libre « Riz-local 5 » acceptée, rognée et en majuscules")
+    void freeReference_isAccepted() {
+        stubPlanUnderLimit();
+        when(productRepository.existsByName("Gateau")).thenReturn(false);
+        when(productRepository.findBySku("RIZ-LOCAL 5")).thenReturn(Optional.empty());
+        when(productRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        try (MockedStatic<TenantContext> ctx = mockStatic(TenantContext.class)) {
+            ctx.when(TenantContext::getCurrentTenant).thenReturn("kv_test");
+            Product saved = useCase.execute(dtoWithSku("Gateau", "  Riz-local 5 "));
+            assertEquals("RIZ-LOCAL 5", saved.getSku());
+        }
+    }
+
+    @Test
+    @DisplayName("P07 décision 3: référence de plus de 20 caractères → 422 en français (raison PRODUCT_SKU_INVALID_FORMAT)")
+    void tooLongReference_isAFrenchValidationError() {
         stubPlanUnderLimit();
         when(productRepository.existsByName("Gateau")).thenReturn(false);
 
-        var ex = assertThrows(DomainException.class, () -> useCase.execute(dtoWithSku("Gateau", "KEVZZTEST1")));
+        var ex = assertThrows(DomainException.class,
+                () -> useCase.execute(dtoWithSku("Gateau", "ABCDEFGHIJKLMNOPQRSTU")));
 
         assertEquals(ErrorCode.VALIDATION_ERROR.name(), ex.getDomainCode());
-        assertEquals("La référence doit respecter le format KEV-XXXXXX", ex.getUserMessage());
+        assertEquals("La référence ne doit pas dépasser 20 caractères", ex.getUserMessage());
         assertFalse(ex.getUserMessage().contains("SKU"));
         assertEquals("PRODUCT_SKU_INVALID_FORMAT", ex.getDetails().get("reason"));
-        verify(productRepository, never()).findBySku(any());
         verify(productRepository, never()).save(any());
     }
 

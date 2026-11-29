@@ -1427,9 +1427,11 @@
     "codeKeys" : [
       "channel",
       "kind",
+      "method",
       "mode",
       "movementType",
       "newRole",
+      "paymentMethod",
       "previousRole",
       "role",
       "scope",

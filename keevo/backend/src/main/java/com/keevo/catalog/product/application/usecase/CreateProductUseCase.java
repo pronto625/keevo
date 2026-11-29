@@ -171,9 +171,8 @@ public class CreateProductUseCase {
         // Generate or validate SKU
         // P05 review (K12): a reference the user typed is checked (French refusal naming the product using it); a
         // generated one is drawn again until unused — the user never sees « déjà utilisée » for a code he never typed
-        String sku;
-        if (dto.sku() != null) {
-            sku = dto.sku();
+        String sku = Product.normalizeSku(dto.sku()); // P07 decision 3: free text, trimmed, upper-cased; blank = none
+        if (sku != null) {
             validateSkuUniqueness(sku);
         } else {
             sku = unusedGeneratedSku();

@@ -23,8 +23,7 @@ public record CreateProductRequestDto(
         @Size(max = 500, message = "La description ne peut pas dépasser 500 caractères")
         String description,
         
-        @Size(min = 10, max = 10, message = "La référence doit respecter le format KEV-XXXXXX")
-        String sku,
+        String sku, // P07 decision 3: free text — length (≤ 20) refused in French by the use case (422)
         
         UUID categoryId,
         

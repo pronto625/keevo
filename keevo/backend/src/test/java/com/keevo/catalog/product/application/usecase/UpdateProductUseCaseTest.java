@@ -493,17 +493,30 @@ class UpdateProductUseCaseTest {
     }
 
     @Test
-    void p05_malformed_reference_is_a_french_422_not_a_500() {
+    void p07_too_long_reference_is_a_french_422_not_a_500() {
         var id = UUID.randomUUID();
         when(productRepository.findById(id)).thenReturn(Optional.of(active(id, "KEV-GATEAU")));
 
-        var ex = assertThrows(DomainException.class, () -> useCase.execute(skuChange(id, "KEVZZTEST1")));
+        var ex = assertThrows(DomainException.class,
+                () -> useCase.execute(skuChange(id, "ABCDEFGHIJKLMNOPQRSTU")));
 
         assertEquals(ErrorCode.VALIDATION_ERROR, ex.getErrorCode());
-        assertEquals("La référence doit respecter le format KEV-XXXXXX", ex.getUserMessage());
+        assertEquals("La référence ne doit pas dépasser 20 caractères", ex.getUserMessage());
         assertEquals("PRODUCT_SKU_INVALID_FORMAT", ex.getDetails().get("reason"));
         verify(productRepository, never()).findBySku(any());
         verify(productRepository, never()).save(any());
+    }
+
+    @Test
+    void p07_free_reference_is_accepted_trimmed_and_upper_cased() {
+        var id = UUID.randomUUID();
+        when(productRepository.findById(id)).thenReturn(Optional.of(active(id, "KEV-GATEAU")));
+        when(productRepository.findBySku("RIZ-LOCAL 5")).thenReturn(Optional.empty());
+        when(productRepository.save(any(Product.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        var saved = useCase.execute(skuChange(id, " riz-local 5 "));
+
+        assertEquals("RIZ-LOCAL 5", saved.getSku());
     }
 
     @Test
