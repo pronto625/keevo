@@ -169,8 +169,15 @@ public class CreateProductUseCase {
                 () -> productCountPort.countActiveProducts(TenantContext.getCurrentTenant()));
 
         // Generate or validate SKU
-        String sku = dto.sku() != null ? dto.sku() : generateSku();
-        validateSkuUniqueness(sku);
+        // P05 review (K12): a reference the user typed is checked (French refusal naming the product using it); a
+        // generated one is drawn again until unused — the user never sees « déjà utilisée » for a code he never typed
+        String sku;
+        if (dto.sku() != null) {
+            sku = dto.sku();
+            validateSkuUniqueness(sku);
+        } else {
+            sku = unusedGeneratedSku();
+        }
 
         // Create product with defaults
         var now = Instant.now();
@@ -227,6 +234,17 @@ public class CreateProductUseCase {
     private void validateSkuUniqueness(String sku) {
         ProductReferenceRules.requireValidFormat(sku);
         ProductReferenceRules.requireUnused(productRepository, sku, null);
+    }
+
+    /** A generated reference no product holds (36^6 codes: a draw collides only very rarely; bounded retries). */
+    private String unusedGeneratedSku() {
+        for (int attempt = 0; attempt < 10; attempt++) {
+            String candidate = generateSku();
+            if (productRepository.findBySku(candidate).isEmpty()) {
+                return candidate;
+            }
+        }
+        throw new DomainException(ErrorCode.INTERNAL_ERROR, "Impossible de générer une référence libre");
     }
 
     private String generateSku() {

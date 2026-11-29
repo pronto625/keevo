@@ -269,4 +269,22 @@ class CreateProductUseCaseTest {
         verify(productRepository, never()).findBySku(any());
         verify(productRepository, never()).save(any());
     }
+
+    @Test
+    @DisplayName("P05 revue K12: référence générée déjà prise → nouveau tirage, jamais « déjà utilisée » pour un code non saisi")
+    void generatedReference_collision_drawsAgain() {
+        try (MockedStatic<TenantContext> ctx = mockStatic(TenantContext.class)) {
+            ctx.when(TenantContext::getCurrentTenant).thenReturn("kv_test");
+            stubPlanUnderLimit();
+            when(productRepository.existsByName("Produit OK")).thenReturn(false);
+            when(productRepository.findBySku(org.mockito.ArgumentMatchers.anyString()))
+                    .thenReturn(Optional.of(mock(Product.class)), Optional.empty());
+            when(productRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+
+            Product result = useCase.execute(dto("Produit OK"));
+
+            assertTrue(Product.isValidSku(result.getSku()));
+            verify(productRepository, times(2)).findBySku(org.mockito.ArgumentMatchers.anyString());
+        }
+    }
 }

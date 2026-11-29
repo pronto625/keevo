@@ -727,6 +727,14 @@ class AuditEventListenerTest {
         }
 
         @Test
+        @DisplayName("P05 K19: SalePendingValidation → objet « Vente de 4 500 FCFA »")
+        void salePendingValidation_labelCarriesTheAmount() {
+            listener.on(new com.keevo.shared.event.catalog.sale.SalePendingValidationEvent(UUID.randomUUID(), STORE,
+                    actorId, java.util.List.of(UUID.randomUUID()), 4500, "kv_abc123", Instant.now()));
+            assertThat(captureEntry().entityLabel()).isEqualTo("Vente de 4 500 FCFA");
+        }
+
+        @Test
         @DisplayName("P05 K19: libellé de vente — séparateur des milliers, montant nul → « Vente »")
         void saleLabel_frenchGrouping() {
             assertThat(AuditEventListener.saleLabel(500)).isEqualTo("Vente de 500 FCFA");
