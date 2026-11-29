@@ -185,7 +185,9 @@ public final class AuditChangesFormatter {
                 // not a number: shown as text
             }
         }
-        if ("paymentMethod".equals(key)) return AuditLabels.paymentMethodLabel(s); // P07 (AUD-4): cash → Espèces
+        if ("paymentMethod".equals(key) || "method".equals(key)) { // P07 (AUD-4): cash → Espèces, both keys
+            return AuditLabels.paymentMethodLabel(s);
+        }
         if (AuditLabels.CODE_KEYS.contains(key) && s.matches("[A-Z0-9_]+")) return valueLabel(s);
         if (ExportValues.SNAKE_CODE.matcher(s).matches()) return valueLabel(s);
         if (key.endsWith("At") || "from".equals(key) || "to".equals(key)) {

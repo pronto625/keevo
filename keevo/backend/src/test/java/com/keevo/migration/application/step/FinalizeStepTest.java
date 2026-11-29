@@ -92,4 +92,29 @@ class FinalizeStepTest {
         verify(audit, never()).record(any(AuditPort.AuditEntry.class));
         verify(records).insert(any(), eq(owner), anyList());
     }
+
+    @Test
+    @DisplayName("P07 review — every import counter (ImportRun and the steps) has its flattened, labelled key")
+    void everyCounterIsFlattened() throws Exception {
+        java.util.List<String> counters = new java.util.ArrayList<>();
+        for (var f : ImportRun.class.getDeclaredFields()) {
+            int m = f.getModifiers();
+            if (java.lang.reflect.Modifier.isStatic(m) && java.lang.reflect.Modifier.isPublic(m)
+                    && f.getType() == String.class) {
+                counters.add((String) f.get(null));
+            }
+        }
+        counters.addAll(java.util.List.of(DocumentsStep.QUOTES_CREATED, DocumentsStep.INVOICES_CREATED,
+                DocumentsStep.INVOICE_LINES_CREATED, DocumentsStep.PAYMENTS_CREATED, ExpensesStep.EXPENSES_CREATED,
+                PortalIndexStep.INDEXED, AnnexesStep.ACCOUNTS_IMPORTED, AnnexesStep.TEMPLATES_IMPORTED,
+                AnnexesStep.CAMPAIGNS_IMPORTED, AnnexesStep.RECIPIENTS_IMPORTED, AnnexesStep.MESSAGES_IMPORTED,
+                AnnexesStep.CONVERSATIONS_IMPORTED, AnnexesStep.NOTIFICATIONS_IMPORTED, AnnexesStep.WEB_PUSH_IMPORTED,
+                MonetisationStep.PLANS_APPLIED, MonetisationStep.PAYMENT_REQUESTS_IMPORTED,
+                MonetisationStep.PAYMENTS_RECORDED, MonetisationStep.APP_STORE_SUBSCRIPTIONS,
+                MonetisationStep.APP_STORE_EVENTS, MonetisationStep.CREDIT_IMPORTED_XAF,
+                MonetisationStep.SMS_UNITS_IMPORTED, MonetisationStep.COUNTERS_IMPORTED, FinalizeStep.MODULES_PROVISIONED));
+        assertThat(FinalizeStep.FLAT_COUNT_KEYS).containsKeys(counters.toArray(String[]::new));
+        assertThat(FinalizeStep.FLAT_COUNT_KEYS.values())
+                .allSatisfy(k -> assertThat(com.keevo.shared.infrastructure.export.AuditLabels.CONTEXT).containsKey(k));
+    }
 }

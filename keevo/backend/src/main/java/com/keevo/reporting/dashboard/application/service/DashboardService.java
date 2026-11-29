@@ -349,14 +349,15 @@ public class DashboardService implements GetDashboardSummaryUseCase {
                                  Map<String, List<TopProductEntry>> tops, Map<String, List<TopProductEntry>> worsts) {
         String sql = "WITH agg AS (SELECT r.store_id, r.product_id, "
                 + "COALESCE(MAX(p.name), MAX(r.product_name)) AS product_name, SUM(r.quantity)::int AS units_sold, "
+                + "SUM(r.quantity) AS units_raw, "
                 + "SUM(r.subtotal) AS revenue FROM " + lines + " r LEFT JOIN products p ON p.id = r.product_id "
                 + "WHERE r.store_id IS NOT NULL AND r.product_id IS NOT NULL AND r.occurred_at >= ? "
                 + "AND r.occurred_at < ? GROUP BY r.store_id, r.product_id), "
                 + "ranked AS (SELECT agg.*, SUM(agg.revenue) OVER (PARTITION BY agg.store_id) AS store_revenue, "
                 + "ROW_NUMBER() OVER (PARTITION BY agg.store_id ORDER BY agg.units_sold DESC, agg.product_id) AS top_rank, "
-                + "ROW_NUMBER() OVER (PARTITION BY agg.store_id, (agg.units_sold > 0) "
+                + "ROW_NUMBER() OVER (PARTITION BY agg.store_id, (agg.units_raw > 0) "
                 + "ORDER BY agg.units_sold ASC, agg.product_id) AS worst_rank FROM agg) "
-                + "SELECT * FROM ranked WHERE top_rank <= ? OR (units_sold > 0 AND worst_rank <= ?) "
+                + "SELECT * FROM ranked WHERE top_rank <= ? OR (units_raw > 0 AND worst_rank <= ?) "
                 + "ORDER BY store_id, top_rank";
         Map<String, java.util.TreeMap<Long, TopProductEntry>> worstOrdered = new HashMap<>();
         jdbc.query(sql, rs -> {
@@ -368,7 +369,8 @@ public class DashboardService implements GetDashboardSummaryUseCase {
             if (rs.getLong("top_rank") <= limit) {
                 tops.computeIfAbsent(store, k -> new ArrayList<>()).add(entry);
             }
-            if (rs.getInt("units_sold") > 0 && rs.getLong("worst_rank") <= limit) {
+            // the least sold: units left after credit notes, on the exact sum (as the all-stores HAVING SUM > 0)
+            if (rs.getBigDecimal("units_raw").signum() > 0 && rs.getLong("worst_rank") <= limit) {
                 worstOrdered.computeIfAbsent(store, k -> new java.util.TreeMap<>()).put(rs.getLong("worst_rank"), entry);
             }
         }, Timestamp.from(from), Timestamp.from(to), limit, limit);

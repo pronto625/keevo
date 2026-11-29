@@ -158,6 +158,8 @@ class AuditLabelsCompletenessTest {
         assertThat(AuditLabels.paymentMethodLabel("Espèces")).isEqualTo("Espèces");
         assertThat(AuditLabels.paymentMethodLabel(null)).isNull();
         assertThat(AuditChangesFormatter.formatValue("paymentMethod", "cash")).isEqualTo("Espèces");
+        assertThat(AuditChangesFormatter.formatValue("method", "cash")).isEqualTo("Espèces");
+        assertThat(AuditChangesFormatter.formatValue("method", "mobile_money")).isEqualTo("Mobile Money");
         assertThat(AuditLabels.VALUES.get("BUNDLE")).isEqualTo("Pack appliqué");
         assertThat(AuditLabels.VALUES.get("FORCED")).isEqualTo("Désactivation forcée");
     }
