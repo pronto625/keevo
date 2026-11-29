@@ -189,3 +189,22 @@ stories:
     \ the 00daac2 colours. Verification: release APK of 00daac2 vs fix on emulator-5554, screenshots of the main screens in\
     \ Bref light and dark compared (screens/P06/, P06.md screen → match), Keevo light/dark compared with the 0992002 build.\
     \ No videos (later, per product owner).\n"
+- id: P07
+  key: mp07-fidelite-ecrans-decisions
+  title: Fidelite ecrans et decisions (screen-by-screen fidelity gaps and product decisions of 2026-11-29)
+  description: "Fix every gap of the 2026-11-29 screen-by-screen fidelity audit\
+    \ (_bmad-output/test-artifacts/parite-v1-bref-2026-11-28/fidelite-ecrans.md): AUD-1..AUD-7 (audit log at least as rich\
+    \ as V1: one readable sentence per entry, sections Qui / Quoi / Sur quoi / Quand et où / Changements / Contexte, day\
+    \ headers, links to sale fetched from the server, invoice and quote, no raw value, plus a unit test iterating every backend\
+    \ audit action, entity type and metadata key), C-1..C-12, S1..S11, PIL-01..PIL-12, E1..E9 (E1 blocker: blocked operations)\
+    \ and every item of the « Valeurs techniques » section, duplicates fixed once (C-10 = PIL-07, XAF / F currency); English\
+    \ module entries seen on the emulator (« Stock movements », « Categories ») and a check failing on any i18n key used in code\
+    \ but missing in fr (otp.invalidCode, plan.taglineFallback, invoice.add.payment.interest). Product owner decisions\
+    \ 2026-11-29: (1) V1 free features stay free for tenants migrated from V1 on the FREE plan (server-side grandfathering on\
+    \ a reliable migrated-from-V1 marker, app follows module access; a new FREE tenant stays gated); (2) real sends and\
+    \ payments stay off; (3) product reference (SKU) free format like V1, unique per tenant with « Cette référence est déjà\
+    \ utilisée par <nom> », generated references may keep KEV form, V1 2.0.1 compatible; (4) auto day-closure catch-up = one\
+    \ closure per unclosed day with its own figures and report, only the most recent notified/sent, capped window documented.\
+    \ Bref colours untouched (P06 snapshot stays green). Verification: release APK (versionCode 6) on the Redmi and the\
+    \ emulator, every one of the 91 rows of fidelite-ecrans.md opened and screenshotted (screens/P07/, P07.md), every audit\
+    \ action family generated for real and its list/detail checked on the phone, non-regression set, until 100 % OK. No videos.\n"
