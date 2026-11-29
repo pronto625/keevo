@@ -26,17 +26,30 @@ class SubscriptionPlanAdapter implements TenantPlanQuery, PlanLimitCheck {
 
     private final SubscriptionRepository subscriptionRepository;
     private final PlanLimitGuard planLimitGuard;
+    private final com.keevo.shared.capability.entitlement.TenantOriginQuery origin; // P07 decision 1
 
     SubscriptionPlanAdapter(SubscriptionRepository subscriptionRepository, PlanLimitGuard planLimitGuard) {
+        this(subscriptionRepository, planLimitGuard, com.keevo.shared.capability.entitlement.TenantOriginQuery.NONE);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    SubscriptionPlanAdapter(SubscriptionRepository subscriptionRepository, PlanLimitGuard planLimitGuard,
+                            com.keevo.shared.capability.entitlement.TenantOriginQuery origin) {
         this.subscriptionRepository = subscriptionRepository;
         this.planLimitGuard = planLimitGuard;
+        this.origin = origin;
     }
 
     @Override
     public Optional<PlanView> findCurrentPlan(String tenantSchema) {
         TenantContext.requireCurrent(tenantSchema);
         return subscriptionRepository.findActivePlan()
-                .map(s -> view(s, planLimitGuard.kind(s.getPlanType()), planLimitGuard.profile(s.getPlanType())));
+                .map(s -> view(s, planLimitGuard.kind(s.getPlanType()), planLimitGuard.profile(s.getPlanType())))
+                // P07 decision 1 — a V1 company on the free plan keeps V1's employee limit (one lookup, free only)
+                .map(v -> v.kind() == com.keevo.identity.api.PlanKind.FREE
+                        ? com.keevo.shared.capability.entitlement.V1Grandfathering.apply(v,
+                                origin.migratedFromV1(tenantSchema))
+                        : v);
     }
 
     @Override

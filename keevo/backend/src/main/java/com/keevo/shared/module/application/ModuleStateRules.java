@@ -64,6 +64,12 @@ final class ModuleStateRules {
             return manifest.free() ? ModuleState.ENABLED
                     : planState(plan, PlanModuleRows.granted(plan, profile, manifest.id()), now);
         }
+        // P07 decision 1 — a plan-derived row never takes a V1 company's free modules back (ADMIN / SYSTEM rows win)
+        if (row.planOrigin() && plan != null
+                && com.keevo.shared.capability.entitlement.V1Grandfathering.grants(plan.migratedFromV1(), plan.kind(),
+                manifest.id())) {
+            return ModuleState.ENABLED;
+        }
         return switch (row.status()) {
             case TRIAL, ACTIVE -> row.expiresAt() == null || row.expiresAt().isAfter(now)
                     ? ModuleState.ENABLED : grace(row, now);

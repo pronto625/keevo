@@ -50,7 +50,7 @@ public class JdbcTenantModuleStateStore implements TenantModuleStatePort, Tenant
      */
     static final String FIND_STATUSES_SQL = """
             SELECT t.id AS tenant_id, t.code AS tenant_code, od.ids AS owner_disabled,
-                   tm.module_id, tm.status, tm.expires_at, tm.grace_until, tm.tier
+                   tm.module_id, tm.status, tm.expires_at, tm.grace_until, tm.tier, tm.origin
             FROM public.tenants t
             CROSS JOIN LATERAL (SELECT array_agg(a.module_id) AS ids FROM public.tenant_module_activation a
                                 WHERE a.tenant_id = t.id AND NOT a.activated) od
@@ -67,9 +67,15 @@ public class JdbcTenantModuleStateStore implements TenantModuleStatePort, Tenant
             + "FROM \"%s\".subscriptions s LEFT JOIN public.plans p ON p.code = s.plan_type "
             + "ORDER BY s.created_at ASC, s.id ASC LIMIT 1";
 
+    /**
+     * P07 decision 1 — the latest plan change and whether the company comes from V1, in the same statement (one row
+     * per tenant: the flag, then the cause / time of the latest event, null without any).
+     */
+    static final String LAST_PLAN_EVENT_SQL = "SELECT t.migrated_from_v1, e.cause, e.occurred_at "
+            + "FROM public.tenants t LEFT JOIN LATERAL (SELECT ev.cause, ev.occurred_at FROM public.tenant_plan_events ev "
+            + "WHERE ev.tenant_id = t.id ORDER BY ev.occurred_at DESC, ev.id DESC LIMIT 1) e ON TRUE WHERE t.id = ?";
+
     /** Story 13.10a — the tenant's latest plan change (an {@code EXPIRY} downgrade anchors the grace). */
-    static final String LAST_PLAN_EVENT_SQL = "SELECT cause, occurred_at FROM public.tenant_plan_events "
-            + "WHERE tenant_id = ? ORDER BY occurred_at DESC, id DESC LIMIT 1";
 
     /** Seconds a plan read may take before it is abandoned ({@link Plan#UNREADABLE}). */
     static final int PLAN_QUERY_TIMEOUT_SECONDS = 3;
@@ -151,7 +157,8 @@ public class JdbcTenantModuleStateStore implements TenantModuleStatePort, Tenant
             // V29: expires_at / grace_until are TIMESTAMPTZ — read as OffsetDateTime (an absolute instant, never
             // reinterpreted in the JVM default zone like java.sql.Timestamp would be)
             rows.put(moduleId, new Row(status, instant(rs.getObject("expires_at", OffsetDateTime.class)),
-                    instant(rs.getObject("grace_until", OffsetDateTime.class)), rs.getString("tier")));
+                    instant(rs.getObject("grace_until", OffsetDateTime.class)), rs.getString("tier"),
+                    rs.getString("origin")));
         }, schema);
         if (!tenantFound[0]) {
             return Optional.empty();
@@ -212,16 +219,21 @@ public class JdbcTenantModuleStateStore implements TenantModuleStatePort, Tenant
             throw e;
         }
         Instant expiryDowngradeAt = null;
+        boolean migratedFromV1 = false;
         try (PreparedStatement ps = connection.prepareStatement(LAST_PLAN_EVENT_SQL)) {
             ps.setQueryTimeout(PLAN_QUERY_TIMEOUT_SECONDS);
             ps.setObject(1, tenantId);
             try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next() && "EXPIRY".equals(rs.getString("cause"))) {
-                    expiryDowngradeAt = instant(rs.getObject("occurred_at", OffsetDateTime.class));
+                if (rs.next()) {
+                    migratedFromV1 = rs.getBoolean("migrated_from_v1");
+                    if ("EXPIRY".equals(rs.getString("cause"))) {
+                        expiryDowngradeAt = instant(rs.getObject("occurred_at", OffsetDateTime.class));
+                    }
                 }
             }
         }
-        return new Plan(plan.planType(), plan.kind(), plan.status(), plan.expiresAt(), expiryDowngradeAt, false);
+        return new Plan(plan.planType(), plan.kind(), plan.status(), plan.expiresAt(), expiryDowngradeAt, false,
+                migratedFromV1);
     }
 
     private static Instant instant(OffsetDateTime value) {

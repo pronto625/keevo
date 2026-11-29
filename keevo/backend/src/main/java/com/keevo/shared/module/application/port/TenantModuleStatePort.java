@@ -79,7 +79,18 @@ public interface TenantModuleStatePort {
      *                          request — a commercial gate never blocks a paying customer on a hiccup
      */
     record Plan(String planType, PlanKind kind, String status, Instant expiresAt, Instant expiryDowngradeAt,
-                boolean unreadable) {
+                boolean unreadable, boolean migratedFromV1) {
+
+        /** Not from V1 (P07 decision 1: {@code public.tenants.migrated_from_v1} false). */
+        public Plan(String planType, PlanKind kind, String status, Instant expiresAt, Instant expiryDowngradeAt,
+                    boolean unreadable) {
+            this(planType, kind, status, expiresAt, expiryDowngradeAt, unreadable, false);
+        }
+
+        /** The same plan of a company flagged (or not) as coming from Keevo V1. */
+        public Plan withMigratedFromV1(boolean migrated) {
+            return new Plan(planType, kind, status, expiresAt, expiryDowngradeAt, unreadable, migrated);
+        }
 
         /** No subscription row: never premium. */
         public static final Plan NONE = new Plan(null, null, null, null, null, false);
@@ -106,10 +117,23 @@ public interface TenantModuleStatePort {
      * @param graceUntil end of the read-only grace; {@code null} = no grace
      * @param tier       the stored tier ({@code FREE}|{@code STANDARD}|{@code PREMIUM}|{@code ENTERPRISE}), informative
      */
-    record Row(TenantModuleStatus status, Instant expiresAt, Instant graceUntil, String tier) {
+    record Row(TenantModuleStatus status, Instant expiresAt, Instant graceUntil, String tier, String origin) {
+
+        /** P07 — {@code origin} of a row written by the plan sync. */
+        public static final String ORIGIN_PLAN = "PLAN";
 
         public Row {
             Objects.requireNonNull(status, "status");
+        }
+
+        /** A row whose origin is not known (tests, legacy readers). */
+        public Row(TenantModuleStatus status, Instant expiresAt, Instant graceUntil, String tier) {
+            this(status, expiresAt, graceUntil, tier, null);
+        }
+
+        /** Whether the plan sync wrote it ({@code origin = 'PLAN'}): an ADMIN / SYSTEM row is never overridden. */
+        public boolean planOrigin() {
+            return ORIGIN_PLAN.equals(origin);
         }
 
         /** A row with only a status (no expiry, no grace), tier {@code FREE}. */

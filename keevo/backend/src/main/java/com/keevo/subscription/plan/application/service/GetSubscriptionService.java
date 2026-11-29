@@ -45,6 +45,8 @@ public class GetSubscriptionService implements GetSubscriptionUseCase {
     private final UserCountPort userCountPort;
     private final PlanLimitGuard planLimitGuard;
     private final UsageQuotaPort usage;
+    private com.keevo.shared.capability.entitlement.TenantOriginQuery origin =
+            com.keevo.shared.capability.entitlement.TenantOriginQuery.NONE; // P07 decision 1
 
     /** Without usage quotas (tests): {@link UsageQuotaPort#NONE}, {@code quotas} and {@code credits} empty. */
     public GetSubscriptionService(SubscriptionRepository subscriptionRepository,
@@ -71,6 +73,12 @@ public class GetSubscriptionService implements GetSubscriptionUseCase {
         this.planLimitGuard = planLimitGuard;
     }
 
+    /** P07 decision 1 — the V1-company lookup (optional: without it, no company is from V1). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setTenantOrigin(com.keevo.shared.capability.entitlement.TenantOriginQuery origin) {
+        this.origin = origin != null ? origin : com.keevo.shared.capability.entitlement.TenantOriginQuery.NONE;
+    }
+
     @Override
     @Transactional(readOnly = true)  // L3 fix: read-only transaction optimises JDBC hints and avoids dirty-check overhead
     public SubscriptionResponse execute(GetSubscriptionQuery query) {
@@ -88,6 +96,16 @@ public class GetSubscriptionService implements GetSubscriptionUseCase {
         Optional<PlanDefinition> plan = planLimitGuard.definition(sub.getPlanType());
         PlanKind kind = plan.map(PlanDefinition::kind).orElse(PlanKind.FREE);
         UsageStatus quotas = usage(); // 19.8: never fails the V1 subscription screen
+        // P07 decision 1 — a V1 company on the free plan shows (and gets) V1's employee limit
+        Integer maxEmployees = profile.maxEmployees();
+        Integer maxEmployeesPerStore = profile.maxEmployeesPerStore();
+        if (kind == PlanKind.FREE && origin.migratedFromV1(
+                com.keevo.shared.infrastructure.persistence.TenantContext.getCurrentTenant())) {
+            maxEmployees = maxEmployees == null ? null
+                    : Math.max(maxEmployees, com.keevo.shared.capability.entitlement.V1Grandfathering.FREE_EMPLOYEES);
+            maxEmployeesPerStore = maxEmployeesPerStore == null ? null : Math.max(maxEmployeesPerStore,
+                    com.keevo.shared.capability.entitlement.V1Grandfathering.FREE_EMPLOYEES);
+        }
 
         return new SubscriptionResponse(
                 kind.v1Plan().name(), // 19.7a: V1 code, derived from the kind
@@ -95,14 +113,14 @@ public class GetSubscriptionService implements GetSubscriptionUseCase {
                 sub.getExpiresAt() != null ? sub.getExpiresAt().toString() : null,
                 profile.maxStores(),
                 profile.maxProducts(),
-                profile.maxEmployees(),
+                maxEmployees,
                 currentStores,
                 currentProducts,
                 currentEmployees,
                 code, // 19.7b: additive fields
                 plan.map(PlanDefinition::label).orElse(code),
                 kind.name(),
-                profile.maxEmployeesPerStore(),
+                maxEmployeesPerStore,
                 SubscriptionResponse.quotas(quotas), // 19.8: additive fields
                 SubscriptionResponse.credits(quotas),
                 SubscriptionResponse.packsUsedThisMonth(quotas), // 21.3: additive field

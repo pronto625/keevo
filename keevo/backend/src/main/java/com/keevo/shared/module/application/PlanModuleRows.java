@@ -136,6 +136,11 @@ public final class PlanModuleRows {
         if (plan == null || plan.planType() == null) {
             return false;
         }
+        // P07 decision 1 — a company from V1 on a free plan keeps V1's free modules (profile or not)
+        if (com.keevo.shared.capability.entitlement.V1Grandfathering.grants(plan.migratedFromV1(), plan.kind(),
+                moduleId)) {
+            return true;
+        }
         if (profile == null) {
             return grantedByDefault(plan);
         }
