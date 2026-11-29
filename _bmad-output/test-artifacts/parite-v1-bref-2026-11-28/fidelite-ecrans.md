@@ -592,3 +592,106 @@ Aucune valeur de ce domaine n'apparaît à l'écran en code, en identifiant ou e
 
 #### Hors domaine repéré
 - `otp.invalidCode` et `plan.taglineFallback` affichent la clé brute (portail client, abonnement). Voir la ligne `fallbackLng` ci-dessus.
+
+## 5. Verdict final après P07 (29/11/2026, passage sur téléphone)
+
+Tous les points AUD-1…7, C-1…12, S1…S11, PIL-01…12, E1…E9 et la section « Valeurs techniques » sont corrigés (story P07, app `feat/parite-keevo-v1` jusqu'à `e17ed23`, API `refonte/modulaire` jusqu'à `6056ce8f`). Chaque ligne du tableau §2 a été ouverte sur le Redmi (ou l'émulateur pour les partages, plusieurs comptes et l'inscription), capturée et comparée à V1. Détail, captures et constats : `screens/P07/P07.md`.
+
+| Ligne | V1 | Verdict initial | Verdict final P07 |
+|---|---|---|---|
+| R01 | `features/audit/presentation/page/audit_log_page.dart` (Historique des actions) | MANQUE (phrase « qui a fait quoi », regroupement par jour, t | OK |
+| R02 | `features/audit/presentation/page/audit_entry_detail_page.dart` (Détail de l'act | MANQUE (Rôle, Appareil, Source, phrase) + TECHNIQUE (quelque | OK |
+| R03 | `pos/page/pos_page.dart` (catalogue, recherche, catégories, « Créer '…' à la vol | IDENTIQUE/MIEUX | OK |
+| R04 | `pos/page/pos_placeholder_page.dart` + état vide de `pos_page.dart:616-637` | MANQUE + FAUX (C-7) | OK |
+| R05 | `pos/widget/product_card.dart` (« Rupture », « N en stock ») | IDENTIQUE | OK |
+| R06 | `pos/widget/pos_speed_dial.dart` (Clôturer / Produit) | IDENTIQUE (le vendeur y a accès) | OK |
+| R07 | `pos/widget/cart_pill.dart` | IDENTIQUE | OK |
+| R08 | `pos/widget/cart_bottom_sheet.dart` (lignes, prix négocié « modifié », stock ini | IDENTIQUE | OK |
+| R09 | `pos/widget/discount_sheet.dart` (% ou montant, « Supprimer la réduction ») | IDENTIQUE | OK |
+| R10 | `pos/page/checkout_page.dart` (mode, montant reçu, monnaie, réf. MoMo, client) | IDENTIQUE | OK |
+| R11 | `pos/page/sale_success_page.dart` | MIEUX | OK |
+| R12 | `pos/page/sales_history_page.dart` (+ carte `_SaleHistoryCard`) | MANQUE (C-6) | OK ; OK |
+| R13 | `pos/page/sale_detail_page.dart` | FAUX (C-1, C-2, C-4), MANQUE (C-3, C-5), TECHNIQUE (C-8) | OK ; OK |
+| R14 | `pos/page/pending_sales_page.dart` | IDENTIQUE (filtre au lieu d'une page) | OK |
+| R15 | `pos/page/pending_sale_detail_page.dart` (valider / annuler) | IDENTIQUE, sauf C-9 | OK ; OK |
+| R16 | `pos/widget/day_summary_bottom_sheet.dart` + `day_close_success_overlay.dart` | IDENTIQUE/MIEUX, sauf C-10 | OK |
+| R17 | `contact/page/client_list_page.dart` | MIEUX, sauf C-11 | OK |
+| R18 | `contact/page/client_form_page.dart` (ouvert aussi au toucher d'une ligne) | MIEUX | OK |
+| R19 | `contact/page/supplier_list_page.dart` | IDENTIQUE/MIEUX, sauf C-11 | OK |
+| R20 | `contact/page/supplier_form_page.dart` (+ choix des produits) | MANQUE (C-12) | OK |
+| R21 | catalog/page/catalog_page.dart (onglets Actifs/Archivés/Rupture/Stock bas, broui | IDENTIQUE/MIEUX (compteurs par puce, tri, filtre par boutiqu | OK ; OK |
+| R22 | catalog/widget/product_card.dart (REF, prix, stock, badges Jamais stocké/Archivé | IDENTIQUE (actions déplacées sur la fiche, ce qui est assumé | OK |
+| R23 | catalog/widget/draft_validation_banner.dart | IDENTIQUE | OK |
+| R24 | catalog/page/categories_page.dart | MIEUX (nombre de produits, réactivation, catégories inactive | OK |
+| R25 | catalog/page/csv_import_page.dart (choix du fichier, modèle, correspondance des  | TECHNIQUE (erreurs renvoyées par le serveur : nom de colonne | OK |
+| R26 | catalog/page/product_form_page.dart + widget/pricing_calculator_widget.dart | MANQUE (ligne « Coût total », alerte « vous vendez à perte » | OK |
+| R27 | catalog/page/stock_history_page.dart | MANQUE (période libre, « avant → après ») | OK |
+| R28 | catalog/widget/stock_level_widget.dart (stock par boutique, seuil, badge Stock b | IDENTIQUE (le badge « Stock bas » par boutique n'est rendu q | OK |
+| R29 | catalog/widget/stock_entry_bottom_sheet.dart | IDENTIQUE | OK |
+| R30 | catalog/widget/stock_adjust_bottom_sheet.dart (raison obligatoire) | IDENTIQUE | OK |
+| R31 | catalog/widget/stock_threshold_bottom_sheet.dart | IDENTIQUE (l'aide « 0 = pas d'alerte » n'y est pas) | OK |
+| R32 | catalog/widget/cross_store_availability_bottom_sheet.dart | IDENTIQUE pour le propriétaire ; pour l'employé, écart assum | OK |
+| R33 | catalog/widget/create_draft_product_bottom_sheet.dart (vente avec produit inconn | MANQUE (les « Produit(s) existant(s) » ne sont pas proposés) | OK |
+| R34 | inventory/page/global_stock_overview_page.dart + store_stock_card + store_produc | MIEUX (valeur au prix d'achat, à racheter, recherche toutes  | OK |
+| R35 | inventory/page/inventory_launch_page.dart + session_history_card + active_sessio | MANQUE (heure absente de l'historique) | OK |
+| R36 | inventory/widget/inventory_config_bottom_sheet.dart | IDENTIQUE | OK |
+| R37 | inventory/page/inventory_counting_page.dart + inventory_row | IDENTIQUE | OK |
+| R38 | inventory/widget/quick_add_product_sheet.dart | IDENTIQUE | OK |
+| R39 | inventory/page/inventory_gap_report_page.dart + gap_report_summary_header, gap_r | FAUX (partage signé « Utilisateur ») + MANQUE (rapport détai | OK ; OK |
+| R40 | inventory/widget/product_detail_bottom_sheet.dart (détail d'une ligne d'écart) | MANQUE | OK |
+| R41 | inventory/page/transfer_history_page.dart | MANQUE (heure ; produit inconnu affiché « — ») | OK |
+| R42 | inventory/widget/transfer_form_bottom_sheet.dart | IDENTIQUE (le message d'erreur « stock insuffisant » ne donn | OK |
+| R43 | audit/page/stock_movements_page.dart + widget/stock_history_widget.dart | MIEUX (produit, boutique, auteur, filtres) sauf la boutique  | OK |
+| R44 | dashboard/page/dashboard_page.dart (propriétaire) | MANQUE (Top produits 7 j, Transactions du mois, Panier moyen | OK |
+| R45 | dashboard/page/dashboard_page.dart (employé) | IDENTIQUE/MIEUX | OK |
+| R46 | dashboard/page/store_dashboard_page.dart | MANQUE + TECHNIQUE (« XAF », employés, moins vendus, graphiq | OK |
+| R47 | profitability/page/product_profitability_list_page.dart | IDENTIQUE (tri, période, boutique, ligne cliquable) ; badge  | OK |
+| R48 | profitability/page/product_profitability_detail_page.dart | IDENTIQUE (prix catalogue/achat/transport, unités, CA, coût, | OK |
+| R49 | profitability/page/store_performance_page.dart | IDENTIQUE (rang, CA, ventes, panier, écart, produit phare, c | OK |
+| R50 | profitability/page/seller_leaderboard_page.dart | IDENTIQUE (périodes, critère, rang, « Propriétaire », panier | OK |
+| R51 | reports/page/owner_reports_page.dart | IDENTIQUE (organisation différente) | OK |
+| R52 | reports/page/reports_page.dart (onglet Jour) | MANQUE + TECHNIQUE (montants « F », bandeau ventes en attent | OK |
+| R53 | reports/page/report_history_page.dart + widget/report_history_card.dart | IDENTIQUE/MIEUX (Tous/Journalier/Hebdo, boutique, employé, p | OK |
+| R54 | reports/page/report_detail_page.dart | IDENTIQUE/MIEUX (infos d'envoi, texte intégral copiable, ren | OK |
+| R55 | export/page/export_page.dart | IDENTIQUE (jeux + « Tout », CSV gratuit, Excel/PDF + modèle, | OK |
+| R56 | export/page/local_export_page.dart | MANQUE (5 jeux au lieu de 16, un seul à la fois, pas de filt | OK |
+| R57 | export/page/my_exports_page.dart | MANQUE (heure de création/expiration, période, boutique, lig | OK |
+| R58 | notifications/page/notifications_page.dart + widget/notification_card.dart | IDENTIQUE/MIEUX (tous les types du serveur routés, suppressi | OK |
+| R59 | settings/page/settings_page.dart | IDENTIQUE (entrées réparties dans Modules/Profil) | OK |
+| R60 | settings/page/account_page.dart | IDENTIQUE | OK |
+| R61 | settings/page/report_preferences_page.dart | IDENTIQUE (fin de journée, hebdo + jour + heure, inventaire, | OK |
+| R62 | settings/page/subscription_page.dart | IDENTIQUE/MIEUX (forfait, dates, jauges boutiques/produits/m | OK |
+| R63 | settings/widget/plan_limit_bottom_sheet.dart | IDENTIQUE | OK (note) |
+| R64 | stores/page/stores_list_page.dart + widget/store_card.dart | IDENTIQUE (badge Entrepôt, actif/inactif) ; mot « Désactivée | OK ; OK |
+| R65 | stores/widget/store_form_bottom_sheet.dart | FAUX (adresse obligatoire alors qu'elle est facultative en V | OK |
+| R66 | (réglages) Mes modules | TECHNIQUE mineur (« Accès IA externe (MCP) ») — PIL-11 | OK |
+| R67 | auth/…/auth_page.dart | IDENTIQUE/MIEUX (OTP, Google/Apple, messages serveur FR) | OK |
+| R68 | auth/…/forgot_password_page.dart | IDENTIQUE | OK |
+| R69 | auth/…/reset_password_page.dart | IDENTIQUE | OK |
+| R70 | auth/…/password_change_page.dart (mot de passe temporaire) | IDENTIQUE | OK |
+| R71 | auth/…/user_password_change_page.dart | IDENTIQUE | OK |
+| R72 | auth/…/tenant_picker_page.dart | MIEUX (V1 affichait le `tenantCode` technique « kv_… » sous  | NON JOUABLE |
+| R73 | auth/…/previous_account_data_dialog.dart | IDENTIQUE | NON JOUÉ (note) |
+| R74 | account/…/delete_account_page.dart | MANQUE (cas employé) | OK |
+| R75 | account/…/delete_account_warning_dialog.dart | MANQUE (liste des données supprimées) | OK |
+| R76 | onboarding/…/onboarding_page.dart | IDENTIQUE | OK |
+| R77 | onboarding/…/sector_selection_page.dart | IDENTIQUE | OK |
+| R78 | onboarding/…/shop_name_page.dart | IDENTIQUE | OK |
+| R79 | onboarding/…/terms_page.dart | IDENTIQUE | OK |
+| R80 | team/…/team_page.dart | IDENTIQUE (filtres rôle, recherche, vide) | OK |
+| R81 | team/…/employee_card.dart (ligne de liste) | MANQUE (badges, activité du jour) | OK |
+| R82 | team/…/employee_activity_sheet.dart | MANQUE (dernière activité, alerte 48 h, relance) | OK |
+| R83 | team/…/create_employee_page.dart | IDENTIQUE (le propriétaire choisit le mot de passe : plus de | OK |
+| R84 | team/…/edit_employee_page.dart | MANQUE (avertissement changement de rôle / boutique) | OK |
+| R85 | team/…/set_password_bottom_sheet.dart | FAUX (règle affichée 6 car., pas de confirmation) | OK |
+| R86 | team/…/temp_password_bottom_sheet.dart | IDENTIQUE (adapté) | OK |
+| R87 | sync_indicator/…/blocked_operations_page.dart + widget/quarantined_operations_se | MANQUE + TECHNIQUE + FAUX | OK (partie produit) ; OK |
+| R88 | sync_indicator/…/sync_conflict_log_page.dart (+ onglet Conflits de sync_settings | MANQUE (détails chiffrés) | OK |
+| R89 | sync_indicator/…/sync_settings_page.dart (Historique / File d'attente / Appareil | MANQUE (liste des appareils, tentatives) / MIEUX (sessions f | OK |
+| R90 | sync_indicator/…/sync_detail_bottom_sheet.dart | IDENTIQUE (bandeaux + liens, synchro par tirer-pour-actualis | OK |
+| R91 | help/…/help_tutorials_page.dart | IDENTIQUE | OK |
+| R92 | feedback/…/feedback_form_page.dart | MANQUE (capture d'écran) | OK |
+| R93 | (pas de V1) rôles personnalisés | IDENTIQUE (libellés FR servis par `PermissionCatalog`) + 1 r | OK |
+| R94 | (pas de V1) appareils connectés | MIEUX + 1 valeur technique héritée | OK |
+
+Bilan : 92 lignes OK sur 94 ; R72 (sélecteur d'entreprise) et R73 (données du compte précédent) non jouables sur le banc, vérifiées en P02. Valeurs techniques : aucune valeur brute vue (codes, identifiants, XAF, « F », anglais) sur les écrans passés ; exports Excel/PDF et notification de clôture en FCFA.
