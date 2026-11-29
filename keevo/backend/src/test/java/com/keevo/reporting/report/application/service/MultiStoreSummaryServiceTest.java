@@ -23,6 +23,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.*;
 
 /**
@@ -68,6 +69,15 @@ class MultiStoreSummaryServiceTest {
                 null,
                 null,  // actorName
                 ReportType.DAILY, LocalDate.now(), "Contenu", revenue, sales, false);
+    }
+
+    @Test
+    void p07_silentCatchUp_noCombinedSummary() {
+        var silent = new GenerateReportCommand(UUID.randomUUID(), null, "kv_test01", true, Instant.now(), null,
+                Instant.now(), null, null, null, true);
+        service.checkAndGenerateCombinedSummary(silent);
+        verifyNoInteractions(reportRepository, whatsAppSender);
+        verify(storeRepository, never()).countActive();
     }
 
     @Test

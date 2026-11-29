@@ -98,6 +98,16 @@ class DayClosureWhatsAppListenerTest {
 
     /** v1s-14-17: no owner, null / blank / invalid phone all surface as an empty resolver result. */
     @Test
+    void p07_silentCatchUp_skipsSend() {
+        Instant now = Instant.parse("2026-10-11T18:00:00Z");
+        listener.onDayClosed(new DayClosedEvent(UUID.randomUUID(), STORE_ID, UUID.randomUUID(),
+                new DayClosureSummary(5, 100000, null, null, 0, 60000, 40000, 0, 0), true, TENANT, now,
+                now.minusSeconds(36000), now, null, null, true));
+
+        verifyNoInteractions(whatsAppSender, ownerRecipientResolver);
+    }
+
+    @Test
     void noOwnerRecipient_skipsSend() {
         when(ownerRecipientResolver.resolveOwnerWhatsAppPhone(TENANT)).thenReturn(Optional.empty());
 

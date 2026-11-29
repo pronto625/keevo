@@ -231,6 +231,26 @@ class CloseDayServiceTest {
     }
 
     @Test
+    void p07_catchUp_isSilentAndClosedAtTheEndOfThatDay() {
+        ZoneId wat = ZoneId.of("Africa/Lagos");
+        Instant endOfYesterday = LocalDate.now(wat).atStartOfDay(wat).toInstant().minusSeconds(1);
+        when(dayClosureRepository.findLastClosureForStore(STORE_ID)).thenReturn(java.util.Optional.empty());
+
+        DayClosedEvent event = closeAndCaptureEvent(
+                CloseDayCommand.catchUp(STORE_ID, ACTOR_ID, TENANT_ID, endOfYesterday));
+
+        assertThat(event.silent()).isTrue();
+        assertThat(event.isAutomatic()).isTrue();
+        assertThat(event.occurredAt()).isEqualTo(endOfYesterday);
+    }
+
+    @Test
+    void p07_ordinaryClosure_isNotSilent() {
+        when(dayClosureRepository.findLastClosureForStore(STORE_ID)).thenReturn(java.util.Optional.empty());
+        assertThat(closeAndCaptureEvent(new CloseDayCommand(STORE_ID, ACTOR_ID, TENANT_ID, true)).silent()).isFalse();
+    }
+
+    @Test
     void window_noPreviousClosure_startsAtMidnightAndEndsAtClosure() {
         ZoneId wat = ZoneId.of("Africa/Lagos");
         Instant before = Instant.now();

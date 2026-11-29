@@ -52,7 +52,12 @@ import java.util.UUID;
  * ({@link CloseDayCommand#catchUp}: reports kept in the app as « Dans l'app », no WhatsApp, no push, no multi-store
  * summary); today is closed now and behaves as before (notified, report sent). Older days (beyond 7) are not closed one
  * by one: their sales fall in the first catch-up closure's period (its window starts after the previous closure). A
- * store never closed is only closed for today. Cost per store per run: one last-closure read, ≤ 7 closures.
+ * store never closed is only closed for today. Nor before auto-close was last switched back on for the store
+ * ({@link com.keevo.commerce.sale.domain.port.out.ClosureCatchUpBoundPort}: end-of-day report re-enabled, till module
+ * re-enabled by the owner, store reactivated — read from the audit log; a company suspension is not tracked there):
+ * days auto-close was off are not closed after the fact. A day that fails to close stops the catch-up of that store
+ * (its sales must not slip into the next day's closure); a store whose catch-up cannot be computed is closed for
+ * today only. Cost per store per run: one last-closure read, one audit aggregate, ≤ 7 closures.
  */
 @Component
 public class DayClosureAutoScheduler {
@@ -71,6 +76,15 @@ public class DayClosureAutoScheduler {
     /** Story 19.13 — gate on {@code pos} (till disabled by the owner or the subscription); {@code null} only in unit
      *  tests built without it (no gate). */
     private final ModuleRegistry modules;
+    /** P07 decision 4 (review) — when auto-close was last switched back on; NONE in unit tests built without it. */
+    private com.keevo.commerce.sale.domain.port.out.ClosureCatchUpBoundPort catchUpBound =
+            com.keevo.commerce.sale.domain.port.out.ClosureCatchUpBoundPort.NONE;
+
+    @Autowired(required = false)
+    void setCatchUpBound(com.keevo.commerce.sale.domain.port.out.ClosureCatchUpBoundPort catchUpBound) {
+        this.catchUpBound = catchUpBound != null ? catchUpBound
+                : com.keevo.commerce.sale.domain.port.out.ClosureCatchUpBoundPort.NONE;
+    }
 
     static final String POS = "pos";
 
@@ -187,7 +201,14 @@ public class DayClosureAutoScheduler {
             }
 
             log.info("Auto-closing store {} for tenant {} at {} WAT", store.id(), tenant.schemaName(), nowWAT);
-            for (LocalDate day : daysToClose(store.id(), todayWAT)) {
+            java.util.List<LocalDate> days;
+            try {
+                days = daysToClose(tenant.schemaName(), store.id(), todayWAT);
+            } catch (RuntimeException e) {
+                log.error("Catch-up days of store {} not computed ({}): today only", store.id(), e.getMessage());
+                days = java.util.List.of(todayWAT);
+            }
+            for (LocalDate day : days) {
                 TenantContext.setCurrentTenant(tenant.schemaName()); // a listener may have left another context
                 boolean past = day.isBefore(todayWAT);
                 try {
@@ -205,10 +226,14 @@ public class DayClosureAutoScheduler {
                         // Closed concurrently (manual/sync close won the advisory lock): expected.
                         log.debug("Store {} closed concurrently for {}", store.id(), day);
                     } else {
-                        log.error("Failed to auto-close store {} for {}: {}", store.id(), day, e.getMessage());
+                        log.error("Failed to auto-close store {} for {}: {} — catch-up stopped", store.id(), day,
+                                e.getMessage());
+                        break; // P07 review: a later day must not swallow this day's sales
                     }
                 } catch (Exception e) {
-                    log.error("Failed to auto-close store {} for {}: {}", store.id(), day, e.getMessage());
+                    log.error("Failed to auto-close store {} for {}: {} — catch-up stopped", store.id(), day,
+                            e.getMessage());
+                    break;
                 }
             }
         });
@@ -218,13 +243,20 @@ public class DayClosureAutoScheduler {
      * P07 decision 4 — the WAT dates to close for a store, ascending: from the day after its last closure (today when
      * it was never closed), but never before today − {@value #CATCH_UP_DAYS} + 1, up to today.
      */
-    java.util.List<LocalDate> daysToClose(UUID storeId, LocalDate today) {
+    java.util.List<LocalDate> daysToClose(String tenantSchema, UUID storeId, LocalDate today) {
         LocalDate oldest = today.minusDays(CATCH_UP_DAYS - 1L);
         LocalDate from = dayClosureRepository.findLastClosureForStore(storeId)
                 .map(c -> c.getClosedAt().atZone(WAT).toLocalDate().plusDays(1))
                 .orElse(today);
         if (from.isBefore(oldest)) {
             from = oldest;
+        }
+        if (from.isBefore(today)) { // only a catch-up needs the bound (one audit aggregate)
+            LocalDate enabled = catchUpBound.lastEnabledAt(tenantSchema, storeId)
+                    .map(at -> at.atZone(WAT).toLocalDate()).orElse(null);
+            if (enabled != null && from.isBefore(enabled)) {
+                from = enabled.isAfter(today) ? today : enabled;
+            }
         }
         java.util.List<LocalDate> days = new java.util.ArrayList<>();
         for (LocalDate d = from; !d.isAfter(today); d = d.plusDays(1)) {

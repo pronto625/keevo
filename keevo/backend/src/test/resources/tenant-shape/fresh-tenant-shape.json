@@ -348,6 +348,7 @@
     "clients: CREATE INDEX idx_clients_sync_keyset ON clients USING btree (updated_at, ((id)::text))",
     "clients: CREATE UNIQUE INDEX clients_pkey ON clients USING btree (id)",
     "day_closures: CREATE INDEX idx_day_closures_received_at ON day_closures USING btree (received_at, id)",
+    "day_closures: CREATE INDEX idx_day_closures_store_closed ON day_closures USING btree (store_id, closed_at DESC)",
     "day_closures: CREATE INDEX idx_day_closures_store_date ON day_closures USING btree (store_id, closure_date DESC)",
     "day_closures: CREATE INDEX idx_day_closures_sync_keyset ON day_closures USING btree (received_at, ((id)::text))",
     "day_closures: CREATE UNIQUE INDEX day_closures_pkey ON day_closures USING btree (id)",

@@ -119,8 +119,8 @@ class DayClosureAutoSchedulerTest {
     }
 
     @Test
-    void p07_storeUnclosedForThreeDays_getsThreeAscendingClosures_onlyTheLastNotSilent() {
-        // last closure on Thursday 01/01 → Sat 03/01, Sun 04/01 and Mon 05/01 (today) are closed
+    void p07_lastClosedFourDaysAgo_getsFourAscendingClosures_onlyTodayNotSilent() {
+        // last closure on Thursday 01/01 → Fri 02/01, Sat 03/01, Sun 04/01 (silent) and Mon 05/01 (today)
         List<CloseDayCommand> commands = runWithLastClosure(MONDAY_DATE.minusDays(4));
 
         assertThat(commands).hasSize(4); // 02/01, 03/01, 04/01 and today
@@ -128,7 +128,7 @@ class DayClosureAutoSchedulerTest {
             assertThat(c.silent()).isTrue();
             assertThat(c.isAutomatic()).isTrue();
         });
-        assertThat(commands).extracting(CloseDayCommand::closedAt).containsExactly(
+        assertThat(commands).extracting(CloseDayCommand::closedAt).containsExactly( // 23:59:59 WAT of each day
                 LocalDate.of(2026, 1, 3).atStartOfDay(WAT).toInstant().minusSeconds(1),
                 LocalDate.of(2026, 1, 4).atStartOfDay(WAT).toInstant().minusSeconds(1),
                 LocalDate.of(2026, 1, 5).atStartOfDay(WAT).toInstant().minusSeconds(1),
@@ -144,6 +144,55 @@ class DayClosureAutoSchedulerTest {
         assertThat(commands.get(0).closedAt())
                 .isEqualTo(MONDAY_DATE.minusDays(5).atStartOfDay(WAT).toInstant().minusSeconds(1)); // end of 30/12
         assertThat(commands).filteredOn(CloseDayCommand::silent).hasSize(DayClosureAutoScheduler.CATCH_UP_DAYS - 1);
+    }
+
+    @Test
+    void p07_review_aFailedDayStopsTheCatchUp() {
+        var tenant = createTenant(TENANT_SCHEMA, TenantStatus.ACTIVE);
+        when(tenantRepository.findAll()).thenReturn(List.of(tenant));
+        when(storeRepository.findAllActive()).thenReturn(List.of(createStore(STORE_ID, "Boutique Test")));
+        when(tenantPreferencesRepository.findByCurrentTenant())
+                .thenReturn(Optional.of(defaultEodPrefs("20:00:00", true)));
+        when(dayClosureRepository.existsByStoreIdAndDate(eq(STORE_ID), any(LocalDate.class))).thenReturn(false);
+        when(dayClosureRepository.findLastClosureForStore(STORE_ID)).thenReturn(Optional.of(new DayClosure(
+                UUID.randomUUID(), STORE_ID, SYSTEM_UUID, MONDAY_DATE.minusDays(4).atTime(20, 0).atZone(WAT).toInstant(),
+                new DayClosureSummary(0, 0, null, null, 0, 0, 0, 0, 0), true, TENANT_SCHEMA)));
+        when(closeDayUseCase.closeDay(any(CloseDayCommand.class)))
+                .thenThrow(new com.keevo.shared.domain.exception.DomainException(
+                        com.keevo.shared.domain.exception.ErrorCode.VALIDATION_ERROR, "boom"));
+
+        scheduler.runAutoClosure();
+
+        verify(closeDayUseCase, org.mockito.Mockito.times(1)).closeDay(any(CloseDayCommand.class));
+    }
+
+    @Test
+    void p07_review_catchUpNeverBeforeAutoCloseWasSwitchedBackOn() {
+        // auto-close re-enabled on Sunday 04/01 at 10:00 WAT → only 04/01 (silent) and today
+        scheduler.setCatchUpBound((schema, store) ->
+                Optional.of(LocalDate.of(2026, 1, 4).atTime(10, 0).atZone(WAT).toInstant()));
+        List<CloseDayCommand> commands = runWithLastClosure(MONDAY_DATE.minusDays(4));
+
+        assertThat(commands).hasSize(2);
+        assertThat(commands.get(0).silent()).isTrue();
+        assertThat(commands.get(1).silent()).isFalse();
+    }
+
+    @Test
+    void p07_review_catchUpDaysNotComputed_todayOnly() {
+        when(dayClosureRepository.findLastClosureForStore(STORE_ID)).thenThrow(new IllegalStateException("db"));
+        var tenant = createTenant(TENANT_SCHEMA, TenantStatus.ACTIVE);
+        when(tenantRepository.findAll()).thenReturn(List.of(tenant));
+        when(storeRepository.findAllActive()).thenReturn(List.of(createStore(STORE_ID, "Boutique Test")));
+        when(tenantPreferencesRepository.findByCurrentTenant())
+                .thenReturn(Optional.of(defaultEodPrefs("20:00:00", true)));
+        when(dayClosureRepository.existsByStoreIdAndDate(eq(STORE_ID), any(LocalDate.class))).thenReturn(false);
+
+        scheduler.runAutoClosure();
+
+        var captor = org.mockito.ArgumentCaptor.forClass(CloseDayCommand.class);
+        verify(closeDayUseCase).closeDay(captor.capture());
+        assertThat(captor.getValue().silent()).isFalse();
     }
 
     @Test
