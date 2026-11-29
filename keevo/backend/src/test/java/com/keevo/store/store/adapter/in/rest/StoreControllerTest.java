@@ -313,4 +313,51 @@ class StoreControllerTest {
         mockMvc.perform(patch("/api/v1/stores/" + storeId + "/deactivate"))
                 .andExpect(status().isForbidden());
     }
+
+    // ── Parité Keevo V1 — annuaire des boutiques pour tous les rôles ─────────
+
+    @Test
+    @DisplayName("GET /api/v1/stores/directory — EMPLOYEE gets the active stores as id, name, type only")
+    void GET_directory_employee_returnsActiveStoresWithoutDetails() throws Exception {
+        authenticateAs("EMPLOYEE");
+        Store other = new Store(UUID.randomUUID(), "Dépôt Central", StoreType.WAREHOUSE,
+                "Douala", "+237690000002", true, Instant.now(), Instant.now());
+        when(listStoresUseCase.execute(new ListStoresQuery(false))).thenReturn(List.of(sampleStore, other));
+
+        mockMvc.perform(get("/api/v1/stores/directory"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(2))
+                .andExpect(jsonPath("$.data[0].id").value(storeId.toString()))
+                .andExpect(jsonPath("$.data[0].name").value("Boutique Test"))
+                .andExpect(jsonPath("$.data[0].type").value("STORE"))
+                .andExpect(jsonPath("$.data[1].name").value("Dépôt Central"))
+                .andExpect(jsonPath("$.data[1].type").value("WAREHOUSE"))
+                .andExpect(jsonPath("$.data[0].address").doesNotExist())
+                .andExpect(jsonPath("$.data[0].phone").doesNotExist())
+                .andExpect(jsonPath("$.data[0].isActive").doesNotExist());
+        verify(listStoresUseCase).execute(new ListStoresQuery(false));
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/stores/directory — OWNER, MANAGER and VIEWER are allowed too")
+    void GET_directory_otherTenantRoles_allowed() throws Exception {
+        when(listStoresUseCase.execute(new ListStoresQuery(false))).thenReturn(List.of(sampleStore));
+        for (String role : List.of("OWNER", "MANAGER", "VIEWER")) {
+            authenticateAs(role);
+            mockMvc.perform(get("/api/v1/stores/directory"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data[0].name").value("Boutique Test"));
+        }
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/stores/directory — an actor without a tenant role is refused (403, French message)")
+    void GET_directory_noTenantRole_forbidden() throws Exception {
+        authenticateAs("SUPER_ADMIN");
+
+        mockMvc.perform(get("/api/v1/stores/directory"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error").value("Vous n'êtes pas membre de cette entreprise"));
+        verifyNoInteractions(listStoresUseCase);
+    }
 }

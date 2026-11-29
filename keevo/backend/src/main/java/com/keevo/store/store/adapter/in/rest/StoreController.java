@@ -6,6 +6,7 @@ import com.keevo.shared.infrastructure.security.CurrentActor;
 import com.keevo.shared.infrastructure.web.ApiResponseWrapper;
 import com.keevo.shared.module.RequiresEntitlement;
 import com.keevo.store.store.adapter.in.rest.dto.CreateStoreRequestDto;
+import com.keevo.store.store.adapter.in.rest.dto.StoreDirectoryEntryDto;
 import com.keevo.store.store.adapter.in.rest.dto.StoreResponseDto;
 import com.keevo.store.store.adapter.in.rest.dto.UpdateStoreRequestDto;
 import com.keevo.store.store.domain.model.Store;
@@ -87,6 +88,28 @@ public class StoreController {
         CurrentActor.requireOwner("Only OWNER can manage stores");
         List<StoreResponseDto> dtos = listStoresUseCase.execute(new ListStoresQuery(includeInactive))
                 .stream().map(StoreResponseDto::fromDomain).toList();
+        return ResponseEntity.ok(ApiResponseWrapper.ok(dtos));
+    }
+
+    /**
+     * Parité Keevo V1 (transferts) — GET /api/v1/stores/directory: the company's active stores as {@code {id, name,
+     * type}} for every tenant role (OWNER, MANAGER, EMPLOYEE, VIEWER, custom role). A store member needs the other
+     * shops' names to show and start a transfer from his shop; nothing else (address, phone, figures) is exposed.
+     */
+    @Operation(summary = "Directory of the active stores (id, name, type) for every tenant role")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Active stores returned"),
+            @ApiResponse(responseCode = "403", description = "Not a member of the company")
+    })
+    @RequiresEntitlement(value = "store", access = RequiresEntitlement.Access.READ)
+    @PreAuthorize("isAuthenticated()")
+    @GetMapping("/directory")
+    public ResponseEntity<ApiResponseWrapper<List<StoreDirectoryEntryDto>>> listStoreDirectory() {
+        if (!CurrentActor.isOwner() && !CurrentActor.isStoreMember()) {
+            throw DomainException.userFacing(ErrorCode.FORBIDDEN, "Vous n'êtes pas membre de cette entreprise");
+        }
+        List<StoreDirectoryEntryDto> dtos = listStoresUseCase.execute(new ListStoresQuery(false))
+                .stream().map(StoreDirectoryEntryDto::fromDomain).toList();
         return ResponseEntity.ok(ApiResponseWrapper.ok(dtos));
     }
 
