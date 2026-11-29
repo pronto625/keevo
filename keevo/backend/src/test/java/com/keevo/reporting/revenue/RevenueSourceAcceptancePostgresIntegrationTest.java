@@ -491,6 +491,11 @@ class RevenueSourceAcceptancePostgresIntegrationTest {
         assertThat(repo.findRawByPeriod(SCHEMA, TODAY, TODAY, store))
                 .filteredOn(r -> r.productId().equals(gateau)).singleElement()
                 .satisfies(r -> assertThat(r.buyPrice()).isZero());
+        // P05 re-review: the detail reads the product's own row (same aggregation)
+        assertThat(repo.findRawByProductAndPeriod(SCHEMA, gateau, TODAY, TODAY, store))
+                .hasValueSatisfying(r -> assertThat(r.totalRevenue()).isEqualTo(2_000));
+        assertThat(repo.findRawByProductAndPeriod(SCHEMA, product, TODAY, TODAY, null))
+                .hasValueSatisfying(r -> assertThat(r.unitsSold()).isEqualTo(1));
     }
 
     @Test

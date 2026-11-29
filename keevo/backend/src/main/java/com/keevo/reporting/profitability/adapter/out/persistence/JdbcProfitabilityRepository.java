@@ -84,6 +84,21 @@ public class JdbcProfitabilityRepository implements ProfitabilityRepository {
     }
 
     @Override
+    public Optional<RawProfitabilityRow> findRawByProductAndPeriod(
+            String tenantId, UUID productId, LocalDate from, LocalDate to, UUID storeId) {
+        Timestamp tsFrom = Timestamp.from(from.atStartOfDay(WAT).toInstant());
+        Timestamp tsTo   = Timestamp.from(to.plusDays(1).atStartOfDay(WAT).toInstant());
+        String lines = (storeId == null ? revenue.current() : revenue.storeScoped()).lines();
+        String sql = productProfitabilitySql(lines) + "  AND s.product_id = ?::uuid "
+                + (storeId != null ? PRODUCT_PROFITABILITY_STORE_FILTER : "") + PRODUCT_PROFITABILITY_GROUP;
+        List<RawProfitabilityRow> rows = storeId == null
+                ? jdbc.query(sql, (rs, rowNum) -> mapProfitabilityRow(rs), tsFrom, tsTo, productId.toString())
+                : jdbc.query(sql, (rs, rowNum) -> mapProfitabilityRow(rs), tsFrom, tsTo, productId.toString(),
+                        storeId.toString());
+        return rows.stream().findFirst();
+    }
+
+    @Override
     public List<RawStorePerformanceRow> findRawStoreByPeriod(
             String tenantId, LocalDate from, LocalDate to) {
         Timestamp tsFrom = Timestamp.from(from.atStartOfDay(WAT).toInstant());

@@ -72,11 +72,9 @@ public class ProfitabilityReportBuilder {
         int topStoreUnits = topStore.map(RawTopStoreRow::unitsSold).orElse(0);
 
         // Look for sales data in the requested period.
-        var rows = repo.findRawByPeriod(
-                query.tenantId(), query.from(), query.to(), query.storeId());
-        var productRowOpt = rows.stream()
-                .filter(r -> r.productId().equals(productId))
-                .findFirst();
+        // P05 review: the product's own row only (not the whole catalogue then filtered)
+        var productRowOpt = repo.findRawByProductAndPeriod(
+                query.tenantId(), productId, query.from(), query.to(), query.storeId());
 
         if (productRowOpt.isPresent()) {
             // Sales found: compute full metrics.

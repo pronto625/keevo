@@ -124,6 +124,21 @@ class JdbcProfitabilityRepositoryTest {
                 any(Timestamp.class), any(Timestamp.class), eq(storeId.toString()));
     }
 
+    @Test
+    @DisplayName("P05 review: findRawByProductAndPeriod filters on the product (and the store when given)")
+    void findRawByProductAndPeriod_filtersOnTheProduct() {
+        UUID productId = UUID.randomUUID();
+        ArgumentCaptor<String> sqlCaptor = ArgumentCaptor.forClass(String.class);
+        doReturn(Collections.emptyList()).when(jdbc)
+                .query(sqlCaptor.capture(), any(RowMapper.class), any(), any(), any(), any());
+
+        assertThat(repository.findRawByProductAndPeriod(tenantId, productId, from, to, storeId)).isEmpty();
+
+        assertThat(sqlCaptor.getValue()).contains("s.product_id = ?::uuid").contains("s.store_id");
+        verify(jdbc).query(anyString(), any(RowMapper.class), any(Timestamp.class), any(Timestamp.class),
+                eq(productId.toString()), eq(storeId.toString()));
+    }
+
     // ─────────────────────────────────────────────────────────────────
     // 5.4 — findRawStoreByPeriod: RowMapper mapping including UUID parsing
     // ─────────────────────────────────────────────────────────────────

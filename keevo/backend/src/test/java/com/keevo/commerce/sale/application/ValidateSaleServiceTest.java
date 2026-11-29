@@ -139,11 +139,11 @@ class ValidateSaleServiceTest {
 
         var eventCaptor = ArgumentCaptor.forClass(Object.class);
         verify(eventPublisher, atLeastOnce()).publishEvent(eventCaptor.capture());
-        // P05 review: the forced product stays in the validation's trail; no separate StockForcedZeroEvent (the
-        // inventory's floor adjustment records it, worded for the validation)
+        // the forced product is in the validation's trail and its STOCK_FORCED_ZERO audit event is kept
         assertThat(eventCaptor.getAllValues()).anyMatch(e -> e instanceof SaleManuallyValidatedEvent v
                 && v.forcedProducts().contains(PRODUCT_A));
-        assertThat(eventCaptor.getAllValues()).noneMatch(e -> e instanceof StockForcedZeroEvent);
+        assertThat(eventCaptor.getAllValues()).anyMatch(e -> e instanceof StockForcedZeroEvent f
+                && PRODUCT_A.equals(f.productId()));
         // P05 (K10b): the full quantity leaves the stock (the inventory floors the level at 0), not just what was left
         verify(stockCommand).recordMovement(any(), argThat(m -> PRODUCT_A.equals(m.productId())
                 && m.kind() == StockMovementKind.SALE && m.quantityChange() == -2 && m.allowNegative()
@@ -672,5 +672,23 @@ class ValidateSaleServiceTest {
                 && java.util.Objects.equals(m.movementId(), item.getId())
                 && m.allowNegative()));
         }
+    }
+
+    // P05 re-review: a product on several lines is listed once among the forced products (one audit event per line)
+    @Test
+    void p05_sameProductOnTwoLines_forcedProductListedOnce() {
+        var items = List.of(new SaleItem(UUID.randomUUID(), SALE_ID, PRODUCT_A, null, "Produit A", 3000, 3000, 2),
+                new SaleItem(UUID.randomUUID(), SALE_ID, PRODUCT_A, null, "Produit A", 3000, 3000, 1));
+        when(saleRepository.findById(SALE_ID)).thenReturn(Optional.of(new Sale(SALE_ID, STORE_ID, ACTOR_ID, null,
+                PaymentMode.CASH, 9000, 0, SaleStatus.PENDING_VALIDATION, NOW, NOW, items)));
+        when(stockQuery.availableQuantity(TenantContext.getCurrentTenant(), PRODUCT_A, null, STORE_ID)).thenReturn(0);
+
+        service.validateSale(new ValidateSaleCommand(SALE_ID, ACTOR_ID, null));
+
+        var eventCaptor = ArgumentCaptor.forClass(Object.class);
+        verify(eventPublisher, atLeastOnce()).publishEvent(eventCaptor.capture());
+        assertThat(eventCaptor.getAllValues()).anyMatch(e -> e instanceof SaleManuallyValidatedEvent v
+                && v.forcedProducts().equals(List.of(PRODUCT_A)));
+        assertThat(eventCaptor.getAllValues()).filteredOn(StockForcedZeroEvent.class::isInstance).hasSize(2);
     }
 }

@@ -79,6 +79,13 @@ public interface ProfitabilityRepository {
             String tenantId, LocalDate from, LocalDate to, UUID storeId);
 
     /**
+     * P05 review — the same aggregation as {@link #findRawByPeriod} for ONE product (product detail), empty when it
+     * sold nothing in the period.
+     */
+    Optional<RawProfitabilityRow> findRawByProductAndPeriod(
+            String tenantId, UUID productId, LocalDate from, LocalDate to, UUID storeId);
+
+    /**
      * Aggregate store performance for the given period.
      */
     List<RawStorePerformanceRow> findRawStoreByPeriod(

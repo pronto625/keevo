@@ -18,6 +18,8 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
 
 /**
  * Task 2.1 — TDD RED: ProfitabilityReportBuilder tests.
@@ -145,7 +147,7 @@ class ProfitabilityReportBuilderTest {
                 new RawProductCostRow("ProductA", "Cat", 5000, 1000, 500, 4000, 5000, 4500.0)));
         when(repo.findDailyMarginLast7(TENANT, productId, TO, storeId)).thenReturn(
                 List.of(new RawDailyMarginRow("2026-01-31", 700L)));
-        when(repo.findRawByPeriod(TENANT, FROM, TO, storeId)).thenReturn(List.of(
+        when(repo.findRawByProductAndPeriod(TENANT, productId, FROM, TO, storeId)).thenReturn(Optional.of(
                 new RawProfitabilityRow(productId, "ProductA", "Cat", 1000, 500, 2, 9000L, 3000L)));
 
         var detail = builder.buildDetail(
@@ -154,6 +156,8 @@ class ProfitabilityReportBuilderTest {
         assertThat(detail.totalRevenue()).isEqualTo(9000);
         assertThat(detail.dailyMarginLast7()).hasSize(1);
         assertThat(detail.minAppliedPrice()).isEqualTo(4000);
+        // P05 review: the product's own row, never the whole catalogue
+        verify(repo, never()).findRawByPeriod(any(), any(), any(), any());
     }
 
     // AC4: the detail names the store that sold the most units in the period.
@@ -163,7 +167,7 @@ class ProfitabilityReportBuilderTest {
         UUID bestStore = UUID.randomUUID();
         when(repo.findProductCosts(productId, null)).thenReturn(Optional.of(
                 new RawProductCostRow("ProductA", "Cat", 5000, 1000, 500, 4000, 5000, 4500.0)));
-        when(repo.findRawByPeriod(TENANT, FROM, TO, null)).thenReturn(List.of(
+        when(repo.findRawByProductAndPeriod(TENANT, productId, FROM, TO, null)).thenReturn(Optional.of(
                 new RawProfitabilityRow(productId, "ProductA", "Cat", 1000, 500, 5, 25000L, 7500L)));
         when(repo.findTopStoreByUnits(TENANT, productId, FROM, TO, null)).thenReturn(Optional.of(
                 new RawTopStoreRow(bestStore, "Boutique Nord", 3)));
@@ -181,7 +185,7 @@ class ProfitabilityReportBuilderTest {
         UUID productId = UUID.randomUUID();
         when(repo.findProductCosts(productId, null)).thenReturn(Optional.of(
                 new RawProductCostRow("ProductA", "Cat", 5000, 1000, 500, 0, 0, 0.0)));
-        when(repo.findRawByPeriod(TENANT, FROM, TO, null)).thenReturn(List.of());
+        when(repo.findRawByProductAndPeriod(TENANT, productId, FROM, TO, null)).thenReturn(Optional.empty());
         when(repo.findTopStoreByUnits(TENANT, productId, FROM, TO, null)).thenReturn(Optional.empty());
 
         var detail = builder.buildDetail(

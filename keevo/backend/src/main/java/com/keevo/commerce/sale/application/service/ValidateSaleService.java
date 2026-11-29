@@ -118,10 +118,15 @@ public class ValidateSaleService implements ValidateSaleUseCase, CancelPendingSa
             int available = stockQuery.availableQuantity(tenantId, item.getProductId(), item.getVariantId(), sale.getStoreId());
 
             if (available < item.getQuantity()) {
-                // Stock forced to 0: kept in the validation's trail (SaleManuallyValidatedEvent.forcedProducts). P05
-                // review: no StockForcedZeroEvent any more — the inventory's floor adjustment below already records
-                // it (adjustment movement + its audit + the stock alert), worded for this validation.
-                forcedProducts.add(item.getProductId());
+                // Stock forced to 0 (STOCK_FORCED_ZERO audit kept); the product appears once in the validation's trail
+                // even when it is on several lines
+                if (!forcedProducts.contains(item.getProductId())) {
+                    forcedProducts.add(item.getProductId());
+                }
+                eventPublisher.publishEvent(new StockForcedZeroEvent(
+                        item.getProductId(), sale.getStoreId(),
+                        item.getQuantity(), available,
+                        command.actorId(), tenantId, now));
             }
 
             stockCommand.recordMovement(tenantId, new StockMovementInput(
