@@ -116,7 +116,31 @@ class InventoryReportControllerTest {
                         .param("format", "detailed"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data").value(org.hamcrest.Matchers.startsWith("Rapport d'inventaire — ")));
+        // defensive only: actorLabel() always gives a role label, so this fallback is never reached in practice
         org.assertj.core.api.Assertions.assertThat(InventoryReportController.signature(" ")).isEqualTo("Propriétaire");
+    }
+
+    @Test
+    void p07_ownerToken_withoutFirstName_signedWithTheAccountsFirstName() throws Exception {
+        var controller = new InventoryReportController(generateGapReportUseCase, textFormatter, eventPublisher,
+                sessionRepository);
+        com.keevo.identity.api.UserQueryPort users = org.mockito.Mockito.mock(com.keevo.identity.api.UserQueryPort.class);
+        when(users.findFirstName(actorId)).thenReturn(java.util.Optional.of("Paul"));
+        controller.setUsers(users);
+        var mvc = MockMvcBuilders.standaloneSetup(controller).build();
+        when(generateGapReportUseCase.execute(any(GenerateGapReportQuery.class))).thenReturn(sampleReport());
+        authenticateAs("OWNER");
+
+        mvc.perform(get("/api/v1/inventory/sessions/{sessionId}/gap-report/text", sessionId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").value(org.hamcrest.Matchers.containsString("👤 Paul")));
+        mvc.perform(get("/api/v1/inventory/sessions/{sessionId}/gap-report/text", sessionId)
+                        .param("format", "detailed"))
+                .andExpect(jsonPath("$.data").value(org.hamcrest.Matchers.containsString("Réalisé par : Paul")));
+        // no account name either: the role label (never the phone number)
+        when(users.findFirstName(actorId)).thenReturn(java.util.Optional.empty());
+        mvc.perform(get("/api/v1/inventory/sessions/{sessionId}/gap-report/text", sessionId))
+                .andExpect(jsonPath("$.data").value(org.hamcrest.Matchers.containsString("👤 Le propriétaire")));
     }
 
     @Test

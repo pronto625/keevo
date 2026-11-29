@@ -39,6 +39,13 @@ public class InventoryReportController {
     private final ApplicationEventPublisher eventPublisher;
     private final InventorySessionRepository sessionRepository; // Story 16.13 (reprise): read scope
 
+    private com.keevo.identity.api.UserQueryPort users; // P07 (S1): the actor's first name; null in unit tests
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setUsers(com.keevo.identity.api.UserQueryPort users) {
+        this.users = users;
+    }
+
     public InventoryReportController(GenerateGapReportUseCase generateGapReportUseCase,
                                       InventoryReportTextFormatter textFormatter,
                                       ApplicationEventPublisher eventPublisher,
@@ -79,9 +86,10 @@ public class InventoryReportController {
         CountingReadScope.requireSessionReadable(sessionRepository, sessionId); // 16.13 (reprise): before computing
         InventoryGapReport report = generateGapReportUseCase.execute(
                 new GenerateGapReportQuery(sessionId, actorId));
-        // P07 (S1) — signed with the actor's first name (never his number), « Propriétaire » when none; the optional
-        // format=detailed gives every shortage and surplus (V1 « Télécharger le rapport »)
-        String signature = signature(CurrentActor.actorLabel());
+        // P07 (S1) — signed with the actor's first name, never his number: the token's first name, else his account's
+        // (one primary-key read — an owner's token carries none), else the role label (« Le propriétaire »); the
+        // optional format=detailed gives every shortage and surplus (V1 « Télécharger le rapport »)
+        String signature = signature(actorFirstName(actorId));
         String text = DETAILED.equalsIgnoreCase(format)
                 ? textFormatter.formatDetailedText(report, signature)
                 : textFormatter.formatWhatsApp(report, signature);
@@ -89,7 +97,25 @@ public class InventoryReportController {
     }
 
     static final String DETAILED = "detailed";
+    /** Defensive only: CurrentActor.actorLabel() always gives a role label when the token has no first name. */
     static final String SIGNATURE_FALLBACK = "Propriétaire";
+
+    /** The token's first name, else the account's, else the role label. */
+    String actorFirstName(UUID actorId) {
+        String label = CurrentActor.actorLabel();
+        if (CurrentActor.authentication() != null
+                && CurrentActor.authentication().getDetails() instanceof com.keevo.shared.infrastructure.security.AuthDetails ad
+                && ad.firstName() != null && !ad.firstName().isBlank()) {
+            return label;
+        }
+        if (users != null) {
+            var name = users.findFirstName(actorId);
+            if (name.isPresent()) {
+                return name.get();
+            }
+        }
+        return label;
+    }
 
     static String signature(String actorLabel) {
         return actorLabel == null || actorLabel.isBlank() ? SIGNATURE_FALLBACK : actorLabel.strip();

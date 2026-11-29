@@ -83,6 +83,21 @@ class InventoryReportTextFormatterTest {
         assertThat(text).doesNotContain("Top manques");
     }
 
+    @Test
+    void p07_detailedText_singularPlural_andNoBrandInTheLines() {
+        InventoryGapReport report = buildReport(
+                List.of(row("A", 0, 0)),
+                List.of(row("Sel", 1, 100), row("Huile", 3, 4500)),   // surplus
+                List.of(row("Riz", -2, 3000)));                       // shortage
+
+        String text = formatter.formatDetailedText(report, "Paul");
+
+        assertThat(text).contains("✅ Concordants : 1 produit\n").contains("🔴 Manquants : 1 produit (")
+                .contains("⚠️ Surplus : 2 produits (").contains("Réalisé par : Paul")
+                .contains("Riz : Attendu 10 → Réel 8").doesNotContain("Keevo");
+        assertThat(InventoryReportTextFormatter.products(0)).isEqualTo("0 produit");
+    }
+
     // ── Helpers ──
 
     private InventoryGapRow row(String name, int ecart, long gapValueXaf) {

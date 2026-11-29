@@ -84,16 +84,16 @@ public class InventoryReportTextFormatter {
         sb.append("Réalisé par : ").append(actorName).append("\n\n");
 
         sb.append("Résumé :\n");
-        sb.append("✅ Concordants : ").append(report.getSummary().totalConcordant()).append(" produits\n");
+        sb.append("✅ Concordants : ").append(products(report.getSummary().totalConcordant())).append("\n");
 
         if (report.getSummary().totalSurplus() > 0) {
-            sb.append("⚠️ Surplus : ").append(report.getSummary().totalSurplus())
-                    .append(" produits (+").append(formatXaf(report.getSummary().totalSurplusValueXaf()))
+            sb.append("⚠️ Surplus : ").append(products(report.getSummary().totalSurplus()))
+                    .append(" (+").append(formatXaf(report.getSummary().totalSurplusValueXaf()))
                     .append(")\n");
         }
         if (report.getSummary().totalShortage() > 0) {
-            sb.append("🔴 Manquants : ").append(report.getSummary().totalShortage())
-                    .append(" produits (−").append(formatXaf(report.getSummary().totalShortageValueXaf()))
+            sb.append("🔴 Manquants : ").append(products(report.getSummary().totalShortage()))
+                    .append(" (−").append(formatXaf(report.getSummary().totalShortageValueXaf()))
                     .append(")\n");
         }
 
@@ -102,7 +102,7 @@ public class InventoryReportTextFormatter {
             for (InventoryGapRow row : report.getShortageRows()) {
                 sb.append("• ").append(row.productName());
                 if (row.variantLabel() != null) sb.append(" ").append(row.variantLabel());
-                sb.append(" : Keevo ").append(row.theoretical())
+                sb.append(" : Attendu ").append(row.theoretical())
                         .append(" → Réel ").append(row.physical())
                         .append(" (").append(row.ecart()).append(")")
                         .append(" — −").append(formatXaf(row.gapValueXaf())).append("\n");
@@ -114,7 +114,7 @@ public class InventoryReportTextFormatter {
             for (InventoryGapRow row : report.getSurplusRows()) {
                 sb.append("• ").append(row.productName());
                 if (row.variantLabel() != null) sb.append(" ").append(row.variantLabel());
-                sb.append(" : Keevo ").append(row.theoretical())
+                sb.append(" : Attendu ").append(row.theoretical())
                         .append(" → Réel ").append(row.physical())
                         .append(" (+").append(row.ecart()).append(")")
                         .append(" — +").append(formatXaf(row.gapValueXaf())).append("\n");
@@ -122,6 +122,11 @@ public class InventoryReportTextFormatter {
         }
 
         return sb.toString();
+    }
+
+    /** P07 — « 1 produit », « 0 produit », « 2 produits » (French: plural from 2). */
+    static String products(int count) {
+        return count + (count > 1 ? " produits" : " produit");
     }
 
     String formatXaf(long amount) {

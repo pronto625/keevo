@@ -28,4 +28,9 @@ public interface UserQueryPort {
 
     /** Story 21.2 — the user's email, empty when the user is unknown or has none. */
     Optional<String> findEmail(UUID userId);
+
+    /** P07 (S1) — the user's first name (account), empty when unknown or blank. One primary-key read. */
+    default Optional<String> findFirstName(UUID userId) {
+        return Optional.empty();
+    }
 }

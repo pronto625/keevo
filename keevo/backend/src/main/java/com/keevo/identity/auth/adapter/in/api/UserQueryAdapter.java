@@ -54,4 +54,11 @@ class UserQueryAdapter implements UserQueryPort {
     public Optional<String> findEmail(UUID userId) {
         return userRepository.findById(userId).map(User::getEmail).filter(e -> !e.isBlank());
     }
+
+    @Override
+    public Optional<String> findFirstName(UUID userId) {
+        return userId == null ? Optional.empty()
+                : userRepository.findById(userId).map(User::getFirstName).filter(n -> n != null && !n.isBlank())
+                        .map(String::strip);
+    }
 }
