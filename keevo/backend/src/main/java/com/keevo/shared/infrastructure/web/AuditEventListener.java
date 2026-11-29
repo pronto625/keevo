@@ -684,7 +684,7 @@ public class AuditEventListener {
         try {
             write(actor, event.tenantId(), action, "User", event.targetUserId(),
                     null, map("sessions", event.sessions()),
-                    null, event.deviceLabel(), null, null);
+                    null, deviceObject(event), null, null);
         } finally {
             if (bind) {
                 if (previous == null) TenantContext.clear();
@@ -1062,7 +1062,9 @@ public class AuditEventListener {
     public void on(DataExportedEvent event) {
         List<String> names = event.datasetLabels().size() == event.datasets().size()
                 ? event.datasetLabels() : event.datasets(); // French labels, keys as fallback
-        String label = "Export " + event.format() + " — " + String.join(", ", names);
+        // P07 — « Export Excel — Ventes » (the format as the owner names it, never « XLSX »)
+        String label = "Export " + com.keevo.shared.infrastructure.export.ExportValues.frLabel(AuditLabels.VALUES, event.format()) + " — "
+                + String.join(", ", names);
         write(event.actorId(), event.tenantId(), "DATA_EXPORTED", "Export", event.exportId(),
                 null,
                 map("format", event.format(),
@@ -1181,6 +1183,32 @@ public class AuditEventListener {
     private String inventoryCountLabel(InventoryCountSavedEvent event) {
         String store = names.storeName(schema(event.tenantId()), event.storeId());
         return store == null ? LABEL_INVENTORY_COUNT : store;
+    }
+
+    static final String UNKNOWN_DEVICE = "Appareil inconnu";
+    static final String OTHER_DEVICES = "Tous les autres appareils";
+
+    /**
+     * P07 — the object of a device-session entry: the device's readable label (« Redmi 13C · Android 15 »), its
+     * technical fingerprint cut after the first « · » (a build string with « / » or « : », as the app's deviceName
+     * does); « Tous les autres appareils » for a « close all others »; « Appareil inconnu » without label.
+     */
+    static String deviceObject(com.keevo.shared.event.catalog.auth.DeviceSessionClosedEvent event) {
+        if (event.scope() == com.keevo.shared.event.catalog.auth.DeviceSessionClosedEvent.Scope.ALL_OTHERS) {
+            return OTHER_DEVICES;
+        }
+        return readableDevice(event.deviceLabel());
+    }
+
+    static String readableDevice(String label) {
+        if (label == null || label.isBlank()) return UNKNOWN_DEVICE;
+        String[] parts = label.strip().split("\\s*·\\s*");
+        StringBuilder kept = new StringBuilder(parts[0]);
+        for (int i = 1; i < parts.length; i++) {
+            if (parts[i].contains("/") || parts[i].contains(":")) break; // a build fingerprint: technical
+            kept.append(" · ").append(parts[i]);
+        }
+        return kept.toString().strip();
     }
 
     /** P07 — the changed fields of an employee in French (« Boutique », « Prénom »…), never a raw key. */

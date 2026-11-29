@@ -103,6 +103,6 @@ class AuditEventListenerExportTest {
         assertThat(after.get("storeId").isNull()).isTrue();
         assertThat(after.get("mode").asText()).isEqualTo("DIRECT");
         assertThat(after.get("criteria")).isEmpty();
-        assertThat(c.getValue().entityLabel()).as("keys as fallback").isEqualTo("Export XLSX — stores");
+        assertThat(c.getValue().entityLabel()).as("keys as fallback").isEqualTo("Export Excel — stores"); // P07: the format named « Excel »
     }
 }

@@ -224,4 +224,17 @@ class AuditEventListenerSubjectTest {
                 Instant.now()));
         assertThat(written().action()).isEqualTo("USER_LOGGED_OUT");
     }
+
+    @Test
+    @DisplayName("P07 device pass — a closed device session is named, its fingerprint cut")
+    void deviceSessionObject() {
+        assertThat(AuditEventListener.readableDevice("Redmi 13C · Android 15")).isEqualTo("Redmi 13C · Android 15");
+        assertThat(AuditEventListener.readableDevice(
+                "Redmi 13C · Redmi/gale_global/gale:15/AP3A.240905.015.A2/OS2.0.208.0.VGPMIXM:user/release-keys 15"))
+                .isEqualTo("Redmi 13C");
+        assertThat(AuditEventListener.readableDevice(null)).isEqualTo("Appareil inconnu");
+        listener.on(new com.keevo.shared.event.catalog.auth.DeviceSessionClosedEvent(user, SCHEMA, user,
+                com.keevo.shared.event.catalog.auth.DeviceSessionClosedEvent.Scope.ALL_OTHERS, null, 2, Instant.now()));
+        assertThat(written().entityLabel()).isEqualTo("Tous les autres appareils");
+    }
 }

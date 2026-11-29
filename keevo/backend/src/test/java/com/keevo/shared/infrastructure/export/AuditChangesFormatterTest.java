@@ -17,10 +17,10 @@ class AuditChangesFormatterTest {
     private static final String UUID_1 = "7f1c2b4e-2b9a-4c1e-9d0f-0a1b2c3d4e5f";
 
     @Test
-    @DisplayName("price change: amounts in XAF, id keys hidden")
+    @DisplayName("price change: amounts in FCFA, id keys hidden")
     void priceChange() {
         assertThat(AuditChangesFormatter.changes("{\"price\":1000,\"productId\":\"" + UUID_1 + "\"}",
-                "{\"price\":1500}")).isEqualTo("Prix : 1 000 XAF → 1 500 XAF");
+                "{\"price\":1500}")).isEqualTo("Prix de vente : 1 000 FCFA → 1 500 FCFA");
     }
 
     @Test
@@ -73,7 +73,7 @@ class AuditChangesFormatterTest {
     void unchangedSkipped() {
         assertThat(AuditChangesFormatter.changes("{\"name\":\"A\",\"sku\":\"S1\",\"price\":1000}",
                 "{\"name\":\"A\",\"sku\":\"S1\",\"price\":1500}"))
-                .isEqualTo("Prix : 1 000 XAF → 1 500 XAF");
+                .isEqualTo("Prix de vente : 1 000 FCFA → 1 500 FCFA");
         assertThat(AuditChangesFormatter.details(
                 "{\"notes\":\"Annulation vente " + UUID_1 + "\"}", null))
                 .isEqualTo("Motif : Annulation vente");
@@ -124,7 +124,7 @@ class AuditChangesFormatterTest {
         List<Object> row = AuditLogExportDatasetProvider.row(e);
         assertThat(row).containsExactly(Instant.parse("2026-10-12T13:32:05Z"), "Awa", "Employé",
                 "Prix modifié en caisse", "Prix de vente", "Pagne wax", "Boutique Centre", "Synchronisé",
-                "Prix : 1 000 XAF → 1 500 XAF", null);
+                "Prix de vente : 1 000 FCFA → 1 500 FCFA", null);
         AuditEntryRecord unknown = new AuditEntryRecord(UUID.randomUUID(), "Gadget", null, "FOO_BAR", null, null,
                 null, null, Instant.EPOCH, null, null, null, null, "ONLINE", null, null, null);
         assertThat(AuditLogExportDatasetProvider.row(unknown)).contains("Foo bar", "Gadget");

@@ -249,8 +249,16 @@ public class UpdateProductUseCase {
         }
 
         // Publish domain event for audit trail with valueBefore/valueAfter
-        String valueBefore = toJson(existing);
-        String valueAfter = toJson(saved);
+        // P07 — the commercial fields too (price, purchase price, transport, threshold, stock tracking); the category
+        // by name when it changed (ids are hidden in the history), one lookup per side only then
+        var beforeMap = snapshot(existing);
+        var afterMap = snapshot(saved);
+        if (!java.util.Objects.equals(existing.getCategoryId(), saved.getCategoryId())) {
+            beforeMap.put("categoryName", categoryName(existing.getCategoryId()));
+            afterMap.put("categoryName", categoryName(saved.getCategoryId()));
+        }
+        String valueBefore = toJson(beforeMap);
+        String valueAfter = toJson(afterMap);
         
         eventPublisher.publishEvent(new ProductUpdatedEvent(
             saved.getId(),
@@ -283,8 +291,7 @@ public class UpdateProductUseCase {
      * Serialize Product to JSON for audit trail.
      * Returns "{}" on error — audit is best-effort.
      */
-    private String toJson(Product product) {
-        try {
+    private java.util.HashMap<String, Object> snapshot(Product product) {
             // Use HashMap to allow null values (Map.of disallows null)
             var map = new java.util.HashMap<String, Object>();
             map.put("id", product.getId());
@@ -297,10 +304,35 @@ public class UpdateProductUseCase {
             map.put("status", product.getStatus());
             map.put("createdAt", product.getCreatedAt());
             map.put("updatedAt", product.getUpdatedAt());
+            // P07 — what V1 showed for a product change: prices, transport, threshold, stock tracking
+            map.put("price", product.getPrice() == null ? null : product.getPriceValue());
+            map.put("buyPrice", product.getBuyPrice() == null ? null : product.getBuyPriceValue());
+            map.put("transportCost", product.getTransportCost() == null ? null : product.getTransportCostValue());
+            map.put("minimumThreshold", product.getMinimumThreshold());
+            map.put("trackStock", product.isTrackStock());
+            return map;
+    }
+
+    private String toJson(java.util.Map<String, Object> map) {
+        try {
             return objectMapper.writeValueAsString(map);
         } catch (JsonProcessingException e) {
             return "{}";
         }
+    }
+
+    private com.keevo.catalog.category.domain.port.out.CategoryRepository categories; // P07: category names
+
+    @Autowired(required = false)
+    void setCategories(com.keevo.catalog.category.domain.port.out.CategoryRepository categories) {
+        this.categories = categories;
+    }
+
+    /** The category's name, « Sans catégorie » for none; null when it cannot be read. */
+    private String categoryName(java.util.UUID categoryId) {
+        if (categoryId == null) return "Sans catégorie";
+        if (categories == null) return null;
+        return categories.findById(categoryId).map(c -> c.name()).orElse(null);
     }
 
     private void checkProductLimit() {

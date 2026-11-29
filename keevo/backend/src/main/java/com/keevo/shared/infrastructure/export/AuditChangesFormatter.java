@@ -206,9 +206,9 @@ public final class AuditChangesFormatter {
         return ITEMS_KEY.equals(key) ? n + " article(s)" : n + " élément(s)";
     }
 
-    /** {@code 1 500 XAF} (integer XAF, space grouping). */
+    /** {@code 1 500 FCFA} (integer amount, space grouping; P07: the currency as the owner reads it). */
     static String xaf(Number amount) {
-        return group(Math.round(amount.doubleValue())) + " XAF";
+        return group(Math.round(amount.doubleValue())) + " FCFA";
     }
 
     private static String number(Number v) {

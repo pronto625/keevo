@@ -206,7 +206,10 @@ public final class AuditLabels {
             entry("cataloguePrice", "Prix catalogue"),
             entry("totalRevenue", "Chiffre d'affaires"),
             entry("totalSales", "Nombre de ventes"),
-            entry("price", "Prix"),
+            entry("price", "Prix de vente"),                               // P07: the product's sale price
+            entry("minimumThreshold", "Seuil d'alerte"),                   // P07: product snapshot
+            entry("trackStock", "Suivi du stock"),
+            entry("categoryName", "Catégorie"),
             entry("photo", "Photo"),
             entry("sellingPrice", "Prix de vente"),
             entry("purchasePrice", "Prix d'achat"),
@@ -359,6 +362,9 @@ public final class AuditLabels {
             entry("EMAIL", "E-mail"),
             entry("bref", "Bref Point"),                                               // Story 24.6: import source
             // P07 (AUD-5) — metadata kind of an admin module change (ModuleLifecycleService)
+            entry("XLSX", "Excel"),                                                  // P07: export format
+            entry("CSV", "CSV"),
+            entry("PDF", "PDF"),
             entry("PERSON", "Particulier"),                                          // P07: client type
             entry("COMPANY", "Entreprise"),
             entry("BUNDLE", "Pack appliqué"),
@@ -463,6 +469,6 @@ public final class AuditLabels {
     /** Keys whose string values are codes (translated through {@link #VALUES}, else humanized). */
     public static final Set<String> CODE_KEYS = Set.of(
             "status", "type", "movementType", "role", "scope", "source", "previousRole", "newRole",
-            "storeType", "sectorType", "mode", "channel", "kind", "clientType",
+            "storeType", "sectorType", "mode", "channel", "kind", "clientType", "format",
             "method", "paymentMethod"); // P07 (AUD-4): lower-case payment codes of old rows (VALUES cash, mobile_money…)
 }

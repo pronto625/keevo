@@ -378,6 +378,34 @@ class UpdateProductUseCaseTest {
     }
 
     @Test
+    void p07_priceChange_isInTheAuditSnapshots() throws Exception {
+        try (MockedStatic<TenantContext> ctx = mockStatic(TenantContext.class)) {
+            ctx.when(TenantContext::getCurrentTenant).thenReturn("kv_test");
+            var mapper = new ObjectMapper().registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule());
+            var real = new UpdateProductUseCase(productRepository, eventPublisher, mapper, productCountPort,
+                    tenantPlanQuery, planLimit, transactionLock, stockTracking);
+            var productId = UUID.randomUUID();
+            when(productRepository.findById(productId)).thenReturn(Optional.of(active(productId, 500)));
+            when(productRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+
+            real.execute(new UpdateProductUseCase.UpdateProductDto(productId, null, null, null, null,
+                    900, null, null, null, UUID.randomUUID(), "OWNER"));
+
+            var captor = org.mockito.ArgumentCaptor.forClass(Object.class);
+            verify(eventPublisher, org.mockito.Mockito.atLeastOnce()).publishEvent(captor.capture());
+            var updated = captor.getAllValues().stream()
+                    .filter(e -> e instanceof com.keevo.shared.event.catalog.product.ProductUpdatedEvent)
+                    .map(e -> (com.keevo.shared.event.catalog.product.ProductUpdatedEvent) e).findFirst().orElseThrow();
+            org.assertj.core.api.Assertions.assertThat(mapper.readTree(updated.valueBefore()).get("price").asInt()).isEqualTo(500);
+            org.assertj.core.api.Assertions.assertThat(mapper.readTree(updated.valueAfter()).get("price").asInt()).isEqualTo(900);
+            org.assertj.core.api.Assertions.assertThat(mapper.readTree(updated.valueAfter()).has("trackStock")).isTrue();
+            org.assertj.core.api.Assertions.assertThat(com.keevo.shared.infrastructure.export.AuditChangesFormatter
+                    .changes(updated.valueBefore(), updated.valueAfter()))
+                    .contains("Prix de vente : 500 FCFA → 900 FCFA");
+        }
+    }
+
+    @Test
     void samePriceOrNoPrice_noPriceChangedEvent() {
         try (MockedStatic<TenantContext> ctx = mockStatic(TenantContext.class)) {
             ctx.when(TenantContext::getCurrentTenant).thenReturn("kv_test");

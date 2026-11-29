@@ -626,7 +626,7 @@ class ExportDatasetsPostgresIntegrationTest extends FullContextIntegrationTest {
         String auditCsv = csv.get("audit_log");
         assertThat(auditCsv).contains(";Prix modifié en caisse;Prix de vente;" + a.tag() + "-P1;" + a.tag()
                         + "-S1;Synchronisé;")
-                .contains("Prix : 1 000 XAF → 1 500 XAF")
+                .contains("Prix de vente : 1 000 FCFA → 1 500 FCFA")
                 .contains("Motif : Ajustement d'inventaire ; Déclenchement : Automatique")
                 .contains(";Foo bar;Gadget;;");
         assertThat(csv.get("stores")).contains(a.tag() + "-Depot;Entrepôt;");
