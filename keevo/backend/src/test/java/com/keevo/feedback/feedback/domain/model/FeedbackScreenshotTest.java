@@ -70,4 +70,18 @@ class FeedbackScreenshotTest {
                 .isInstanceOf(DomainException.class);
         verify(untouched, never()).save(any());
     }
+
+    @Test
+    @DisplayName("review — MIME line breaks are ignored, a 4-byte PNG lookalike is refused, sync keeps the feedback")
+    void review() {
+        String wrapped = Base64.getMimeEncoder(4, "\r\n".getBytes()).encodeToString(PNG);
+        assertThat(wrapped).contains("\r\n");
+        assertThat(FeedbackScreenshot.decode(wrapped).mediaType()).isEqualTo("image/png");
+        byte[] fake = {(byte) 0x89, 'P', 'N', 'G', 0, 0, 0, 0};
+        assertThatThrownBy(() -> FeedbackScreenshot.decode(Base64.getEncoder().encodeToString(fake)))
+                .isInstanceOf(DomainException.class);
+        assertThat(FeedbackScreenshot.acceptableOrNull("aGVsbG8=")).isNull();
+        String ok = Base64.getEncoder().encodeToString(PNG);
+        assertThat(FeedbackScreenshot.acceptableOrNull(ok)).isEqualTo(ok);
+    }
 }

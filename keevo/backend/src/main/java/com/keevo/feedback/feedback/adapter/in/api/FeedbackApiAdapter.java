@@ -46,7 +46,10 @@ class FeedbackApiAdapter implements FeedbackSubmissionPort, FeedbackInboxPort {
         }
         return submitFeedback.submit(new SubmitFeedbackCommand(
                 input.type(), input.description(), input.appVersion(), input.platform(),
-                input.screenContext(), input.tenantSchema(), input.userId(), input.screenshotBase64())).getId();
+                input.screenContext(), input.tenantSchema(), input.userId(),
+                // P07 (E9) — sync path (V1 devices): a screenshot that cannot be kept is dropped, never the feedback
+                com.keevo.feedback.feedback.domain.model.FeedbackScreenshot.acceptableOrNull(input.screenshotBase64())))
+                .getId();
     }
 
     @Override

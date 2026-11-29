@@ -28,13 +28,14 @@ public record FeedbackScreenshot(byte[] image, String mediaType) {
         if (data.startsWith("data:") && comma > 0) {
             data = data.substring(comma + 1);
         }
+        data = data.replaceAll("\\s", ""); // MIME line breaks / spaces do not count in the size
         // a base64 text longer than the encoded size of MAX_BYTES is refused before decoding it
         if (data.length() > (MAX_BYTES / 3 + 1) * 4 + 16) {
             throw refused();
         }
         byte[] bytes;
         try {
-            bytes = Base64.getMimeDecoder().decode(data);
+            bytes = Base64.getDecoder().decode(data);
         } catch (IllegalArgumentException e) {
             throw refused();
         }
@@ -52,7 +53,8 @@ public record FeedbackScreenshot(byte[] image, String mediaType) {
         if (b.length >= 3 && (b[0] & 0xFF) == 0xFF && (b[1] & 0xFF) == 0xD8 && (b[2] & 0xFF) == 0xFF) {
             return "image/jpeg";
         }
-        if (b.length >= 8 && (b[0] & 0xFF) == 0x89 && b[1] == 'P' && b[2] == 'N' && b[3] == 'G') {
+        if (b.length >= 8 && (b[0] & 0xFF) == 0x89 && b[1] == 'P' && b[2] == 'N' && b[3] == 'G'
+                && b[4] == 0x0D && b[5] == 0x0A && b[6] == 0x1A && b[7] == 0x0A) {
             return "image/png";
         }
         if (b.length >= 12 && b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F'
@@ -60,6 +62,18 @@ public record FeedbackScreenshot(byte[] image, String mediaType) {
             return "image/webp";
         }
         return null;
+    }
+
+    /**
+     * P07 (E9) — the sync path (V1 2.0.1 devices): a screenshot that cannot be kept is dropped, the feedback itself is
+     * never refused for it. Null when absent or not acceptable.
+     */
+    public static String acceptableOrNull(String base64) {
+        try {
+            return decode(base64) == null ? null : base64;
+        } catch (DomainException e) {
+            return null;
+        }
     }
 
     private static DomainException refused() {
