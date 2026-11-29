@@ -250,7 +250,7 @@ class PdfExportRendererTest {
         assertThat(all).contains("Totaux par statut", "Validée", "Annulée", "Ventes validées par mode de paiement",
                 "Espèces", "Mobile Money", "Total des ventes validées");
         // 108 validated × 12 500 = 1 350 000 ; 12 cancelled × 12 500 = 150 000
-        assertThat(all).contains("12 500 XAF", "1 350 000 XAF", "150 000 XAF");
+        assertThat(all).contains("12 500 FCFA", "1 350 000 FCFA", "150 000 FCFA");
     }
 
     @Test
@@ -275,8 +275,8 @@ class PdfExportRendererTest {
         String all = render(provider, ExportFilter.none()).all();
 
         assertThat(all).contains("État de stock", "Situation au 12/10/2026 à 13:30", "Akwa", "Bonapriso",
-                "Crème 1", "Crème 3 (archivé)", "Rupture", "Valeur du stock — Akwa", "5 000 XAF",
-                "Valeur du stock — Bonapriso", "25 000 XAF", "Valeur totale du stock", "30 000 XAF");
+                "Crème 1", "Crème 3 (archivé)", "Rupture", "Valeur du stock — Akwa", "5 000 FCFA",
+                "Valeur du stock — Bonapriso", "25 000 FCFA", "Valeur totale du stock", "30 000 FCFA");
     }
 
     @Test
@@ -325,9 +325,9 @@ class PdfExportRendererTest {
         Rendered pdf = render(provider, period(STORE));
 
         assertThat(pdf.all()).contains("Fin de journée", "Boutique Akwa", "Clôture du 11/10/2026 à 20:00",
-                "Clôture manuelle", "Nombre de ventes", "12", "Chiffre d'affaires", "45 000 XAF", "Espèces",
-                "30 000 XAF", "Mobile Money", "15 000 XAF", "Panier moyen", "3 750 XAF",
-                "2 (4 000 XAF)", "Savon Lux", "7 000 XAF", "Awa Mbarga", "Page 1 / 1");
+                "Clôture manuelle", "Nombre de ventes", "12", "Chiffre d'affaires", "45 000 FCFA", "Espèces",
+                "30 000 FCFA", "Mobile Money", "15 000 FCFA", "Panier moyen", "3 750 FCFA",
+                "2 (4 000 FCFA)", "Savon Lux", "7 000 FCFA", "Awa Mbarga", "Page 1 / 1");
     }
 
     @Test
@@ -400,9 +400,9 @@ class PdfExportRendererTest {
     @Test
     @DisplayName("amounts: integer XAF grouped with a non-breaking space")
     void amountFormat() {
-        assertThat(PdfFormats.xaf(12_500)).isEqualTo("12 500 XAF");
-        assertThat(PdfFormats.xaf(0)).isEqualTo("0 XAF");
-        assertThat(PdfFormats.xaf(1_234_567)).isEqualTo("1 234 567 XAF");
+        assertThat(PdfFormats.xaf(12_500)).isEqualTo("12 500 FCFA");
+        assertThat(PdfFormats.xaf(0)).isEqualTo("0 FCFA");
+        assertThat(PdfFormats.xaf(1_234_567)).isEqualTo("1 234 567 FCFA");
         assertThat(PdfFormats.integer(-1500)).isEqualTo("-1 500");
         assertThat(Arrays.asList(PdfFormats.integer(999), PdfFormats.integer(1000))).containsExactly("999", "1 000");
     }
@@ -420,7 +420,7 @@ class PdfExportRendererTest {
         assertThat(n).isGreaterThan(10);
         assertThat(pdf.pages().get(n - 1)).contains("Page " + n + " / " + n);
         // 1800 validated × 12 500 = 22 500 000 ; no truncation note
-        assertThat(pdf.all()).contains("22 500 000 XAF").doesNotContain("Document limité");
+        assertThat(pdf.all()).contains("22 500 000 FCFA").doesNotContain("Document limité");
     }
 
     @Test
@@ -438,7 +438,7 @@ class PdfExportRendererTest {
         String all = render(provider, ExportFilter.none()).all();
 
         assertThat(all.split("Valeur du stock — Akwa", -1)).hasSize(3); // two group totals
-        assertThat(all).contains("2 000 XAF", "6 000 XAF", "8 000 XAF");
+        assertThat(all).contains("2 000 FCFA", "6 000 FCFA", "8 000 FCFA");
     }
 
     @Test

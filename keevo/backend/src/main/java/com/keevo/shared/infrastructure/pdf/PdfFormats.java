@@ -9,8 +9,8 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 
 /**
- * Value formatting of the PDF documents (Story v1s-18-3): integer XAF amounts grouped with a
- * non-breaking space ({@code 12 500 XAF}), dates and times in WAT ({@code Africa/Douala}).
+ * Value formatting of the PDF documents (Story v1s-18-3): integer amounts grouped with a
+ * non-breaking space ({@code 12 500 FCFA}, P07: never « XAF » on a document), dates and times in WAT ({@code Africa/Douala}).
  * Story 14.2: core helper shared by the export documents and the invoices.
  */
 public final class PdfFormats {
@@ -24,9 +24,9 @@ public final class PdfFormats {
     private PdfFormats() {
     }
 
-    /** {@code 12500} → {@code "12 500 XAF"} (non-breaking spaces). */
+    /** {@code 12500} → {@code "12 500 FCFA"} (non-breaking spaces). */
     public static String xaf(long amount) {
-        return integer(amount) + NBSP + "XAF";
+        return integer(amount) + NBSP + "FCFA";
     }
 
     /** {@code 12500} → {@code "12 500"} (non-breaking space as thousands separator). */

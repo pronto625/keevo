@@ -67,13 +67,13 @@ class DayClosureNotificationListenerTest {
     }
 
     @Test
-    void body_namesTheStore_andUsesXaf() {
+    void body_namesTheStore_andUsesFcfa() {
         storeIs("Boutique Akwa", StoreType.STORE);
 
         listener.onDayClosed(event(false, 3, 4400));
 
         String body = pushed().body();
-        assertThat(body).startsWith("Boutique Akwa — Clôture manuelle : 3 vente(s) · 4 400 XAF");
+        assertThat(body).startsWith("Boutique Akwa — Clôture manuelle : 3 vente(s) · 4 400 FCFA");
         assertThat(body).doesNotContain("FCFA");
         assertThat(pushed().metadata()).containsEntry("storeName", "Boutique Akwa");
     }

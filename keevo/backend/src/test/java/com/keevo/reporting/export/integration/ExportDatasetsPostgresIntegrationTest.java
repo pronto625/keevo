@@ -370,7 +370,7 @@ class ExportDatasetsPostgresIntegrationTest extends FullContextIntegrationTest {
                 if (type == ExportColumnType.AMOUNT_XAF) {
                     assertThat(cell.getCellType()).isEqualTo(CellType.NUMERIC);
                     assertThat(cell.getNumericCellValue() % 1).as(p.key() + " integer XAF").isZero();
-                    assertThat(cell.getCellStyle().getDataFormatString()).isEqualTo("#,##0 \"XAF\"");
+                    assertThat(cell.getCellStyle().getDataFormatString()).isEqualTo("#,##0 \"FCFA\"");
                 } else if (type == ExportColumnType.DATETIME) {
                     assertThat(cell.getCellStyle().getDataFormatString()).isEqualTo("dd/mm/yyyy hh:mm:ss");
                 } else if (cell.getCellType() == CellType.STRING) {

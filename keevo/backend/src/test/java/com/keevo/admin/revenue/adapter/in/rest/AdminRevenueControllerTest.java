@@ -223,7 +223,7 @@ class AdminRevenueControllerTest {
         String csv = new String(bytes, StandardCharsets.UTF_8).substring(1);
         String[] lines = csv.split("\r\n");
         assertThat(lines[0]).isEqualTo(
-                "Entreprise;Fin du plan;Ancienneté payante (mois);CA des 30 jours avant la fin (XAF)");
+                "Entreprise;Fin du plan;Ancienneté payante (mois);CA des 30 jours avant la fin (FCFA)");
         assertThat(lines[1]).isEqualTo("\"Boutique; \"\"Test\"\"\";12/09/2026;8,3;42000");
         assertThat(lines[2]).isEqualTo("Sans nom;20/09/2026;;0");
         assertThat(csv).doesNotContain(TENANT_ID.toString())

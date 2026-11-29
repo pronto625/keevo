@@ -14,7 +14,7 @@ import java.time.format.DateTimeFormatter;
 final class ChurnCsvWriter {
 
     static final String HEADER =
-            "Entreprise;Fin du plan;Ancienneté payante (mois);CA des 30 jours avant la fin (XAF)";
+            "Entreprise;Fin du plan;Ancienneté payante (mois);CA des 30 jours avant la fin (FCFA)";
     private static final String BOM = "﻿";
     private static final DateTimeFormatter FR_DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 

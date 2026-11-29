@@ -144,7 +144,7 @@ class AdminCatalogControllerTest {
         String csv = new String(body, java.nio.charset.StandardCharsets.UTF_8);
 
         org.assertj.core.api.Assertions.assertThat(csv)
-                .startsWith("\uFEFFProduit;Entreprise;Plan;Catégorie;Prix (XAF);Stock;Statut;Dernière mise à jour\r\n")
+                .startsWith("\uFEFFProduit;Entreprise;Plan;Catégorie;Prix (FCFA);Stock;Statut;Dernière mise à jour\r\n")
                 .contains("Savon Lux;Cosmos Beauté;Gratuit;Hygiène;1500;23;Actif;")
                 // 23:30Z on the 12th is the 13th in Africa/Douala (UTC+1)
                 .contains("\"Riz; 5kg\";Boutique Awa;Premium et essai;;12000;0;Brouillon;13/10/2026")

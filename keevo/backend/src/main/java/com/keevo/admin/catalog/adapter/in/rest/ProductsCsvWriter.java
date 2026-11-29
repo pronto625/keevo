@@ -19,7 +19,7 @@ import java.util.Map;
 final class ProductsCsvWriter {
 
     static final String HEADER =
-            "Produit;Entreprise;Plan;Catégorie;Prix (XAF);Stock;Statut;Dernière mise à jour";
+            "Produit;Entreprise;Plan;Catégorie;Prix (FCFA);Stock;Statut;Dernière mise à jour";
     static final ZoneId WAT = ZoneId.of("Africa/Douala");
     private static final String BOM = "﻿";
     private static final DateTimeFormatter FR_DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy").withZone(WAT);

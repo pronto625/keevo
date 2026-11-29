@@ -75,7 +75,7 @@ public class DayClosureNotificationListener {
             String storeName = store.map(StoreView::name).orElse("Boutique");
             String mode = event.isAutomatic() ? "automatique" : "manuelle";
             String body = String.format(
-                    "%s — Clôture %s : %d vente(s) · %s XAF · Espèces : %s · Mobile Money : %s",
+                    "%s — Clôture %s : %d vente(s) · %s FCFA · Espèces : %s · Mobile Money : %s",
                     storeName, mode, s.totalSales(), amount(s.totalRevenue()),
                     amount(s.cashAmount()), amount(s.momoAmount()));
 

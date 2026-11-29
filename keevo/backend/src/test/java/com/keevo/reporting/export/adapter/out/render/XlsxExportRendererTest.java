@@ -65,7 +65,7 @@ class XlsxExportRendererTest {
             assertThat(r.getCell(1).getCellType()).isEqualTo(CellType.NUMERIC);
             assertThat(r.getCell(1).getNumericCellValue()).isEqualTo(3d);
             assertThat(r.getCell(2).getNumericCellValue()).isEqualTo(15000d);
-            assertThat(r.getCell(2).getCellStyle().getDataFormatString()).isEqualTo("#,##0 \"XAF\"");
+            assertThat(r.getCell(2).getCellStyle().getDataFormatString()).isEqualTo("#,##0 \"FCFA\"");
             assertThat(r.getCell(3).getBooleanCellValue()).isTrue();
             assertThat(r.getCell(4).getCellStyle().getDataFormatString()).isEqualTo("dd/mm/yyyy");
             assertThat(r.getCell(4).getLocalDateTimeCellValue()).isEqualTo(LocalDateTime.of(2026, 2, 3, 0, 0));

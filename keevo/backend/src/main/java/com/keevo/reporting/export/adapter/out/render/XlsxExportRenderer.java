@@ -102,7 +102,7 @@ public class XlsxExportRenderer implements ExportRenderer {
             headerStyle = workbook.createCellStyle();
             headerStyle.setFont(bold);
             amountStyle = workbook.createCellStyle();
-            amountStyle.setDataFormat(fmt.getFormat("#,##0 \"XAF\""));
+            amountStyle.setDataFormat(fmt.getFormat("#,##0 \"FCFA\"")); // P07: numeric cell, « FCFA » shown
             dateStyle = workbook.createCellStyle();
             dateStyle.setDataFormat(fmt.getFormat("dd/mm/yyyy"));
             dateTimeStyle = workbook.createCellStyle();
