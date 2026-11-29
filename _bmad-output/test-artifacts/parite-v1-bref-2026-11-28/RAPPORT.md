@@ -91,17 +91,48 @@
 - **Nouveautés** : dépenses, résultat du mois, WhatsApp, IA, MCP.
 - **API** : toutes les routes appelées par l'app pour le catalogue et le stock existent au backend.
 
-## Suite
+## Suite donnée
 
-Les écarts sont répartis en 9 stories, dans `_bmad-output/planning-artifacts/parite-keevo-v1-bref/` :
+Les écarts ont été corrigés en 5 stories, dans `_bmad-output/planning-artifacts/parite-keevo-v1-bref/`, sur la branche `feat/parite-keevo-v1` du dépôt AI/bref :
 - P01 : thème Keevo ;
 - P02 : comptes et connexion ;
 - P03 : ventes sans facturation ;
-- P04 : modules ;
-- P05 : notifications ;
-- P06 : catalogue et stock ;
-- P07 : pilotage et audit ;
-- P08 : clients, fournisseurs et administration ;
-- P09 : hors ligne durable.
+- P04 : tout le reste de la parité, soit les anciennes P04 à P10, réunies à la demande du propriétaire du produit ;
+- P05 : les 30 défauts de la campagne téléphone.
 
-Chaque story est développée avec bmad-build-auto sur la branche `feat/parite-keevo-v1` du dépôt AI/bref, puis vérifiée sur l'émulateur avec des vidéos (`videos/`).
+## Verdict final (29/11/2026)
+
+**Ce qui a été vérifié :**
+- **Campagne sur le téléphone (Redmi d'abord), le 29/11 de 02:25 à 05:45** :
+  - app `bda95e7` ;
+  - toutes les fonctions V1 des lots A à D et les 17 scénarios de P04 ;
+  - trois rôles : propriétaire, vendeur et employé V1 ;
+  - en ligne, hors ligne et hors ligne avec relance de l'app ;
+  - deux appareils et plusieurs boutiques.
+  - **Résultat** : 9 OK sur 25 scénarios complets et 30 défauts (K01–K30), dont 2 bloquants : une vente perdue pendant une suspension et le classement invisible chez le vendeur. Le détail est dans `videos/CAMPAGNE.md`.
+- **Corrections (P05)** :
+  - app `0992002`, 442 tests automatiques ;
+  - API, de `1944f416` à `9524efd6`, en ajouts seulement, compatible avec la V1 2.0.1 ;
+  - revue en 5 couches puis revue des corrections, sans rien de reporté.
+- **Rejeu sur le Redmi et l'émulateur** (index `videos/P05.md`) :
+  - **30 défauts sur 30 réglés** ; K21 est une limite du banc d'essai : l'émulateur n'enregistre pas de jeton push, alors que le Redmi en reçoit un ;
+  - non-régression : 5 sur 5 ;
+  - 3 sur 3 pour les points que la campagne n'avait pas pu jouer : compte désactivé, connexion du propriétaire, et C9.4/C9.5 ;
+  - 9 défauts trouvés pendant le rejeu, tous corrigés puis rejoués.
+
+**Verdict.** Chaque fonction V1 des lots A à D existe dans l'app Bref et fonctionne sur le téléphone, avec les données d'une entreprise V1 migrée :
+- la facturation est désactivée ;
+- un employé se connecte avec son téléphone, sans identifiant.
+
+**Ce qui n'a pas pu être joué, et pourquoi :**
+- **Toucher d'une notification push reçue.** L'émulateur n'a pas de jeton, et le volet du Redmi contient des notifications personnelles. L'ouverture de l'écran visé depuis la liste des notifications de l'app est bien jouée.
+- **Choix entre plusieurs entreprises.** Aucun compte de test n'appartient à deux entreprises.
+- **Connexion Google ou Apple, photo de produit, recherche avec accents** (adb ne tape pas d'accents) **et message WhatsApp entrant.**
+- **Relance d'un export en arrière-plan.** Il faut plus de 5 000 lignes.
+- **Envois réels** de SMS, WhatsApp, e-mails et paiements. Ils attendent des numéros de test et l'accord du propriétaire du produit.
+
+**Décisions qui reviennent au propriétaire du produit :**
+- fonctions payantes pour les comptes V1 au plan gratuit ;
+- couleurs de Bref plus foncées en mode clair ;
+- format de référence `KEV-XXXXXX` imposé, alors que la V1 acceptait une référence libre ;
+- rattrapage des jours non clôturés par la clôture automatique.
