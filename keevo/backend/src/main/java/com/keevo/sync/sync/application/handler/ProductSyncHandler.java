@@ -238,7 +238,17 @@ public class ProductSyncHandler extends AbstractSyncOperationHandler {
             return new SyncOperationResult(op.operationId(), SyncOperationStatus.REJECTED, null,
                     ErrorCode.PRODUCT_MERGED.name());
         }
-        return super.mapDomainException(op, e);
+        SyncOperationResult mapped = super.mapDomainException(op, e);
+        // P05 (K12): a French refusal of the use case (reference already used / malformed) reaches the device in
+        // conflictData (message + reason); V1 apps only read conflictData on APPLIED, so this is additive.
+        if (e.getUserMessage() == null || mapped.conflictData() != null) {
+            return mapped;
+        }
+        Map<String, Object> details = e.getDetails() == null ? new java.util.LinkedHashMap<>()
+                : new java.util.LinkedHashMap<>(e.getDetails());
+        details.put("message", e.getUserMessage());
+        return new SyncOperationResult(mapped.operationId(), mapped.status(), mapped.serverEntityId(),
+                mapped.reason(), details);
     }
 
     /** Story 20.1 — an optional JSON string; anything else is rejected ({@code Invalid <field>: …}). */

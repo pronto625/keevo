@@ -463,4 +463,58 @@ class UpdateProductUseCaseTest {
         verify(productRepository, never()).save(any());
         verifyNoInteractions(eventPublisher);
     }
+
+    // ── P05 (K12): reference refusals in French, never a 500 ──
+
+    private Product active(UUID id, String sku) {
+        return new Product(id, "Gateau P04", null, sku, null,
+                500, 0, 0, 0, false, ProductStatus.ACTIVE, 0, Instant.now(), Instant.now());
+    }
+
+    private UpdateProductUseCase.UpdateProductDto skuChange(UUID id, String sku) {
+        return new UpdateProductUseCase.UpdateProductDto(
+                id, null, null, sku, null, null, null, null, null, UUID.randomUUID(), "OWNER");
+    }
+
+    @Test
+    void p05_duplicate_reference_names_the_product_using_it() {
+        var id = UUID.randomUUID();
+        when(productRepository.findById(id)).thenReturn(Optional.of(active(id, "KEV-GATEAU")));
+        var other = new Product(UUID.randomUUID(), "Savon produit-off-3286", null, "KEV-BR5EYX", null,
+                500, 0, 0, 0, false, ProductStatus.ACTIVE, 0, Instant.now(), Instant.now());
+        when(productRepository.findBySku("KEV-BR5EYX")).thenReturn(Optional.of(other));
+
+        var ex = assertThrows(DomainException.class, () -> useCase.execute(skuChange(id, "KEV-BR5EYX")));
+
+        assertEquals(ErrorCode.VALIDATION_ERROR, ex.getErrorCode());
+        assertEquals("Cette référence est déjà utilisée par Savon produit-off-3286", ex.getUserMessage());
+        assertEquals("PRODUCT_SKU_ALREADY_EXISTS", ex.getDetails().get("reason"));
+        verify(productRepository, never()).save(any());
+    }
+
+    @Test
+    void p05_malformed_reference_is_a_french_422_not_a_500() {
+        var id = UUID.randomUUID();
+        when(productRepository.findById(id)).thenReturn(Optional.of(active(id, "KEV-GATEAU")));
+
+        var ex = assertThrows(DomainException.class, () -> useCase.execute(skuChange(id, "KEVZZTEST1")));
+
+        assertEquals(ErrorCode.VALIDATION_ERROR, ex.getErrorCode());
+        assertEquals("La référence doit respecter le format KEV-XXXXXX", ex.getUserMessage());
+        assertEquals("PRODUCT_SKU_INVALID_FORMAT", ex.getDetails().get("reason"));
+        verify(productRepository, never()).findBySku(any());
+        verify(productRepository, never()).save(any());
+    }
+
+    @Test
+    void p05_unchanged_reference_is_not_checked_again() {
+        var id = UUID.randomUUID();
+        when(productRepository.findById(id)).thenReturn(Optional.of(active(id, "KEV-GATEAU")));
+        when(productRepository.save(any(Product.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        var saved = useCase.execute(skuChange(id, "KEV-GATEAU"));
+
+        assertEquals("KEV-GATEAU", saved.getSku());
+        verify(productRepository, never()).findBySku(any());
+    }
 }

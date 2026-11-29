@@ -223,10 +223,10 @@ public class CreateProductUseCase {
         }
     }
 
+    /** P05 (K12): malformed → French 422 (never a 500); used by another product → names that product. */
     private void validateSkuUniqueness(String sku) {
-        if (productRepository.findBySku(sku).isPresent()) {
-            throw new IllegalArgumentException("Product with SKU '" + sku + "' already exists");
-        }
+        ProductReferenceRules.requireValidFormat(sku);
+        ProductReferenceRules.requireUnused(productRepository, sku, null);
     }
 
     private String generateSku() {

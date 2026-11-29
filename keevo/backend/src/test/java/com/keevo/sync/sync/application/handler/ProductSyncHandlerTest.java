@@ -573,4 +573,23 @@ class ProductSyncHandlerTest {
         assertThat(handler.handle(op, ACTOR_ID, TENANT_ID).status()).isEqualTo(SyncOperationStatus.APPLIED);
         verify(productCommand).update(eq(TENANT_ID), argThat(in -> Boolean.FALSE.equals(in.trackStock())));
     }
+
+    // ── P05 (K12): the French reference refusal reaches the device in conflictData ──
+
+    @Test
+    void handle_updateProduct_referenceRefused_carriesFrenchMessageAndReason() {
+        var productId = UUID.randomUUID();
+        when(productCommand.update(any(), any())).thenThrow(
+                com.keevo.shared.domain.exception.DomainException.userFacing(
+                        com.keevo.shared.domain.exception.ErrorCode.VALIDATION_ERROR,
+                        "Cette référence est déjà utilisée par Savon",
+                        Map.of("reason", "PRODUCT_SKU_ALREADY_EXISTS")));
+
+        var result = handler.handle(updateOp(productId), ACTOR_ID, TENANT_ID);
+
+        assertThat(result.status()).isEqualTo(SyncOperationStatus.REJECTED);
+        assertThat(result.reason()).isEqualTo("VALIDATION_ERROR");
+        assertThat(result.conflictData()).containsEntry("message", "Cette référence est déjà utilisée par Savon")
+                .containsEntry("reason", "PRODUCT_SKU_ALREADY_EXISTS");
+    }
 }

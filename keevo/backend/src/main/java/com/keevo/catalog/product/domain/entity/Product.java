@@ -152,6 +152,11 @@ public class Product {
     public String getName() { return name; }
     public String getDescription() { return description; }
     public String getSku() { return sku; }
+
+    /** P05 (K12) — {@code true} when the reference follows {@code KEV-XXXXXX} (the rule the constructor enforces). */
+    public static boolean isValidSku(String sku) {
+        return sku != null && SKU_PATTERN.matcher(sku).matches();
+    }
     public UUID getCategoryId() { return categoryId; }
     /** Returns price as Money value object */
     public Money getPrice() { return price; }

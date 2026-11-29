@@ -228,4 +228,45 @@ class CreateProductUseCaseTest {
         verify(productRepository, never()).findBySku(any());
         verify(productRepository, never()).save(any());
     }
+
+    // ── P05 (K12): reference refusals in French, never a 500 ──
+
+    private CreateProductUseCase.CreateProductDto dtoWithSku(String name, String sku) {
+        return new CreateProductUseCase.CreateProductDto(
+                name, null, sku, categoryId, 5000, 0, 0, 10,
+                actorId, 0, null, null, null, null, null);
+    }
+
+    @Test
+    @DisplayName("P05 K12: référence déjà prise → 422 qui nomme le produit, raison PRODUCT_SKU_ALREADY_EXISTS")
+    void duplicateReference_namesTheProductUsingIt() {
+        stubPlanUnderLimit();
+        when(productRepository.existsByName("Gateau")).thenReturn(false);
+        var other = mock(Product.class);
+        when(other.getName()).thenReturn("Savon produit-off-3286");
+        when(productRepository.findBySku("KEV-BR5EYX")).thenReturn(Optional.of(other));
+
+        var ex = assertThrows(DomainException.class, () -> useCase.execute(dtoWithSku("Gateau", "KEV-BR5EYX")));
+
+        assertEquals(ErrorCode.VALIDATION_ERROR.name(), ex.getDomainCode());
+        assertEquals("Cette référence est déjà utilisée par Savon produit-off-3286", ex.getUserMessage());
+        assertEquals("PRODUCT_SKU_ALREADY_EXISTS", ex.getDetails().get("reason"));
+        verify(productRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("P05 K12: référence mal formée (KEVZZTEST1) → 422 en français, jamais IllegalArgumentException")
+    void malformedReference_isAFrenchValidationError() {
+        stubPlanUnderLimit();
+        when(productRepository.existsByName("Gateau")).thenReturn(false);
+
+        var ex = assertThrows(DomainException.class, () -> useCase.execute(dtoWithSku("Gateau", "KEVZZTEST1")));
+
+        assertEquals(ErrorCode.VALIDATION_ERROR.name(), ex.getDomainCode());
+        assertEquals("La référence doit respecter le format KEV-XXXXXX", ex.getUserMessage());
+        assertFalse(ex.getUserMessage().contains("SKU"));
+        assertEquals("PRODUCT_SKU_INVALID_FORMAT", ex.getDetails().get("reason"));
+        verify(productRepository, never()).findBySku(any());
+        verify(productRepository, never()).save(any());
+    }
 }

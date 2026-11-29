@@ -196,11 +196,10 @@ public class UpdateProductUseCase {
         String resolvedSku = (dto.sku() != null) ? dto.sku() : existing.getSku();
 
         // Validate SKU uniqueness (only if SKU actually changed)
+        // P05 (K12): malformed → French 422 (never a 500); used by another product → names that product
         if (!existing.getSku().equals(resolvedSku)) {
-            if (productRepository.findBySku(resolvedSku).isPresent()) {
-                throw new DomainException(ErrorCode.VALIDATION_ERROR,
-                        "La référence « " + resolvedSku + " » est déjà utilisée");
-            }
+            ProductReferenceRules.requireValidFormat(resolvedSku);
+            ProductReferenceRules.requireUnused(productRepository, resolvedSku, existing.getId());
         }
 
         // Resolve status: DRAFT → ACTIVE when owner updates; otherwise preserve

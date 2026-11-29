@@ -16,7 +16,7 @@ public record UpdateProductRequestDto(
         @Size(max = 500, message = "La description ne peut pas dépasser 500 caractères")
         String description,
         
-        @Size(min = 10, max = 10, message = "Le SKU doit respecter le format KEV-XXXXXX")
+        @Size(min = 10, max = 10, message = "La référence doit respecter le format KEV-XXXXXX")
         String sku,
         
         UUID categoryId,
