@@ -88,6 +88,26 @@ class SubscriptionApiAdaptersTest {
     }
 
     @Test
+    void p07_v1CompanyOnFree_employeeChecksUseThree_otherChecksNeverReadTheFlag() {
+        java.util.concurrent.atomic.AtomicInteger reads = new java.util.concurrent.atomic.AtomicInteger();
+        var adapter = new SubscriptionPlanAdapter(subscriptionRepository, guard, schema -> {
+            reads.incrementAndGet();
+            return TENANT.equals(schema);
+        });
+        PlanView free = TestPlanProfiles.view(PlanType.FREE, true, null);
+
+        adapter.checkStoreLimit(free, 0);
+        adapter.checkProductLimit(free, () -> 0);
+        assertThat(reads).hasValue(0);
+        adapter.checkEmployeeLimit(free, 2); // V1 limit 3: a third employee is allowed
+        assertLimitReached(() -> adapter.checkEmployeeLimit(free, 3));
+        assertThat(reads.get()).isPositive();
+
+        var notV1 = new SubscriptionPlanAdapter(subscriptionRepository, guard, schema -> false);
+        assertLimitReached(() -> notV1.checkEmployeeLimit(free, TestPlanProfiles.FREE_MAX_EMPLOYEES));
+    }
+
+    @Test
     void freePlanLimits_oneStore_500Products_2EmployeeSlots() {
         var adapter = new SubscriptionPlanAdapter(subscriptionRepository, guard);
         PlanView free = TestPlanProfiles.view(PlanType.FREE, true, null);

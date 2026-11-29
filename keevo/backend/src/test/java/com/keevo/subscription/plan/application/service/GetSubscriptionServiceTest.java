@@ -109,6 +109,19 @@ class GetSubscriptionServiceTest {
         assertThat(response.expiresAt()).isNull();           // FREE has no expiry
     }
 
+    @Test
+    @DisplayName("P07 decision 1 — a company from V1 on FREE shows 3 employees; another company keeps its limit")
+    void p07_v1CompanyOnFree_threeEmployees() {
+        when(subscriptionRepository.findActivePlan()).thenReturn(Optional.of(freeActiveSub()));
+        service.setTenantOrigin(schema -> true);
+        SubscriptionResponse v1 = service.execute(new GetSubscriptionQuery("user-1"));
+        assertThat(v1.maxEmployees()).isEqualTo(3);
+        assertThat(v1.maxStores()).isEqualTo(1);
+
+        service.setTenantOrigin(schema -> false);
+        assertThat(service.execute(new GetSubscriptionQuery("user-1")).maxEmployees()).isEqualTo(2);
+    }
+
     // ── PREMIUM_TRIAL plan ────────────────────────────────────────────────────
 
     @Test

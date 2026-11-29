@@ -38,10 +38,18 @@ public final class V1Grandfathering {
             return view;
         }
         return new PlanView(view.planType(), view.kind(), view.active(), view.expiresAt(), view.maxStores(),
-                view.maxProducts(), atLeast(view.maxEmployees()), atLeast(view.maxEmployeesPerStore()));
+                view.maxProducts(), employeeLimit(view.maxEmployees(), true, view.kind()),
+                employeeLimit(view.maxEmployeesPerStore(), true, view.kind()));
     }
 
-    private static Integer atLeast(Integer limit) {
-        return limit == null ? null : Math.max(limit, FREE_EMPLOYEES);
+    /**
+     * The one rule for an employee limit (total or per store): V1's {@value #FREE_EMPLOYEES} for a V1 company on a free
+     * plan when the plan's limit is lower; unlimited ({@code null}) stays unlimited; anything else unchanged.
+     */
+    public static Integer employeeLimit(Integer limit, boolean migratedFromV1, PlanKind kind) {
+        if (limit == null || !migratedFromV1 || kind != PlanKind.FREE) {
+            return limit;
+        }
+        return Math.max(limit, FREE_EMPLOYEES);
     }
 }

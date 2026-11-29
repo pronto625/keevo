@@ -44,12 +44,19 @@ class SubscriptionPlanAdapter implements TenantPlanQuery, PlanLimitCheck {
     public Optional<PlanView> findCurrentPlan(String tenantSchema) {
         TenantContext.requireCurrent(tenantSchema);
         return subscriptionRepository.findActivePlan()
-                .map(s -> view(s, planLimitGuard.kind(s.getPlanType()), planLimitGuard.profile(s.getPlanType())))
-                // P07 decision 1 — a V1 company on the free plan keeps V1's employee limit (one lookup, free only)
-                .map(v -> v.kind() == com.keevo.identity.api.PlanKind.FREE
-                        ? com.keevo.shared.capability.entitlement.V1Grandfathering.apply(v,
-                                origin.migratedFromV1(tenantSchema))
-                        : v);
+                .map(s -> view(s, planLimitGuard.kind(s.getPlanType()), planLimitGuard.profile(s.getPlanType())));
+    }
+
+    /**
+     * P07 decision 1 — the employee checks only: a V1 company on the free plan keeps V1's employee limit. The flag is
+     * read here (one indexed lookup, free plans only), never for the product / store checks.
+     */
+    private PlanView withV1Employees(PlanView plan) {
+        if (plan == null || plan.kind() != com.keevo.identity.api.PlanKind.FREE) {
+            return plan;
+        }
+        return com.keevo.shared.capability.entitlement.V1Grandfathering.apply(plan,
+                origin.migratedFromV1(TenantContext.getCurrentTenant()));
     }
 
     @Override
@@ -69,12 +76,12 @@ class SubscriptionPlanAdapter implements TenantPlanQuery, PlanLimitCheck {
 
     @Override
     public void checkEmployeeLimit(PlanView plan, int currentEmployees) {
-        planLimitGuard.checkEmployeeLimit(requirePlan(plan), currentEmployees);
+        planLimitGuard.checkEmployeeLimit(withV1Employees(requirePlan(plan)), currentEmployees);
     }
 
     @Override
     public void checkStoreEmployeeLimit(PlanView plan, int currentInStore) {
-        planLimitGuard.checkStoreEmployeeLimit(requirePlan(plan), currentInStore);
+        planLimitGuard.checkStoreEmployeeLimit(withV1Employees(requirePlan(plan)), currentInStore);
     }
 
     private static PlanView requirePlan(PlanView plan) {

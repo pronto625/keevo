@@ -186,6 +186,40 @@ class ModuleRegistryPostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("P07 decision 1: a V1 company on FREE keeps counting over a PLAN DISABLED row; an unflagged one does not")
+    void v1CompanyOnFreeKeepsItsModules() {
+        jdbc.execute("CREATE SCHEMA " + TENANT);
+        try {
+            jdbc.execute("CREATE TABLE " + TENANT + ".subscriptions (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), "
+                    + "plan_type VARCHAR(20) NOT NULL, status VARCHAR(20) NOT NULL, created_at TIMESTAMPTZ NOT NULL, "
+                    + "expires_at TIMESTAMPTZ)");
+            jdbc.update("INSERT INTO " + TENANT + ".subscriptions (plan_type, status, created_at) "
+                    + "VALUES ('FREE', 'ACTIVE', '2026-01-01T00:00:00Z')");
+            jdbc.update("INSERT INTO public.tenant_modules (tenant_id, module_id, status, tier, origin) "
+                    + "VALUES (?, 'counting', 'DISABLED', 'FREE', 'PLAN')", TENANT_ID);
+            var origin = new com.keevo.subscription.plan.adapter.out.persistence.JdbcTenantOrigin(jdbc);
+            ModuleRegistry shipped = new ModuleRegistryService(shippedCatalog, store,
+                    new RequestScopedActiveModulesCache(), Clock.systemUTC());
+
+            assertThat(origin.migratedFromV1(TENANT)).isFalse();
+            assertThat(shipped.moduleStates(TENANT)).containsEntry("counting", ModuleState.DISABLED)
+                    .containsEntry("alerts", ModuleState.DISABLED);
+
+            jdbc.update("UPDATE public.tenants SET migrated_from_v1 = true WHERE id = ?", TENANT_ID);
+            assertThat(origin.migratedFromV1(TENANT)).isTrue();
+            assertThat(origin.migratedFromV1("kv_unknown")).isFalse();
+            ModuleRegistry flagged = new ModuleRegistryService(shippedCatalog, store,
+                    new RequestScopedActiveModulesCache(), Clock.systemUTC());
+            assertThat(flagged.moduleStates(TENANT)).containsEntry("counting", ModuleState.ENABLED)
+                    .containsEntry("alerts", ModuleState.ENABLED).containsEntry("profitability", ModuleState.ENABLED)
+                    .containsEntry("exports", ModuleState.DISABLED).containsEntry("multi-store", ModuleState.DISABLED);
+        } finally {
+            jdbc.update("UPDATE public.tenants SET migrated_from_v1 = false WHERE id = ?", TENANT_ID);
+            jdbc.execute("DROP SCHEMA " + TENANT + " CASCADE");
+        }
+    }
+
+    @Test
     @DisplayName("existing tenant without rows: the free modules are active, the paid one is not")
     void existingTenantNoRows() {
         assertThat(registry.activeModules(TENANT)).containsExactlyElementsOf(TestModuleCatalogs.FREE);

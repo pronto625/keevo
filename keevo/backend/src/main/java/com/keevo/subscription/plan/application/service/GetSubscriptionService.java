@@ -94,18 +94,15 @@ public class GetSubscriptionService implements GetSubscriptionUseCase {
         String code = sub.getPlanType().code();
         // 19.7b: one catalogue lookup for kind and label; an unknown code is taken as free (as PlanLimitGuard.kind)
         Optional<PlanDefinition> plan = planLimitGuard.definition(sub.getPlanType());
-        PlanKind kind = plan.map(PlanDefinition::kind).orElse(PlanKind.FREE);
+        PlanKind kind = planLimitGuard.kind(sub.getPlanType()); // P07 review: the same derivation as the limit checks
         UsageStatus quotas = usage(); // 19.8: never fails the V1 subscription screen
         // P07 decision 1 — a V1 company on the free plan shows (and gets) V1's employee limit
-        Integer maxEmployees = profile.maxEmployees();
-        Integer maxEmployeesPerStore = profile.maxEmployeesPerStore();
-        if (kind == PlanKind.FREE && origin.migratedFromV1(
-                com.keevo.shared.infrastructure.persistence.TenantContext.getCurrentTenant())) {
-            maxEmployees = maxEmployees == null ? null
-                    : Math.max(maxEmployees, com.keevo.shared.capability.entitlement.V1Grandfathering.FREE_EMPLOYEES);
-            maxEmployeesPerStore = maxEmployeesPerStore == null ? null : Math.max(maxEmployeesPerStore,
-                    com.keevo.shared.capability.entitlement.V1Grandfathering.FREE_EMPLOYEES);
-        }
+        boolean fromV1 = kind == PlanKind.FREE && origin.migratedFromV1(
+                com.keevo.shared.infrastructure.persistence.TenantContext.getCurrentTenant());
+        Integer maxEmployees = com.keevo.shared.capability.entitlement.V1Grandfathering.employeeLimit(
+                profile.maxEmployees(), fromV1, kind);
+        Integer maxEmployeesPerStore = com.keevo.shared.capability.entitlement.V1Grandfathering.employeeLimit(
+                profile.maxEmployeesPerStore(), fromV1, kind);
 
         return new SubscriptionResponse(
                 kind.v1Plan().name(), // 19.7a: V1 code, derived from the kind
