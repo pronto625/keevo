@@ -102,9 +102,10 @@ class ValidateSaleServiceTest {
                 "Client fidèle, produit confirmé par fournisseur"));
 
         verify(saleRepository).updateStatusIfCurrent(SALE_ID, SaleStatus.PENDING_VALIDATION, SaleStatus.COMPLETED);
+        // P05 (K10b): always applied like an offline sale (allowNegative → floored at 0 by the inventory)
         verify(stockCommand, times(2)).recordMovement(any(), argThat(m -> java.util.Objects.equals(m.storeId(), STORE_ID)
                 && java.util.Objects.equals(m.actorId(), ACTOR_ID)
-                && !m.allowNegative()));
+                && m.allowNegative()));
 
         var eventCaptor = ArgumentCaptor.forClass(Object.class);
         verify(eventPublisher, atLeastOnce()).publishEvent(eventCaptor.capture());
@@ -139,6 +140,29 @@ class ValidateSaleServiceTest {
         var eventCaptor = ArgumentCaptor.forClass(Object.class);
         verify(eventPublisher, atLeastOnce()).publishEvent(eventCaptor.capture());
         assertThat(eventCaptor.getAllValues()).anyMatch(e -> e instanceof StockForcedZeroEvent);
+        // P05 (K10b): the full quantity leaves the stock (the inventory floors the level at 0), not just what was left
+        verify(stockCommand).recordMovement(any(), argThat(m -> PRODUCT_A.equals(m.productId())
+                && m.kind() == StockMovementKind.SALE && m.quantityChange() == -2 && m.allowNegative()));
+    }
+
+    @Test
+    void p05_manualValidate_lineWithoutAnyStockLevel_stillGetsItsSaleMovement() {
+        // K10b: a draft sold before any stock entry in the sale's store — available 0 (no level at all)
+        when(saleRepository.findById(SALE_ID)).thenReturn(Optional.of(pendingSale()));
+        when(stockQuery.availableQuantity(TenantContext.getCurrentTenant(), PRODUCT_A, null, STORE_ID)).thenReturn(0);
+        when(stockQuery.availableQuantity(TenantContext.getCurrentTenant(), PRODUCT_B, null, STORE_ID)).thenReturn(10);
+
+        service.validateSale(new ValidateSaleCommand(SALE_ID, ACTOR_ID, null));
+
+        verify(stockCommand).recordMovement(any(), argThat(m -> PRODUCT_A.equals(m.productId())
+                && m.kind() == StockMovementKind.SALE && m.quantityChange() == -2 && m.allowNegative()
+                && STORE_ID.equals(m.storeId())));
+        verify(stockCommand).recordMovement(any(), argThat(m -> PRODUCT_B.equals(m.productId())
+                && m.quantityChange() == -1));
+        var eventCaptor = ArgumentCaptor.forClass(Object.class);
+        verify(eventPublisher, atLeastOnce()).publishEvent(eventCaptor.capture());
+        assertThat(eventCaptor.getAllValues()).anyMatch(e -> e instanceof StockForcedZeroEvent f
+                && PRODUCT_A.equals(f.productId()) && f.availableQuantity() == 0 && f.requestedQuantity() == 2);
     }
 
     // 12.2c: availability is read on the level that is decremented — the item's variant — as
@@ -162,7 +186,7 @@ class ValidateSaleServiceTest {
         verify(stockQuery, never()).availableQuantity(TenantContext.getCurrentTenant(), PRODUCT_A, null, STORE_ID);
         verify(stockCommand).recordMovement(any(), argThat(m -> m.kind() == StockMovementKind.SALE
                 && PRODUCT_A.equals(m.productId()) && variantId.equals(m.variantId())
-                && m.quantityChange() == -1 && itemId.equals(m.movementId()) && !m.allowNegative()));
+                && m.quantityChange() == -1 && itemId.equals(m.movementId()) && m.allowNegative()));
         var eventCaptor = ArgumentCaptor.forClass(Object.class);
         verify(eventPublisher, atLeastOnce()).publishEvent(eventCaptor.capture());
         assertThat(eventCaptor.getAllValues()).noneMatch(e -> e instanceof StockForcedZeroEvent);
@@ -179,8 +203,10 @@ class ValidateSaleServiceTest {
         service.validateSale(new ValidateSaleCommand(SALE_ID, ACTOR_ID, null));
 
         // Product-level stock 5 used to allow a -1 on the empty variant (INSUFFICIENT_STOCK
-        // from the inventory); now the variant level decides: forced to zero, nothing decremented.
-        verify(stockCommand, never()).recordMovement(any(), any());
+        // from the inventory); now the variant level decides: forced to zero. P05 (K10b): the SALE movement is still
+        // recorded on the variant level (allowNegative → floored at 0 by the inventory).
+        verify(stockCommand).recordMovement(any(), argThat(m -> variantId.equals(m.variantId())
+                && m.quantityChange() == -1 && m.allowNegative()));
         var eventCaptor = ArgumentCaptor.forClass(Object.class);
         verify(eventPublisher, atLeastOnce()).publishEvent(eventCaptor.capture());
         assertThat(eventCaptor.getAllValues()).anyMatch(e -> e instanceof StockForcedZeroEvent f
@@ -639,7 +665,7 @@ class ValidateSaleServiceTest {
                 && m.quantityChange() == -item.getQuantity()
                 && java.util.Objects.equals(m.actorId(), ACTOR_ID)
                 && java.util.Objects.equals(m.movementId(), item.getId())
-                && !m.allowNegative()));
+                && m.allowNegative()));
         }
     }
 }

@@ -84,4 +84,21 @@ class StockMovementDeltaProviderTest {
         assertThat(map.get("quantityBefore")).isEqualTo(100);
         assertThat(map.get("quantityAfter")).isEqualTo(110);
     }
+
+    // P05 (K10): the pulled movement carries notesLabel (no UUID) next to the unchanged notes
+    @Test
+    void queryDelta_addsNotesLabelWithoutTheSaleId() {
+        when(em.createNativeQuery(anyString())).thenReturn(query);
+        when(query.setParameter(eq("since"), any())).thenReturn(query);
+        when(query.setMaxResults(anyInt())).thenReturn(query);
+        String saleId = UUID.randomUUID().toString();
+        Object[] row = {UUID.randomUUID(), UUID.randomUUID(), null, UUID.randomUUID(),
+                "SALE", 5, -1, 4, UUID.randomUUID(), "Validation manuelle vente " + saleId,
+                Timestamp.from(Instant.now())};
+        when(query.getResultList()).thenReturn(Collections.singletonList(row));
+
+        var map = provider.queryDeltaPage(Instant.now().minusSeconds(60), null, DeltaEntityProvider.PAGE_SIZE, PullScope.UNRESTRICTED).rows().get(0);
+        assertThat(map.get("notes")).isEqualTo("Validation manuelle vente " + saleId);
+        assertThat(map.get("notesLabel")).isEqualTo("Validation manuelle de la vente");
+    }
 }

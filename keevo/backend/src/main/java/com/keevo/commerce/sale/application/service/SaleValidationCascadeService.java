@@ -91,8 +91,11 @@ public class SaleValidationCascadeService {
             // Story 17.12: an untracked product never blocks the validation (no stock to wait for)
             if (stockQuery.isUntracked(tenantId, item.getProductId())) continue;
             int available = stockQuery.availableQuantity(tenantId, item.getProductId(), item.getVariantId(), sale.getStoreId());
-            if (available <= 0) {
-                log.warn("Vente #{} en attente : le produit '{}' n'a pas de stock",
+            // P05 (K10): the sale waits until each line is fully covered. Before, a partial stock (0 < available <
+            // quantity) passed this check and the decrement below threw INSUFFICIENT_STOCK inside the product
+            // activation, rolling the promotion back.
+            if (available < item.getQuantity()) {
+                log.warn("Vente #{} en attente : le produit '{}' n'a pas assez de stock",
                         sale.getId().toString().substring(0, 8), item.getProductName());
                 return false;
             }
@@ -118,7 +121,9 @@ public class SaleValidationCascadeService {
                     "Vente auto-validée " + sale.getId(),
                     // Story v1s-13-10: sale item id = SALE movement id (same on the app).
                     item.getId(),
-                    false
+                    // P05 (K10): covered by the check above; a concurrent decrement in between floors the level at 0
+                    // (StockFloor) instead of failing the product activation that triggered the cascade
+                    true
             ));
         }
         Instant now = Instant.now();

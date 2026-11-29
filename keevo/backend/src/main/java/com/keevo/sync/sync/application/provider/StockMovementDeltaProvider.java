@@ -66,6 +66,8 @@ public class StockMovementDeltaProvider implements DeltaEntityProvider {
         map.put("quantityAfter", DeltaValues.num(row[7]));
         map.put("actorId", str(row[8]));
         map.put("notes", str(row[9]));
+        // P05 (K10) — additive: the note without identifiers, for the screens (V1 apps ignore unknown keys)
+        map.put("notesLabel", com.keevo.inventory.api.MovementNotesLabel.of(str(row[9])));
         map.put("occurredAt", ts(row[10]));
         return map;
     }

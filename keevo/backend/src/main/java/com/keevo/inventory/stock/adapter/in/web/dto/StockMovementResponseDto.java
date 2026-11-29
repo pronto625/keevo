@@ -22,6 +22,12 @@ public record StockMovementResponseDto(
     String notes,
     Instant occurredAt
 ) {
+    /** P05 (K10) — additive: the note without identifiers (no UUID on screen); {@code null} when empty. */
+    @com.fasterxml.jackson.annotation.JsonProperty("notesLabel")
+    public String notesLabel() {
+        return com.keevo.inventory.api.MovementNotesLabel.of(notes);
+    }
+
     public static StockMovementResponseDto from(StockMovement m) {
         return new StockMovementResponseDto(
             m.getId(),

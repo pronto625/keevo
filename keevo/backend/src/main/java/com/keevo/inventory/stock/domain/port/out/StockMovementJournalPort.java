@@ -35,5 +35,11 @@ public interface StockMovementJournalPort {
     record JournalRow(UUID id, UUID productId, String productName, UUID storeId, String storeName,
                       String movementType, int quantityBefore, int quantityChange, int quantityAfter,
                       UUID actorId, String actorName, String notes, Instant occurredAt) {
+
+        /** P05 (K10) — additive: the note without identifiers (no UUID on screen); {@code null} when empty. */
+        @com.fasterxml.jackson.annotation.JsonProperty("notesLabel")
+        public String notesLabel() {
+            return com.keevo.inventory.api.MovementNotesLabel.of(notes);
+        }
     }
 }

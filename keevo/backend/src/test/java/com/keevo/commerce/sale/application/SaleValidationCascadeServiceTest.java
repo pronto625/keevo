@@ -89,7 +89,7 @@ class SaleValidationCascadeServiceTest {
         verify(saleRepository).updateStatusIfCurrent(SALE_ID, SaleStatus.PENDING_VALIDATION, SaleStatus.COMPLETED);
         verify(stockCommand, times(2)).recordMovement(any(), argThat(m -> java.util.Objects.equals(m.storeId(), STORE_ID)
                 && java.util.Objects.equals(m.actorId(), ACTOR_ID)
-                && !m.allowNegative()));
+                && m.allowNegative()));
 
         var eventCaptor = ArgumentCaptor.forClass(Object.class);
         verify(eventPublisher, atLeastOnce()).publishEvent(eventCaptor.capture());
@@ -252,7 +252,7 @@ class SaleValidationCascadeServiceTest {
                 && m.quantityChange() == -item.getQuantity()
                 && java.util.Objects.equals(m.actorId(), ACTOR_ID)
                 && java.util.Objects.equals(m.movementId(), item.getId())
-                && !m.allowNegative()));
+                && m.allowNegative()));
         }
     }
 
@@ -269,6 +269,24 @@ class SaleValidationCascadeServiceTest {
 
         service.onProductActivated(PRODUCT_A, ACTOR_ID);
 
+        verifyNoInteractions(stockCommand);
+        verify(eventPublisher, never()).publishEvent(any());
+    }
+
+    // P05 (K10): a partial stock (0 < available < quantity) keeps the sale pending instead of throwing
+    // INSUFFICIENT_STOCK inside the product activation (which rolled the promotion back)
+    @Test
+    void p05_onProductActivated_partialStock_saleStaysPending_noThrow() {
+        var items = List.of(new SaleItem(UUID.randomUUID(), SALE_ID, PRODUCT_A, null, "Biscuit", 500, 500, 3));
+        Sale pending = new Sale(SALE_ID, STORE_ID, ACTOR_ID, null,
+                PaymentMode.CASH, 1500, 0, SaleStatus.PENDING_VALIDATION, NOW, NOW, items);
+        when(saleRepository.findPendingByProductId(PRODUCT_A)).thenReturn(List.of(pending));
+        when(productStatusPort.getProductStatus(PRODUCT_A)).thenReturn("ACTIVE");
+        when(stockQuery.availableQuantity(TenantContext.getCurrentTenant(), PRODUCT_A, null, STORE_ID)).thenReturn(2);
+
+        service.onProductActivated(PRODUCT_A, ACTOR_ID);
+
+        verify(saleRepository, never()).updateStatusIfCurrent(any(), any(), any());
         verifyNoInteractions(stockCommand);
         verify(eventPublisher, never()).publishEvent(any());
     }

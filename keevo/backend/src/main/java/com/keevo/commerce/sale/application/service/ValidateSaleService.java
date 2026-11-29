@@ -102,18 +102,20 @@ public class ValidateSaleService implements ValidateSaleUseCase, CancelPendingSa
 
         List<UUID> forcedProducts = new ArrayList<>();
 
-        // Decrement stock for each item — force to 0 if insufficient. Availability is read on the
-        // level that is decremented (the item's variant, null for a simple product), as
-        // RecordSaleService does (Story 12.2c; previously the no-variant level was read).
+        // Decrement stock for each item — floored at 0 if insufficient. Availability is read on the level that is
+        // decremented (the item's variant, null for a simple product), as RecordSaleService does (Story 12.2c).
+        // P05 (K10b): every line gets its SALE movement for the full quantity, even when the store has no stock
+        // level for it yet (a draft sold before any entry): the sale already happened, so the movement is applied
+        // like an offline CREATE_SALE (allowNegative) and the inventory floors the level at 0 with its automatic
+        // adjustment (StockFloor, id derived from the item id, so a later cancellation restores only what really
+        // left the stock). Before, a line without stock got no movement at all and was never counted out.
         for (SaleItem item : sale.getItems()) {
             // Story 17.12: an untracked product has no stock to check, force or decrement
             if (stockQuery.isUntracked(tenantId, item.getProductId())) continue;
             int available = stockQuery.availableQuantity(tenantId, item.getProductId(), item.getVariantId(), sale.getStoreId());
 
-            int effectiveDecrement = Math.min(available, item.getQuantity());
-
             if (available < item.getQuantity()) {
-                // Force stock to 0
+                // Stock forced to 0 (alert + justification trail unchanged)
                 forcedProducts.add(item.getProductId());
                 eventPublisher.publishEvent(new StockForcedZeroEvent(
                         item.getProductId(), sale.getStoreId(),
@@ -121,21 +123,19 @@ public class ValidateSaleService implements ValidateSaleUseCase, CancelPendingSa
                         command.actorId(), tenantId, now));
             }
 
-            if (effectiveDecrement > 0) {
-                stockCommand.recordMovement(tenantId, new StockMovementInput(
-                        item.getProductId(),
-                        item.getVariantId(),
-                        sale.getStoreId(),
-                        StockMovementKind.SALE,
-                        -effectiveDecrement,
-                        command.actorId(),
-                        "Validation manuelle vente " + sale.getId(),
-                        // Story v1s-13-10: the sale item id is the SALE movement id on both app and
-                        // backend, so the device's pull does not add a second SALE movement.
-                        item.getId(),
-                        false
-                ));
-            }
+            stockCommand.recordMovement(tenantId, new StockMovementInput(
+                    item.getProductId(),
+                    item.getVariantId(),
+                    sale.getStoreId(),
+                    StockMovementKind.SALE,
+                    -item.getQuantity(),
+                    command.actorId(),
+                    "Validation manuelle vente " + sale.getId(),
+                    // Story v1s-13-10: the sale item id is the SALE movement id on both app and
+                    // backend, so the device's pull does not add a second SALE movement.
+                    item.getId(),
+                    true
+            ));
         }
 
         eventPublisher.publishEvent(new SaleManuallyValidatedEvent(
