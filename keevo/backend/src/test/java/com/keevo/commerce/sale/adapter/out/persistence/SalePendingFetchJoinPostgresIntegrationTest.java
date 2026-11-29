@@ -114,6 +114,30 @@ class SalePendingFetchJoinPostgresIntegrationTest extends PostgresIntegrationTes
                 .singleElement().satisfies(sale -> assertThat(sale.getItems()).hasSize(2));
     }
 
+    @Test
+    @DisplayName("P05 K18: earliest sale a closure counts — cancelled sales and other stores left out")
+    void earliestCountedForClosure() {
+        UUID storeId = UUID.randomUUID();
+        Instant day1 = NOW.minus(5, ChronoUnit.DAYS);
+        Sale cancelled = sale(storeId, SaleStatus.CANCELLED, 1, NOW.minus(6, ChronoUnit.DAYS));
+        Sale first = sale(storeId, SaleStatus.COMPLETED, 1, day1);
+        Sale pending = pendingSale(storeId, 1, NOW.minus(2, ChronoUnit.DAYS));
+        Sale elsewhere = sale(UUID.randomUUID(), SaleStatus.COMPLETED, 1, NOW.minus(9, ChronoUnit.DAYS));
+        tx().executeWithoutResult(s -> {
+            save(cancelled);
+            save(first);
+            save(pending);
+            save(elsewhere);
+        });
+        var window = com.keevo.commerce.api.ClosureWindow.between(NOW.minus(10, ChronoUnit.DAYS), NOW);
+
+        java.util.Optional<Instant> earliest = tx().execute(s -> adapter.findEarliestCountedForClosure(storeId, window));
+        java.util.Optional<Instant> none = tx().execute(s ->
+                adapter.findEarliestCountedForClosure(UUID.randomUUID(), window));
+        assertThat(earliest).contains(day1);
+        assertThat(none).isEmpty();
+    }
+
     // ── helpers ──────────────────────────────────────────────────────────────
 
     private void save(Sale sale) {
