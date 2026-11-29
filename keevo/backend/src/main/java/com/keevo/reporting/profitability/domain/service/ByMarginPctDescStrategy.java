@@ -15,8 +15,10 @@ public class ByMarginPctDescStrategy implements ProfitabilitySortStrategy {
     public List<ProductProfitabilityEntry> sort(List<ProductProfitabilityEntry> entries) {
         return entries.stream()
                 .sorted(Comparator
+                        // P05 review (K11): products without buy price (unknown margin) after every ranked one
+                        .<ProductProfitabilityEntry, Integer>comparing(e -> e.buyPriceMissing() ? 1 : 0)
                         // non-loss entries first (0=non-loss, 1=loss)
-                        .<ProductProfitabilityEntry, Integer>comparing(e -> e.isLoss() ? 1 : 0)
+                        .thenComparing(e -> e.isLoss() ? 1 : 0)
                         // then descending margin percent (negate for desc)
                         .thenComparingDouble(e -> -e.marginPercent())
                 )

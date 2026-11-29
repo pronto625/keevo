@@ -138,7 +138,8 @@ class ProfitabilityControllerTest {
                 .andExpect(jsonPath("$.data.currentCataloguePrice").value(5000))
                 .andExpect(jsonPath("$.data.minAppliedPrice").value(1000))
                 .andExpect(jsonPath("$.data.dailyMarginLast7").isArray())
-                .andExpect(jsonPath("$.data.topStoreName").value("Store A"));
+                .andExpect(jsonPath("$.data.topStoreName").value("Store A"))
+                .andExpect(jsonPath("$.data.buyPriceMissing").value(false)); // P05 review (K11): additive (buy price 1 000)
     }
 
     // The detail must be scoped to the store selected on the list, like the list itself.

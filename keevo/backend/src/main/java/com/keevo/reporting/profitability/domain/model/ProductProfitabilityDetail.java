@@ -42,6 +42,11 @@ public record ProductProfitabilityDetail(
     /** Daily margin data point for the 7-day sparkline. */
     public record DailyMarginEntry(String date, long marginXaf) {}
 
+    /** P05 review (K11) — the product's buy price is not filled in (0): its margin is unknown. */
+    public boolean buyPriceMissing() {
+        return currentBuyPrice <= 0;
+    }
+
     public MarginLevel marginLevel() {
         return MarginLevel.of(marginPercent, isLoss);
     }

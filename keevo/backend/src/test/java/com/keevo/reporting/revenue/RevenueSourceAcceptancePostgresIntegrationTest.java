@@ -485,6 +485,12 @@ class RevenueSourceAcceptancePostgresIntegrationTest {
         var summary = com.keevo.reporting.profitability.domain.model.ProfitabilitySummary.of(17_000, 15_000, 10_000,
                 0, 0, 2_000, 1);
         assertThat(summary.marginPercent()).isEqualTo(50.0); // Riz only, not inflated by the Gateau line
+        // P05 review: no sparkline point for a product without buy price; the list flags it
+        assertThat(repo.findDailyMarginLast7(SCHEMA, gateau, TODAY, store)).isEmpty();
+        assertThat(repo.findDailyMarginLast7(SCHEMA, product, TODAY, store)).hasSize(1);
+        assertThat(repo.findRawByPeriod(SCHEMA, TODAY, TODAY, store))
+                .filteredOn(r -> r.productId().equals(gateau)).singleElement()
+                .satisfies(r -> assertThat(r.buyPrice()).isZero());
     }
 
     @Test

@@ -14,7 +14,9 @@ public class ByMarginXafDescStrategy implements ProfitabilitySortStrategy {
     @Override
     public List<ProductProfitabilityEntry> sort(List<ProductProfitabilityEntry> entries) {
         return entries.stream()
-                .sorted(Comparator.comparingLong(ProductProfitabilityEntry::grossMarginXaf).reversed())
+                // P05 review (K11): products without buy price (unknown margin) after every ranked one
+                .sorted(Comparator.<ProductProfitabilityEntry, Integer>comparing(e -> e.buyPriceMissing() ? 1 : 0)
+                        .thenComparing(Comparator.comparingLong(ProductProfitabilityEntry::grossMarginXaf).reversed()))
                 .toList();
     }
 }

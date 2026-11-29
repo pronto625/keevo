@@ -102,4 +102,17 @@ class ProfitabilitySortStrategyTest {
         var strategy = ProfitabilitySortStrategyFactory.of(opt);
         assertThat(strategy).isInstanceOf(ByMarginPctDescStrategy.class);
     }
+
+    // P05 review (K11): a product without buy price (unknown margin) is ranked after every known margin
+    @Test
+    void p05_productWithoutBuyPrice_rankedLast_inBothMarginOrders() {
+        var noBuy = new ProductProfitabilityEntry(UUID.randomUUID(), "Gateau", null, 5, 50_000, 0, 50_000, 0.0,
+                false, null, true);
+        var list = List.of(noBuy, entry("A_profit", 12000, 10000, 1), entry("C_loss", 5000, 10000, 5));
+
+        assertThat(new ByMarginPctDescStrategy().sort(list)).extracting(ProductProfitabilityEntry::productName)
+                .containsExactly("A_profit", "C_loss", "Gateau");
+        assertThat(new ByMarginXafDescStrategy().sort(list)).extracting(ProductProfitabilityEntry::productName)
+                .containsExactly("A_profit", "C_loss", "Gateau");
+    }
 }

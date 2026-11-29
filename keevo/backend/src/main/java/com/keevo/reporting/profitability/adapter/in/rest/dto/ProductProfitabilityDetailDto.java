@@ -31,7 +31,8 @@ public record ProductProfitabilityDetailDto(
         List<DailyMarginEntryDto> dailyMarginLast7,
         UUID   topStoreId,
         String topStoreName,
-        int    topStoreUnitsSold
+        int    topStoreUnitsSold,
+        boolean buyPriceMissing // P05 review (K11): additive — « Prix d'achat non renseigné »
 ) {
     public record DailyMarginEntryDto(String date, long marginXaf) {}
 
@@ -49,7 +50,8 @@ public record ProductProfitabilityDetailDto(
                 d.currentCataloguePrice(), d.currentBuyPrice(), d.currentTransportCost(),
                 d.minAppliedPrice(), d.maxAppliedPrice(), d.avgAppliedPrice(),
                 sparkline,
-                d.topStoreId(), d.topStoreName(), d.topStoreUnitsSold()
+                d.topStoreId(), d.topStoreName(), d.topStoreUnitsSold(),
+                d.buyPriceMissing()
         );
     }
 }

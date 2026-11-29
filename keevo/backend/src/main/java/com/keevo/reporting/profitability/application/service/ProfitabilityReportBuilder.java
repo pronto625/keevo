@@ -107,15 +107,17 @@ public class ProfitabilityReportBuilder {
 
     private ProductProfitabilityEntry toEntry(RawProfitabilityRow row, UUID storeId) {
         long grossMarginXaf = row.totalRevenue() - row.totalCost();
-        double marginPercent = row.totalCost() == 0
+        // P05 review (K11): without buy price the margin is unknown — no percentage, never a loss, ranked apart
+        boolean buyPriceMissing = row.buyPrice() <= 0;
+        double marginPercent = row.totalCost() == 0 || buyPriceMissing
                 ? 0.0
                 : ((double) grossMarginXaf / row.totalCost()) * 100.0;
-        boolean isLoss = grossMarginXaf < 0;
+        boolean isLoss = !buyPriceMissing && grossMarginXaf < 0;
         return new ProductProfitabilityEntry(
                 row.productId(), row.productName(), row.categoryName(),
                 row.unitsSold(), row.totalRevenue(), row.totalCost(),
                 grossMarginXaf, marginPercent, isLoss, storeId,
-                row.buyPrice() <= 0 // P05 (K11): buy price not filled in
+                buyPriceMissing // P05 (K11): buy price not filled in
         );
     }
 }

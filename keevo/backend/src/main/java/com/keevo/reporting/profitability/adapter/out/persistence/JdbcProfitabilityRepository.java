@@ -171,7 +171,8 @@ public class JdbcProfitabilityRepository implements ProfitabilityRepository {
             "  COALESCE(ROUND(SUM(s.price_amount - (p.buy_price + p.transport_cost) * s.quantity)), 0)::bigint " +
             "    AS daily_margin " +
             "FROM " + (storeId == null ? revenue.current() : revenue.storeScoped()).lines() + " s " +
-            "JOIN products p ON p.id = s.product_id " +
+            // P05 review (K11): a product without buy price has no known daily margin — no sparkline point
+            "JOIN products p ON p.id = s.product_id AND p.buy_price > 0 " +
             "WHERE s.product_id = ?::uuid " +
             "  AND s.occurred_at >= ? AND s.occurred_at < ? " +
             (storeId != null ? "  AND s.store_id = ?::uuid " : "") +

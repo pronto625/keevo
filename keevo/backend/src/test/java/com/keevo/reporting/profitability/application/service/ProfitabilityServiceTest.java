@@ -217,7 +217,11 @@ class ProfitabilityServiceTest {
         var entries = builder.buildEntries(new ProfitabilityQuery(TENANT, FROM, TO, SortOption.MARGIN_PCT_DESC, null));
 
         assertThat(entries).filteredOn(e -> e.productName().equals("Gateau")).singleElement()
-                .satisfies(e -> assertThat(e.buyPriceMissing()).isTrue());
+                .satisfies(e -> {
+                    assertThat(e.buyPriceMissing()).isTrue();
+                    assertThat(e.marginPercent()).isZero(); // P05 review: no computed margin
+                    assertThat(e.isLoss()).isFalse();
+                });
         assertThat(entries).filteredOn(e -> e.productName().equals("Riz")).singleElement()
                 .satisfies(e -> assertThat(e.buyPriceMissing()).isFalse());
     }
