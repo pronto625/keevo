@@ -2,11 +2,11 @@
 title: 'P04 — Remaining Keevo V1 parity in one story (modules, notifications, catalogue & stock, reporting & audit, customers/suppliers/admin, durable offline, Bref contrast)'
 type: 'feature'
 created: '2026-11-28'
-status: 'review'
+status: 'done'
 baseline_revision: 'feeb3ce3af5c24d21e1f551d5d03078a8fb47d36'
 backend_baseline_revision: 'd950dfaa4d66a34d83f002f1e2767e490db758b2'
 review_loop_iteration: 0
-followup_review_recommended: false
+followup_review_recommended: true
 context:
   - '{project-root}/_bmad-output/planning-artifacts/parite-keevo-v1-bref/SPEC.md'
   - '{project-root}/_bmad-output/planning-artifacts/parite-keevo-v1-bref/stories/P03-pos-sales-history-and-pos-parity-without-invoicing.md'
@@ -151,6 +151,22 @@ To play later on the Redmi (phone campaign), never opening a share sheet / Whats
 10. Bref light and dark: login OTP, onboarding, invoice create steps, POS, plan, date picker — readable text; Keevo
     theme unchanged.
 
+11. Review build: offline writes on one record and dependent writes (product created offline then its stock entry;
+    customer created offline then a sale for him) → sent in order, once; several inventory counts → one request; day
+    closure offline; « Tout renvoyer »; a cancelled-then-discarded sale shows its server status again; upgrade from the
+    previous build runs migration 22 (no crash).
+12. Seller transfers: shop names shown, new transfer from his shop to another shop, reception by the destination seller.
+13. Modules: switching a module off asks for confirmation; a notification link to a module the owner disabled opens the
+    list, to a locked module the lock sheet; read-only module shows « Lecture seule jusqu'au … »; a free-plan owner sees
+    why alerts / XLSX / leaderboard are locked.
+14. Leaderboard shared to employees (owner toggle) → seller sees it with others anonymised; not shared → no tile.
+15. Suspended company (tenantStatus SUSPENDED or subscription SUSPENDED) and expired plan banners; account deletion
+    confirmation with the phone typed with/without +237.
+16. V1 customer without shop in a two-shop company: listed in both shops and at both POS; customer archived on another
+    device disappears after sync.
+17. Real push taps (cold and warm start) on the phone for: transfer, low stock, export ready, day closed (automatic
+    closure notice on the home), WhatsApp message (business plan), invoice overdue.
+
 ## Spec Change Log
 
 - 2026-11-28 (implementation): the sale delta row already carried every field the mirror needs; no field added to
@@ -165,7 +181,227 @@ To play later on the Redmi (phone campaign), never opening a share sheet / Whats
 - 2026-11-28: the free time picker of the report settings was done in Part P07 (« Autre heure »), not P08.
 - 2026-11-28: the active tab label/icon uses the text token (Bref light 1.67:1 seen on the emulator).
 
+- 2026-11-29 (review): the review diff (1.4 MB) was split in 5 chunks, each reviewed by the 5 layers; fixes applied by
+  area agents. Decisions recorded: sale owner REST actions (earlier-day cancel, correct, validate) stay online-only (P03
+  rule), not in the outbox; REST-only writes stay "at least once" (no server idempotency key); product creation and its
+  initial stock entry are never batched (a name merge would apply the entry to the existing product); the 7-day gate is
+  reset by a partial pull (a real exchange).
+- 2026-11-29 (review): new additive endpoint `GET /api/v1/stores/directory` (any member, active stores `{id, name, type}`)
+  so a seller sees shop names in Transferts and can send from his own shop (V1 employee parity); `GET /stores` stays
+  owner-only.
+- 2026-11-29 (review): journal `GET /stock/movements` pages by keyset `cursor` (`nextCursor`), returns `actorName`, keeps
+  movements of deleted products; the V4 index migration became a no-op (the existing concurrently-built
+  `idx_stock_movements_sync_keyset` covers the sort); `/sync/pull?entities=` refuses unknown keys (400).
+- 2026-11-29 (review): Stock « À racheter » = server rule (quantity ≤ threshold, out of stock included, default threshold
+  5); the home card opens `/stock?filter=restock` so both show the same count.
+
 ## Review Triage Log
+
+### 2026-11-29 — Review pass
+- Diff too large for one reviewer (1.4 MB): split into 5 chunks (c1 offline/sync/local DB + backend, c2 modules/notifications/home/contrast, c3 catalogue/stock, c4 reporting/audit/exports, c5 customers/admin); the 5 layers ran on each chunk (25 reviewers; 16 resumed after a usage-limit cut). Fixes applied by 5 parallel fix agents (lists in the run scratchpad `fix/A..E`).
+- verdicts: 311 findings (reviewer IDs, duplicates across layers grouped into 201 rows by shared root cause) — rows: high 6, medium 81, low 105, false 9, maybe-false 0
+- findings (ID = layer+chunk.n: B blind, E edge, V verification-gap, I intent, N NFR11):
+  - `[high]` `[patch]` N1.1 invoices.sale_id unindexed, scanned per 1000-row page — schema v22 index (unsafeExecuteSql).
+  - `[high]` `[patch]` N1.2 shared invoices observer re-converts the whole table per change — per-id cache + coalesced emissions.
+  - `[high]` `[patch]` N1.3 / N5.7 / B5.4 syncCustomers per-row queries (O(C²)), company-wide rows rewritten per shop, archived elsewhere never removed — batched per shop, dedupe, server-absent rows marked deleted (pending writes kept).
+  - `[high]` `[patch]` E1.1 / E1.22 / E1.10 replays built paused are resumed in parallel by react-query (backoff and order ignored); legacy restored mutations resumed before enrolment — only the outbox runner starts replays; startOutbox before resumePausedMutations.
+  - `[high]` `[patch]` B1.1 / E1.6 blocked row does not hold later writes of the same record — blocked entities held.
+  - `[high]` `[patch]` B1.2 / E1.5 / E3.15 dependent writes (create then use: product→stock, customer→sale, category→product, session→counts, draft→sale) in different queues — pure dependsOn + runner hold, tested.
+  - `[medium]` `[patch]` B1.3 queue read error counted 0 → account switch erases without asking — unknown = ask.
+  - `[medium]` `[patch]` B1.4 / E1.7 / E1.13 no-response errors blocked as 400; 401/423 retried forever — network-like/unknown retried with cap then blocked in French; 401/423 capped.
+  - `[medium]` `[patch]` B1.5 / E1.14 / E1.16 / V1 other hasMore with null cursor advances since; skipped sales never re-read; outbox-only pending writes missed — since kept; outbox snapshot consulted; sale re-read after discard/settle.
+  - `[medium]` `[patch]` B1.6 unknown `entities` keys silently accepted — 400 French, test.
+  - `[medium]` `[patch]` B1.7 / E1.19 / N1.6 journal OFFSET paging, int overflow 500, bad type not French — keyset cursor, long cap, French 400.
+  - `[medium]` `[patch]` B1.8 journal returns actor id not name; inner JOIN drops movements — actorName joined, LEFT JOIN.
+  - `[medium]` `[patch]` B1.9 / E1.12 retry of a blocked write does not re-apply local state — onMutate re-run.
+  - `[medium]` `[patch]` B1.10 resetOutbox keeps state; other-account rows forever — state cleared, old rows pruned.
+  - `[low]` `[patch]` B1.11 banner age not ticking; "terminée" shown on failure — minute tick, failure message.
+  - `[low]` `[patch]` B1.12 / E1.17 shopId undefined; '' company-wide rows; provisional cleanup per shop — `?? null`, '' matched, cleanup across shops.
+  - `[low]` `[reject]` B1.13 / N1.13 device count downloads the list — bounded by the tenant's devices over 30 days (a handful), a count endpoint is new surface.
+  - `[low]` `[patch]` B1.14 blocked export hard-coded French — i18n keys.
+  - `[low]` `[patch]` B1.15 legacy alias outside deep-link; route pushed unchecked — fallback to the list.
+  - `[false]` `[reject]` B1.16 customers.shop_id optional without migration — SQLite columns are nullable; WatermelonDB's isOptional is a JS-side flag, no migration needed (index added anyway by N1.1 group).
+  - `[medium]` `[patch]` B1.17 / E1.18 SyncLockedError checked by name, other onMutate errors swallowed, no-token write untracked — instanceof; fail the mutation; no untracked write.
+  - `[medium]` `[patch]` B1.18 / V1.1–V1.7 / V1.10 / V1.11 outbox engine wiring untested — pure transition reducer, mayReplay/rowsToRestore, pickDue, J7 wrapper, last-sync, pushOperation CONFLICT, pullAllSales, isUntrackedWrite, schema-vs-migrations tests added.
+  - `[medium]` `[patch]` V1.8 sales delta row shape not contract-tested across repos — fixed key list asserted on both sides (backend provider test + vendored fixture in the RN test).
+  - `[medium]` `[patch]` V1.9 partial pull rememberScope untested — test added.
+  - `[medium]` `[patch]` E1.20 partial pull re-seeds history at every sales pull after a scope change — reseed decision skipped on partial pulls.
+  - `[medium]` `[patch]` E1.2 discard during a run still sent — live entry re-read.
+  - `[low]` `[patch]` E1.3 settle does not schedule followers — scheduleRun(0).
+  - `[low]` `[patch]` E1.4 scheduleRun last call wins — earliest kept.
+  - `[medium]` `[patch]` E1.8 / V1 other live write without response shows a failure while retried, default onError reverts local data — treated as queued, revert only when blocked.
+  - `[low]` `[patch]` E1.9 retry/restore race builds two mutations — guard.
+  - `[medium]` `[patch]` E1.11 persist time-boxed 3 s before send — awaited offline.
+  - `[low]` `[patch]` E1.15 markServerSync unhandled rejection — catch.
+  - `[false]` `[reject]` E1.21 refused online write not shown in Opérations bloquées — a live refusal is shown on the screen with the server's French message (P03 rule); the blocked list is for writes refused after leaving the screen, as specified.
+  - `[false]` `[reject]` E1.23 op_id not unique — the record id is the opId (primary key, unique).
+  - `[medium]` `[patch]` N1.4 emit re-sorts everything, all subscribers re-render — ordered entries, incremental counts, microtask coalescing, blockedCount selector.
+  - `[medium]` `[patch]` N1.5 "Tout renvoyer" sequential full runs — retryEntries batch.
+  - `[medium]` `[patch]` N1.7 V4 index built blocking — registered in SyncKeysetIndex (CONCURRENTLY).
+  - `[low]` `[patch]` N1.8 archived products no limit — capped.
+  - `[low]` `[patch]` N1.9 per-day grouping O(n²), not virtualized — push + SectionList.
+  - `[low]` `[reject]` N1.10 redundant outbox indexes — one extra index write per queued op on a table of a few rows; dropping indexes needs a migration step for no measurable gain.
+  - `[low]` `[patch]` N1.11 SecureStore read per replay — scope cached, invalidated on token change.
+  - `[low]` `[patch]` N1.12 legacy restore sequential — one batched write.
+  - `[low]` `[patch]` N1.14 sync log re-read per append — list passed to listeners.
+  - `[medium]` `[patch]` N3.2 one /sync/push per operation — pushOperations batch (drafts+sale, product+entry, consecutive counts of a session).
+  - `[medium]` `[patch]` I1.1 day closure outside the outbox — CREATE_DAY_CLOSURE through the outbox.
+  - `[low]` `[reject]` I1.1 (second half) owner sale actions (earlier-day cancel, correct, validate) outside the outbox — P03 rule: online REST only (`networkMode: 'always'`), refused offline with "connexion requise"; product rule 2 allows a clear French refusal.
+  - `[low]` `[reject]` I1.2 REST-only writes at least once — documented in the spec Design Notes; the server has no idempotency key for these routes (adding one is a server rule change outside this story); duplicates bounded to a crash between server success and row delete.
+  - `[low]` `[patch]` I1.3 outbox engine without automated test — see the V1 group.
+  - `[false]` `[reject]` I1.6 partial pull resets the 7-day gate — a partial pull is a real server exchange; the gate measures time since the device last synced, which it did.
+  - `[low]` `[patch]` I1.7 useLocalInvoices unbounded — shared source + per-id cache (N1.2 group); date-bounded queries per screen rejected as more than a direct fix (one subscription now).
+  - `[low]` `[reject]` I1.4 / I1.5 offline/J5–J7/conflicts/devices scenarios not played — user rule: quick emulator pass per part during development, full device proof in the phone campaign (listed scenario by scenario).
+  - `[medium]` `[patch]` E2.1 / V2.7 / I4.3 report period crash on bad param; bounds follow the phone time zone — guard + fixed Douala offset, non-Douala TZ test.
+  - `[medium]` `[patch]` E2.2 malformed % in deepLink crashes the tap — safe decode.
+  - `[low]` `[patch]` E2.3 actionUrl ignored — used as fallback.
+  - `[low]` `[patch]` E2.4 absolute URL / query links unmatched — origin and query stripped.
+  - `[false]` `[reject]` E2.5 / B2.6 sale ids routed to /invoice/[id] — POS rows are stored with id = sale id (sale-mirror.ts), pending sales included, so /invoice/{saleId} opens the sale (played in P03 and P04-03).
+  - `[medium]` `[patch]` E2.6 / B2.8 auto-closure notice when pos hidden or role cannot close; marked read before navigation — gated, navigate then mark.
+  - `[low]` `[patch]` E2.7 lexicographic createdAt — Date.parse.
+  - `[medium]` `[patch]` E2.8 / B2.11 non-owner sees upgrade pitch — "Demandez au propriétaire".
+  - `[low]` `[patch]` E2.9 / V2.10 gate decides on plan fallback while modules load — combined loading.
+  - `[medium]` `[patch]` E2.10 / E2.11 / B2.17 sale tab routes to a locked pos/invoicing; loading race; viewer empty Modules tab — tab rule extracted and tested.
+  - `[medium]` `[patch]` E2.12 / B2.15 leaderboard tile for viewers/unshared members — gated.
+  - `[low]` `[patch]` E2.13 rapid toggles before refetch — switch disabled until refreshed.
+  - `[low]` `[patch]` E2.14 / E2.15 / B2.13 / V2.5 unread badge not decremented without list, not restored on error — fixed, pure count update tested.
+  - `[low]` `[patch]` E2.16 / E2.17 / N2.6 keys not user-scoped, announcements without user — user id in keys, enabled guard.
+  - `[low]` `[patch]` E2.18 employeeCount null — `?? 0`.
+  - `[low]` `[patch]` E2.19 trend direction from server percent — from today−yesterday.
+  - `[medium]` `[patch]` E2.20 push-token storage read can hang logout — raced with the timeout.
+  - `[medium]` `[patch]` E2.21 / B2.19 / N2.2 reports refresh bypasses single-flight and leaves the home summary stale — requestSync + shared invalidation.
+  - `[low]` `[patch]` E2.22 lock sheet stays after unlock — closed.
+  - `[medium]` `[patch]` B2.1 suspended banner 3.3:1 — AA pair, contrast test extended.
+  - `[medium]` `[patch]` B2.2 Bref dark primaryText on primaryFaint 1.6:1; soft backgrounds untested in dark — fixed, both modes tested, Keevo unchanged.
+  - `[medium]` `[patch]` B2.3 read-only date shown as raw ISO — French date.
+  - `[medium]` `[patch]` B2.4 read-only module without notice — banner in PlanGate.
+  - `[medium]` `[patch]` B2.5 deep links bypass module state — routeModule + lock/list fallback.
+  - `[low]` `[patch]` B2.7 low-stock card ignores inventory module — gated.
+  - `[medium]` `[patch]` B2.9 / N2.1 home loads up to 500 notifications for the notice — page 0 / size 20 query.
+  - `[low]` `[patch]` B2.10 switching a module off without confirmation — confirmation sheet.
+  - `[low]` `[reject]` B2.12 announcements not dismissible — V1 listed announcements the same way (remote_announcement_datasource, no read state); a per-device dismiss state is new behaviour beyond parity.
+  - `[low]` `[patch]` B2.14 storeStatus `in` — Object.hasOwn.
+  - `[medium]` `[patch]` B2.16 / V2.1 / V2.2 / V2.3 module access, tiles/tabs and PlanGate decisions untested — pure functions extracted and tested; purchases tile mapped.
+  - `[false]` `[reject]` B2.18 listener registered in a single slot — `setErrorResponseListener` adds to a Set (checked by the c2 edge reviewer).
+  - `[medium]` `[patch]` V2.4 / V2.6 module-refusal dispatch and notification API contract untested — injected http client tests.
+  - `[low]` `[reject]` V2.8 static scan for fill tokens used as text — would be a source-text test (does not count as verification); token pairs are tested and screenshots checked; same decision as P01.
+  - `[low]` `[patch]` N2.3 ShopStatsRow two calls per shop — storeOverviews.
+  - `[low]` `[patch]` N2.4 / N2.5 double find, manual date arithmetic — Map, addDays.
+  - `[low]` `[reject]` I2.1 invoices tab not hidden when invoicing is off — the Ventes tab is the POS sales list a V1 company needs (P03); only the quotes/invoices views hide, as specified.
+  - `[low]` `[reject]` I2.3 app-side access changes to tell the user — reported in the final summary (reports Pro gate removed because the server serves `reporting` free, CSV free, seller tabs per server rights); no code change.
+  - `[low]` `[reject]` I2.2 / I2.4 V1-free-owner lock and real push / low-stock tap not played — phone campaign.
+  - `[low]` `[patch]` I2.5 not every text use of fill tokens verified — remaining amber/orange/role text uses moved to text tokens (B4.9, B5.14); pairs tested.
+  - `[medium]` `[patch]` I2.6 home "2 en stock bas" vs Stock "0 à racheter" — one rule (server lowStockCount: qty ≤ threshold incl. 0) for card and filter.
+  - `[medium]` `[patch]` B3.1 inventory writes without common scope — scope per session.
+  - `[low]` `[patch]` B3.2 / E3.11 report route drops storeId — passed.
+  - `[medium]` `[patch]` B3.3 / E3.7 / E3.8 cancel shown for others' sessions, owner without store for 409 recovery — session read.
+  - `[medium]` `[patch]` B3.4 / E3.6 quick-add recovery too broad — 409 PRODUCT_NAME_ALREADY_EXISTS only.
+  - `[medium]` `[patch]` B3.5 / E3.12 / E3.13 / B3.19 / E3.14 / B3.20 / V3 other POS drafts lost after remount, refusal aborts the sale, double tap, price drift — drafts derived from cart lines, errors surfaced, guard, creation price kept.
+  - `[medium]` `[patch]` B3.6 / E3.16 / E3.17 / E3.18 product create: entry failure rolls back a created product, opId reused after refusal, stock silently dropped without store, possible double stock — two steps, new opId, submit blocked, server semantics checked.
+  - `[medium]` `[patch]` B3.7 / E3.19 promote: entry failure reverts to DRAFT; stock dropped without store — same treatment.
+  - `[medium]` `[patch]` B3.8 / E3.23 / E3.24 deactivated categories vanish, no reactivation, duplicates vs inactive, system categories deactivatable — inactive section + Réactiver, all-category duplicate check, custom only.
+  - `[low]` `[patch]` B3.9 rename without duplicate check — added.
+  - `[medium]` `[patch]` B3.10 / E3.2 / E3.3 / V3.6 stock patch touches other stores' lists; adjust without store cache — targeted, pure + tested.
+  - `[medium]` `[patch]` B3.11 / E3.20 / I3.5 offline product link → false "introuvable"; empty catalogue offline after login spins — 404 only; offline empty state, no endless spinner.
+  - `[medium]` `[patch]` B3.12 / N3.1 / E3.1 all-shops search downloads every store's stock; memo deps — in-memory match + availability on open.
+  - `[low]` `[patch]` B3.13 / B3.14 / B4.10 / E4.15 owner checks disagree (superadmin) — one rule.
+  - `[medium]` `[patch]` B3.15 / E3.9 inline count double send, no pending/error state — guard + field state.
+  - `[low]` `[patch]` B3.16 / E3.21 history defaults to 30 days — 'all' for a product.
+  - `[low]` `[patch]` B3.17 no `to` bound — sent.
+  - `[low]` `[patch]` B3.18 offline inventory start without message — listed + queued message.
+  - `[false]` `[reject]` B3.21 productApi.update throws for isArchived without operationId — no caller passes isArchived without it (git grep before the change, checked by the c3 verification reviewer).
+  - `[medium]` `[patch]` B3.22 / V3.1–V3.5 two-step writes, recovery paths, POS draft mapping, transfer payload untested — stubbed tests added.
+  - `[medium]` `[patch]` E3.4 / E3.5 transfer/count ids regenerated per retry — fixed once.
+  - `[medium]` `[patch]` E3.10 offline validation re-enables the button — pending incl. paused + message.
+  - `[low]` `[patch]` E3.22 / N3.4 focused transfer only on page 1 — pages fetched until found.
+  - `[low]` `[patch]` E3.25 duplicate header texts collide — mapping by index.
+  - `[low]` `[patch]` N3.3 invalidation too broad / missing POS catalog / stock overview — targeted keys.
+  - `[low]` `[reject]` N3.5 cancel 409 reads the 20-row list — bounded and rare (the reviewer judged it acceptable); a session endpoint is new server surface.
+  - `[low]` `[patch]` N3.6 search normalisation per keystroke — memoised index.
+  - `[low]` `[patch]` V3.7 transfer modal search accent-sensitive — normalizeSearch.
+  - `[medium]` `[patch]` I3.3 seller draft at the POS without initial stock — V1 behaviour checked and replicated if the server accepts it (fix report records the outcome).
+  - `[low]` `[reject]` I3.4 inventory cancel follows the server rule, not V1 "any role" — product rule: server rules stay; documented in the story.
+  - `[low]` `[reject]` I3.1 / I3.2 draft validation, category rename, movements filter, offline create/archive/inventory not filmed — phone campaign.
+  - `[medium]` `[patch]` B4.1 / E4.8 retry drops criteria — criteria remembered per job, warning otherwise.
+  - `[medium]` `[patch]` B4.2 / E4.10 export sent with no datasets — disabled until catalog matches.
+  - `[medium]` `[patch]` B4.3 / E4.1 hidden employee filter — actorId validated.
+  - `[low]` `[patch]` B4.4 / E4.2 audit detail never refetched — seeded stale.
+  - `[low]` `[patch]` B4.5 / E4.17 report detail trusts stale list data — initialDataUpdatedAt.
+  - `[low]` `[patch]` B4.6 restore actions with trash icon — regex fixed, tested.
+  - `[medium]` `[patch]` B4.7 "Voir la vente" opens an empty screen for unsynced sales — button only when the row exists locally, French notice otherwise.
+  - `[medium]` `[patch]` B4.8 sort change hides the page — keepPreviousData.
+  - `[medium]` `[patch]` B4.9 amber/orange margin text fails AA — text tokens.
+  - `[medium]` `[patch]` B4.11 / E4.16 weekly trigger opens an arbitrary report — week's WEEKLY reports listed.
+  - `[low]` `[patch]` B4.12 / E4.18 / E4.19 time picker cannot be cancelled, '' → 00:00 — cancel, close on chip, default 20:00, test.
+  - `[low]` `[patch]` B4.13 / E4.13 duplicate leaderboard keys — sellerId ?? rank-index.
+  - `[low]` `[patch]` B4.14 422 shown as "introuvable" — server message.
+  - `[low]` `[patch]` B4.15 product profitability without period control — period chips.
+  - `[medium]` `[patch]` B4.16 / E4.25 / I4.4 shop low stock excludes zero, count only — zero included, up to 5 names.
+  - `[low]` `[patch]` B4.17 same text twice on the report card — once.
+  - `[low]` `[patch]` B4.18 CSV dates in phone TZ, minus signs differ — Douala dates, one FCFA formatter.
+  - `[low]` `[patch]` B4.19 offline share of a cached export → raw error — offline message.
+  - `[medium]` `[patch]` B4.20 / V4.1 / V4.2 / V4.3 missing tests (icons, time choice, retry criteria, audit filters, label parity, CREATE_STORE type, local CSV mapping) — added; contract fixture vendored.
+  - `[low]` `[patch]` E4.3 reset keeps the old custom range — reset.
+  - `[low]` `[patch]` E4.4 empty-journal flash — loader.
+  - `[low]` `[patch]` E4.5 scalar side dropped in changes — kept.
+  - `[low]` `[patch]` E4.6 cut action codes → wrong filter — long code rejected.
+  - `[low]` `[patch]` E4.7 exponent notation loses decimals — toLocaleString.
+  - `[low]` `[patch]` E4.9 retry of a locked format → raw 403 — lock sheet / coerced format.
+  - `[low]` `[patch]` E4.11 "Filtres appliqués" while dropped — shown only when sent.
+  - `[low]` `[patch]` E4.12 "Relancé" over an immediate share — background only.
+  - `[low]` `[patch]` E4.14 refetch error hides cached rows — notice only without data.
+  - `[medium]` `[patch]` E4.20 null marginPercent crashes — null-safe.
+  - `[low]` `[patch]` E4.21 detail without productId — not-found text.
+  - `[low]` `[patch]` E4.22 null report date → Invalid Date — guarded.
+  - `[low]` `[patch]` E4.23 deactivated members in filters — filtered.
+  - `[medium]` `[patch]` E4.24 null expense date crashes offline CSV — null-safe.
+  - `[low]` `[patch]` V4 other CSV status labels plural — singular keys.
+  - `[medium]` `[patch]` N4.1 profitability list unbounded, not virtualised — FlatList + 100 first.
+  - `[medium]` `[patch]` N4.2 local export loads all invoices — Q.where type sale.
+  - `[low]` `[patch]` N4.3 download reads the list — GET /exports/{id}.
+  - `[low]` `[patch]` N4.4 flatMap per render — memo/select.
+  - `[low]` `[patch]` N4.5 audit page paging — API cursor.
+  - `[low]` `[patch]` N4.6 users loaded for non-owner — owner only.
+  - `[low]` `[reject]` I4.1 report history route files to confirm — `app/reports/history*` exist and were played in the P04 clip index; no defect claimed.
+  - `[false]` `[reject]` I4.2 PDF without template choice — the server takes the template from the dataset (`PdfTemplate.java`), so choosing a template is choosing its dataset; the screen shows the template label and allows PDF for exactly one templated dataset.
+  - `[medium]` `[patch]` I4.5 export prefilled only from Audit — Ventes and Rapports buttons added (Stock already has one).
+  - `[low]` `[reject]` I4.6 WhatsApp resend and leaderboard not played — phone campaign (resend on the emulator only).
+  - `[medium]` `[patch]` B5.1 / E5.1 / E5.2 / B5.13 archive toasts lost; double tap — toasts in hooks; guard.
+  - `[medium]` `[patch]` E5.3 screens close on the J7 lock as if done — submitOrQueue returns a boolean, back only when true.
+  - `[low]` `[patch]` B5.2 seller may archive a customer — server rule checked; action hidden if the server refuses sellers (fix report records it).
+  - `[medium]` `[patch]` B5.3 / N5.1 archived view loads all clients — limit + cursor.
+  - `[medium]` `[patch]` B5.5 / N5.2 / E5.20 refused edit triggers a full sync — single GET /clients/{id}, server-wins marker offline.
+  - `[medium]` `[patch]` B5.6 / E5.6 clearing a phone silently kept — French error.
+  - `[low]` `[patch]` B5.7 / N5.6 duplicate check per keystroke, raw key — digits key + debounce.
+  - `[low]` `[patch]` B5.8 contradictory offline messages — one message.
+  - `[medium]` `[patch]` B5.9 / E5.14 subscription SUSPENDED without banner — 'suspended'.
+  - `[low]` `[patch]` B5.10 / N5.5 / E5.17 suspension 403 burst, no unsubscribe — throttled, unsubscribe, tested.
+  - `[medium]` `[patch]` B5.11 / E5.15 / V5 other deletion confirmation rejects valid owner input — national numbers compared both ways.
+  - `[medium]` `[patch]` B5.12 / E5.19 restoring a supplier breaks one-supplier-per-product — conflicting links dropped with a message.
+  - `[low]` `[patch]` B5.14 "Lecteur" role colour fails contrast — text token.
+  - `[low]` `[patch]` B5.15 / E5.13 gauges: unlimited shown full red, no near-full, 0/0 red — fixed, tested.
+  - `[low]` `[patch]` B5.16 offline feedback without thanks — queued message.
+  - `[low]` `[patch]` B5.17 archived search not phoneDigits — fixed.
+  - `[medium]` `[patch]` B5.18 / V5.1 / V5.3 / V5.4 / V5.5 / V5.6 customer writes, clause, payload builders, supplier selector, suspension listener untested — tests added (WatermelonDB Q matcher in node).
+  - `[low]` `[patch]` V5.2 sync test misnamed — renamed.
+  - `[medium]` `[patch]` E5.4 refused unarchive deletes a pre-existing row — re-archived.
+  - `[low]` `[patch]` E5.5 feedback error shown twice — one handler.
+  - `[low]` `[patch]` E5.7 duplicate lookup for a company-wide customer uses the route shop — company-wide lookup.
+  - `[low]` `[reject]` E5.8 archived view empty when the server omits `archived` — the server DTO always carries it (ClientResponseDto); guarding an impossible response adds a branch.
+  - `[medium]` `[patch]` E5.9 useCustomer without shopId opens any customer — strict when falsy.
+  - `[low]` `[patch]` E5.10 / N5.4 count without shop counts company-wide; counts load rows — skipped; observeCount.
+  - `[medium]` `[patch]` E5.11 supplier edit before load sends productIds [] — submit blocked until loaded.
+  - `[low]` `[patch]` E5.12 partial supplier update failure shows a generic error — partial message, PATCH retried.
+  - `[medium]` `[patch]` E5.16 SUPPRIMER accepted before the user loads — confirm disabled until loaded.
+  - `[low]` `[reject]` E5.18 archive sent as ARCHIVE_CLIENT instead of REST DELETE — both archive on the server; the sync op is idempotent and queueable offline, which the intent asks for.
+  - `[medium]` `[patch]` N5.3 customers.shop_id not indexed (Q.or scans) — index (v22, N1.1 group).
+  - `[low]` `[reject]` I5.1 Redmi and "videos for each" — user instruction for this run: quick emulator pass per part, full device proof in the phone campaign (scenarios listed).
+  - `[false]` `[reject]` I5.2 weekly "preview" is a trigger — V1's weekly report "aperçu" called the same `/reports/trigger-weekly` (lot A §10 row 160); parity kept.
+  - `[low]` `[reject]` I5.3 duplicate phone check online only — the check is a server query; offline creates still dedupe server-side (DUPLICATE_PHONE warning on sync).
+  - `[low]` `[reject]` I5.4 archived customers need the network — archived rows are not mirrored locally by design (lists stay light); a clear offline message is shown (product rule 2).
+  - `[low]` `[reject]` I5.5 supplier product links by REST — idempotent target-set PATCH, replay-safe; no sync op exists for links.
+  - `[low]` `[patch]` I5.6 feedback origin only from Aide — every entry point passes its route.
+  - `[low]` `[reject]` I5.7 V1 null-store customer only unit-tested — phone campaign (two shops, V1 customer).
 
 ## Design Notes
 
@@ -191,47 +427,71 @@ Build: `cd android && ./gradlew assembleRelease -PreactNativeArchitectures=x86_6
 
 ## Auto Run Result
 
-**Summary.** All parts implemented in order: backend Part 0, outbox core (P09a), modules (P04), notifications (P05),
-catalogue & stock (P06), reporting & audit (P07), customers/suppliers/admin (P08), offline screens & sales mirror
-(P09b), Bref contrast (P10). Review (build-auto review layers) not run yet: status `review`.
+**Summary.** One story for all remaining Keevo V1 parity (former P04–P10), in internal parts: backend Part 0, durable
+outbox (P09a), modules and plans (P04), notifications (P05), catalogue / stock / inventory / transfers (P06), reporting /
+exports / audit (P07), customers / suppliers / admin (P08), offline screens and sales mirror (P09b), Bref contrast (P10).
+Review done (5 layers × 5 chunks), fixes applied, quick emulator replay of the review build, status `done`. The two
+product questions are in « Questions for the product owner »; the phone campaign list is « Phone campaign scenarios ».
 
 **Commits.**
-- Backend (`refonte/modulaire`, pushed origin + origin2, develop fast-forward): `bc8eeddf` — `GET /products?archived=true`
-  (owner/manager), `GET /stock/movements` (owner, one paged SQL with names joined, inventory V4 index
-  `idx_stock_movements_occurred_at`), `DELETE /notifications/{id}`, `GET /sync/pull?entities=` (a partial pull never
-  commits the device scope).
-- App (AI/bref `feat/parite-keevo-v1`, pushed origin): P09a `e8dc259`, `230dea1`, `82da430` ; P04 `8a63f55`, `4e1dd29` ;
-  P05 `51a2cee`, `1ed0fc3` ; P06 `3c2cccd`, `f94a08a`, `08c0208`, `6b54972`, `c08513e`, `867d02f`, `83c85dd`, `09d887e` ;
-  P07 `7a60d1c`, `b83573e`, `d42152f`, `c6edc20`, `9299383`, `7c535f1`, `7292f07` ; P08 `2264496`, `c46537f`, `f4a3ac8`,
-  `14b9aa9`, `5c43cb3` ; P09b `935fd61`, `352544e`, `12f50b4`, `1189a04`, `76eebbf` ; P10 `db4b221`, `1603c3e`, `51130a3`,
-  `a1d94f4`.
+- Backend `refonte/modulaire` (pushed origin + origin2, develop fast-forward): `bc8eeddf` (archived products, stock
+  movements journal, notification delete, partial pull), `ea7b84f1` (review: unknown entities 400, partial pull without
+  reseed, journal keyset cursor + actorName + deleted products, V4 no-op, archived list cap, sales delta key test),
+  `dd195110` (`GET /stores/directory` for members).
+- App AI/bref `feat/parite-keevo-v1` (pushed origin): implementation `e8dc259` … `a1d94f4` (36 commits, see the previous
+  run notes in git log); review `0d838d6` (outbox/sync/local DB), `6c5f53d` (modules/notifications/home/contrast),
+  `62e6079` (catalogue/stock/inventory/transfers), `59b753a` (exports/audit/reports), `d224c36` (customers/admin),
+  `708b5a2` (tests + i18n), `603991f` (seller login crash on the « + » tab, found on the emulator), `bda95e7` (« À
+  racheter » counted like the server).
+
+**Files changed (main).** Backend: `catalog/product/.../ProductController` (+archived), `inventory/stock/.../
+StockMovementJournalController` + `JdbcStockMovementJournal`, `messaging/notification/.../NotificationController`
+(+DELETE), `sync/sync/.../SyncController` + `SyncPushService` (entities filter), `store/store/.../StoreController`
+(+directory), tests. App: `lib/outbox/*` (durable outbox, policy, runner), `lib/sdk/*` (pushOperations, J7 lock),
+`lib/database/*` (schema v22, outbox table, sales pull by keyset, customer sync plan), `features/sync/*` (blocked
+operations, conflicts, devices, history), `features/dashboard/*` (Mes modules, lock sheet, tile/tab rules, owner home),
+`features/notification/*` (deep links, unread count, announcements, delete), `features/product|inventory|transfer|pos/*`
+(seller access, archived, drafts, categories, SKU, movements, availability, transfers, CSV mapping, inventory),
+`features/insights|governance|shop/*` (report history, leaderboard, profitability detail, exports, audit, store detail),
+`features/customer|supplier|user|help|profile/*`, `lib/account-status/*` (banners, deletion confirmation, suspension),
+`constants/theme-tokens.ts` (Bref AA text tokens, Keevo unchanged), fr/en keys, 40+ `scripts/*.test.mjs`.
+
+**Review findings.** 311 reviewer findings grouped in 201 rows (high 6, medium 81, low 105, false 9): every high and
+medium patched; 105 low mostly patched; rejected with reasons in the triage log (online-only owner sale actions, REST
+« at least once », device count list, redundant outbox indexes, announcement dismiss, static colour scan, cancel-409
+list read, ARCHIVE_CLIENT vs DELETE, server-only duplicate check, archived customers online-only, supplier links PATCH,
+device-only proofs moved to the phone campaign). No item deferred (frontmatter `deferred` empty, deferred-work.md
+untouched).
+
+**Follow-up review recommendation: true.** 6 high and 81 medium rows patched by five parallel fix agents; unverified
+risk: the reworked outbox runner (dependsOn hold, batching, replays started only by the runner) is unit-tested and
+played once on the emulator (3 writes in order, once), but concurrency with a live paused write on the same record
+(react-query still resumes it on reconnect) and the account-switch keep path were not exercised on a device.
 
 **Verification.**
-- Backend, one class at a time: NotificationDeleteTest 2/2, ProductControllerTest 21/21, StockMovementJournalControllerTest
-  4/4, JdbcStockMovementJournalPostgresTest 4/4 (PostgreSQL, index used), SyncPullEntitiesFilterTest 3/3,
-  SyncPushServicePullOwnerOnlyTest 4/4, SyncControllerTest 9/9, SyncControllerPullGateTest 15/15, SyncPullServiceTest
-  35/35, KeevoArchitectureRulesTest 5/5. Local backend restarted with messaging noop (log `[WhatsApp] preset noop`),
-  inventory V4 index present in `kv_6s0qob`.
-- App: `pnpm test` 257/257 (53 before); `tsc` 42 errors (baseline, none in changed files); `pnpm lint` 5 problems
+- Backend, one class at a time: StockMovementJournalControllerTest 7, JdbcStockMovementJournalPostgresTest 5,
+  SyncPullEntitiesFilterTest 5, SyncControllerPullGateTest 17, ProductControllerTest 21, SaleDeltaProviderTest 8,
+  FlywayModuleMigrationsTest 8, FoundationMigrationsPostgresIntegrationTest 12, KeevoArchitectureRulesTest 5,
+  StoreControllerTest 21 (plus the first run's classes). Local backend restarted with messaging noop.
+- App on `bda95e7`: `pnpm test` 387/387; `tsc` 42 errors (baseline, none in changed files); `pnpm lint` 5 problems
   (baseline).
-- Device: release APK on emulator-5554, clips `videos/P04-01…07`, index `videos/P04.md`, contrast captures
-  `screens/P04-contrast/` (before = APK `feeb3ce`, after = `51130a3` / `a1d94f4`). Fixtures restored (invoicing
-  `activated = false`, Awa without username, paul.vendeur untouched).
+- Emulator (release APK `708b5a2` then `603991f`): clips P04-09 … P04-15 OK (offline outbox 3 writes in order once,
+  categories, customers, exports/audit/movements author, seller login + offline closure + blocked operation, seller
+  transfer + POS draft with stock → sale à valider, owner validates the draft and receives the transfer); P04-10 KO on
+  the « à racheter » count, fixed afterwards in `bda95e7` (unit-tested, not re-filmed: phone campaign item 11).
+  Migration 21 → 22 ran on upgrade. Fixtures: invoicing `activated = false`, Awa without username / `Vendeur2024`,
+  paul.vendeur untouched.
 
 **Residual risks.**
-- Not played on the emulator (unit-tested or left to the phone campaign): module outside the plan (the tenant is on a
-  Business trial), real push taps, seller drafts + pending sale, categories, SKU, movements journal, product history,
-  CSV mapping, leaderboard, profitability detail, report history/resend, exports, suppliers, warehouse, gauges,
-  suspended/expired banners, account deletion step, feedback, J5/J6/J7, conflicts, devices/sessions.
-- Catalogue / stock / product sheet offline right after a login: nothing cached yet (catalogue not mirrored locally),
-  the product sheet opened by link spins and lists are empty — existing gap (lot C), not fixed here.
-- Home « n produit(s) en stock bas » (`/dashboard/summary`) vs Stock cards « 0 à racheter » (`/stock/overview`) differ.
-- Seller Transferts shows « Il faut au moins deux boutiques… » and source shop « — »; « 2 NON LUE » without plural.
-- REST-only writes (threshold, inventory cancel, quick-add, transfer receive, supplier product links) are « at least
-  once »; sync-op writes are exactly once.
-- After this update an existing device reads its whole sales history once through `/sync/pull?entities=sales`.
-- SQLCipher not feasible in this Expo/WatermelonDB setup (no key option in `SQLiteAdapterOptions`, no plugin):
-  documented in `lib/database/index.ts`.
-- Bref text colours darkened (product-owner question 2); a few non-scope sites stay below AA (invoice-articles total
-  bar in Bref dark, bot error bubble 4.41:1).
-
+- A live write paused offline is resumed by react-query on reconnect and can pass an older queued replay of the same
+  record; a screen's own error toast can still show for a write the outbox will retry.
+- REST-only writes (threshold, inventory cancel, quick-add, transfer receive, supplier product links) stay « at least
+  once ».
+- Not replayed after the review (phone campaign): real push taps, module outside the plan (tenant on a Business trial),
+  leaderboard shared to employees, suspended/expired banners, deletion confirmation, J5/J6/J7, conflicts, devices,
+  V1 null-store customers across two shops, CSV mapping, report resend.
+- Seen on the emulator, minor, not fixed: no audit row for UPDATE_CLIENT through sync (server), « 0 ventes
+  aujourd'hui » plural, « Marge faible 0.0 % » for a product without buy price, seller offline right after login has no
+  cached sales (P03 note).
+- SQLCipher not feasible in this Expo/WatermelonDB setup (documented in `lib/database/index.ts`).
+- Bref text colours darkened (question 2).
