@@ -324,3 +324,6 @@ Status: done (2026-11-29).
 - B6.3 (cancel a pending sale: same flow as P05-24);
 - D6.12–D6.14 (export > 5 000 lines);
 - A1.3, A1.9, C4.6/C4.7, accented search (as in the campaign).
+
+### Deferred items routed 2026-11-29
+- [ ] [Deferred-from: P08 device pass, 2026-11-29] Product list « Toutes les boutiques » showed « Stock : » with no number for « Huile Mayor 1L » on the Redmi after a session of stock writes (entry, adjust, inventory, transfer), while the server and a fresh emulator install show « Stock : 177 » [features/product/hooks/use-product-catalog.ts:94 `patchCatalogCaches` spread / features/product/utils/stock-cache.ts `planStockPatch`] — `stockQuantity` reaches `StockBadge` undefined (i18next prints an empty count only for undefined); settle by reading the `['catalog','products']` cache on the device when it shows, find the patch that writes `stockQuantity: undefined`, add a pure test in scripts/stock-movements or a stock-cache test.

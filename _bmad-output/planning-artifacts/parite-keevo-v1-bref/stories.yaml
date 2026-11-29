@@ -208,3 +208,20 @@ stories:
     \ Bref colours untouched (P06 snapshot stays green). Verification: release APK (versionCode 6) on the Redmi and the\
     \ emulator, every one of the 91 rows of fidelite-ecrans.md opened and screenshotted (screens/P07/, P07.md), every audit\
     \ action family generated for real and its list/detail checked on the phone, non-regression set, until 100 % OK. No videos.\n"
+- id: P08
+  key: mp08-respect-design-bref
+  title: Respect du design Bref (Bref design language on every screen added or restyled in P01-P07)
+  description: "Product owner, 2026-11-29, verbatim: « il semble que tu aies rajouté les écrans de keevo, tous les écrans,\
+    \ mais j'ai l'impression que tu n'as pas respecté l'esprit de design de bref, sur la forme des boutons, des champs, etc.,\
+    \ bref, ce qui donne son design particulier à bref ». Every screen, sheet, dialog and component added or restyled in\
+    \ P01-P07 must use Bref's own design language as found at 00daac2 (components/ui primitives and the patterns of the\
+    \ original screens): button shapes, fields, cards, list rows, headers, sheets, dialogs, chips/filters, empty states,\
+    \ spacing, radii, typography, icons. Write a short Bref design reference (stories/P08-design-bref-reference.md), inventory\
+    \ the deviations, refactor onto Bref primitives (new reusable pieces built from Bref primitives where Bref lacks one),\
+    \ remove duplicated ad-hoc components, add a guard against raw TextInput / hand-made button Pressables in feature screens.\
+    \ Functions, labels, accessibility labels and testIDs unchanged; colours untouched (P06 snapshot stays green); Keevo keeps\
+    \ its colours with Bref shapes. Also fix 2 tutorial defects: warehouse creation refused by the server\
+    \ (WAREHOUSE_ALREADY_EXISTS) must be told in French and a second warehouse never offered; blocked-operation count on\
+    \ Profil and in Historique des synchronisations from one source. Verification: release APK (versionCode 7) on the Redmi\
+    \ and the emulator, before/after/reference screenshots (screens/P08/, P08.md screen → conforme), functional\
+    \ non-regression on the Redmi, submitted forms checked in the DB. No videos.\n"
