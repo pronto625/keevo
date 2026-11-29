@@ -186,7 +186,8 @@ public class StockOperationService {
             productId, variantId, storeId,
             movementType,
             quantityBefore, quantityChange, quantityAfter,
-            actorId, notes, now
+            actorId, notes, now,
+            isTransfer(movementType) ? counterpartStoreId : null // P07 (S2)
         );
         var savedMovement = stockMovementRepository.save(movement);
 
@@ -295,5 +296,9 @@ public class StockOperationService {
 
     private StockLevel newZeroLevel(UUID productId, UUID variantId, UUID storeId) {
         return new StockLevel(UUID.randomUUID(), productId, variantId, storeId, 0, Instant.now(), 0L);
+    }
+
+    private static boolean isTransfer(MovementType type) {
+        return type == MovementType.TRANSFER_OUT || type == MovementType.TRANSFER_IN;
     }
 }

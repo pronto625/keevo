@@ -50,6 +50,10 @@ public class StockMovementJpaEntity {
     @Column(name = "occurred_at", nullable = false, columnDefinition = "TIMESTAMPTZ")
     private Instant occurredAt;
 
+    /** P07 (S2) — other store of a transfer (inventory module V5), nullable. */
+    @Column(name = "counterpart_store_id", columnDefinition = "UUID")
+    private UUID counterpartStoreId;
+
     public StockMovementJpaEntity() {}
 
     public StockMovementJpaEntity(UUID id, UUID productId, UUID variantId, UUID storeId,
@@ -80,6 +84,8 @@ public class StockMovementJpaEntity {
     public UUID getActorId()                  { return actorId; }
     public String getNotes()                  { return notes; }
     public Instant getOccurredAt()            { return occurredAt; }
+    public UUID getCounterpartStoreId()       { return counterpartStoreId; }
+    public void setCounterpartStoreId(UUID counterpartStoreId) { this.counterpartStoreId = counterpartStoreId; }
 
     // Setters required by JPA
     public void setId(UUID id)                                  { this.id = id; }

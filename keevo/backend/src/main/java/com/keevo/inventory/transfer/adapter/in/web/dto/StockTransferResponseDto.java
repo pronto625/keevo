@@ -19,9 +19,18 @@ public record StockTransferResponseDto(
         UUID actorId,
         Instant occurredAt,
         String status,
-        String notes
+        String notes,
+        String productName,          // P07 (S8): names read once per page, null when unknown
+        String sourceStoreName,
+        String destinationStoreName
 ) {
     public static StockTransferResponseDto from(StockTransfer t) {
+        return from(t, java.util.Map.of(), java.util.Map.of());
+    }
+
+    /** P07 (S8) — with the product and store names of the page (maps by id; a missing id gives null). */
+    public static StockTransferResponseDto from(StockTransfer t, java.util.Map<UUID, String> products,
+                                                java.util.Map<UUID, String> stores) {
         return new StockTransferResponseDto(
                 t.getId(),
                 t.getSourceStoreId(),
@@ -32,7 +41,10 @@ public record StockTransferResponseDto(
                 t.getActorId(),
                 t.getOccurredAt(),
                 t.getStatus() != null ? t.getStatus().name() : null,
-                t.getNotes()
+                t.getNotes(),
+                t.getProductId() == null ? null : products.get(t.getProductId()),
+                t.getSourceStoreId() == null ? null : stores.get(t.getSourceStoreId()),
+                t.getDestinationStoreId() == null ? null : stores.get(t.getDestinationStoreId())
         );
     }
 }

@@ -24,10 +24,23 @@ public class StockMovement {
     private final UUID actorId;
     private final String notes;        // nullable
     private final Instant occurredAt;
+    private final UUID counterpartStoreId; // P07 (S2): other store of a transfer, nullable
 
     public StockMovement(UUID id, UUID productId, UUID variantId, UUID storeId,
                          MovementType movementType, int quantityBefore, int quantityChange,
                          int quantityAfter, UUID actorId, String notes, Instant occurredAt) {
+        this(id, productId, variantId, storeId, movementType, quantityBefore, quantityChange, quantityAfter,
+                actorId, notes, occurredAt, null);
+    }
+
+    /**
+     * P07 (S2) — with the other store of a transfer: the destination on TRANSFER_OUT, the source on TRANSFER_IN
+     * ({@code null} for every other movement).
+     */
+    public StockMovement(UUID id, UUID productId, UUID variantId, UUID storeId,
+                         MovementType movementType, int quantityBefore, int quantityChange,
+                         int quantityAfter, UUID actorId, String notes, Instant occurredAt,
+                         UUID counterpartStoreId) {
         if (productId    == null) throw new IllegalArgumentException("productId cannot be null");
         if (storeId      == null) throw new IllegalArgumentException("storeId cannot be null");
         if (movementType == null) throw new IllegalArgumentException("movementType cannot be null");
@@ -49,6 +62,7 @@ public class StockMovement {
         this.actorId        = actorId;
         this.notes          = notes;
         this.occurredAt     = occurredAt != null ? occurredAt : Instant.now();
+        this.counterpartStoreId = counterpartStoreId;
     }
 
     public UUID getId()                 { return id; }
@@ -62,4 +76,5 @@ public class StockMovement {
     public UUID getActorId()            { return actorId; }
     public String getNotes()            { return notes; }
     public Instant getOccurredAt()      { return occurredAt; }
+    public UUID getCounterpartStoreId() { return counterpartStoreId; }
 }

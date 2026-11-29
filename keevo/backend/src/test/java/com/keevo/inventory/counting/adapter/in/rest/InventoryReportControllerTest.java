@@ -103,6 +103,23 @@ class InventoryReportControllerTest {
     }
 
     @Test
+    void p07_text_signedWithTheActorsFirstName_andDetailedOnRequest() throws Exception {
+        when(generateGapReportUseCase.execute(any(GenerateGapReportQuery.class))).thenReturn(sampleReport());
+        sessionInReportStore();
+        authenticateAsMember("EMPLOYEE", reportStore); // first name « Awa » in the token details
+        mockMvc.perform(get("/api/v1/inventory/sessions/{sessionId}/gap-report/text", sessionId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").value(org.hamcrest.Matchers.containsString("👤 Awa")))
+                .andExpect(jsonPath("$.data").value(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("Utilisateur"))));
+        mockMvc.perform(get("/api/v1/inventory/sessions/{sessionId}/gap-report/text", sessionId)
+                        .param("format", "detailed"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").value(org.hamcrest.Matchers.startsWith("Rapport d'inventaire — ")));
+        org.assertj.core.api.Assertions.assertThat(InventoryReportController.signature(" ")).isEqualTo("Propriétaire");
+    }
+
+    @Test
     void getGapReport_rbac_ownerAndEmployeeAllowed() throws Exception {
         // OWNER
         authenticateAs("OWNER");

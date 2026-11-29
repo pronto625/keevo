@@ -104,12 +104,13 @@ public class StockMovementRepositoryAdapter implements StockMovementRepository {
             e.getQuantityAfter(),
             e.getActorId(),
             e.getNotes(),
-            e.getOccurredAt()
+            e.getOccurredAt(),
+            e.getCounterpartStoreId()
         );
     }
 
     private StockMovementJpaEntity toJpaEntity(StockMovement m) {
-        return new StockMovementJpaEntity(
+        StockMovementJpaEntity entity = new StockMovementJpaEntity(
             m.getId() != null ? m.getId() : UUID.randomUUID(),
             m.getProductId(),
             m.getVariantId(),
@@ -122,5 +123,7 @@ public class StockMovementRepositoryAdapter implements StockMovementRepository {
             m.getNotes(),
             m.getOccurredAt() != null ? m.getOccurredAt() : Instant.now()
         );
+        entity.setCounterpartStoreId(m.getCounterpartStoreId());
+        return entity;
     }
 }

@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.Instant;
 import java.util.UUID;
+import com.keevo.shared.infrastructure.security.CurrentActor;
 
 /**
  * REST controller for inventory gap report generation and export.
@@ -72,13 +73,26 @@ public class InventoryReportController {
     @RequiresEntitlement(value = "counting", access = RequiresEntitlement.Access.READ)
     @GetMapping("/gap-report/text")
     public ResponseEntity<ApiResponseWrapper<String>> getGapReportText(
-            @PathVariable UUID sessionId) {
+            @PathVariable UUID sessionId,
+            @RequestParam(required = false) String format) {
         UUID actorId = extractActorId();
         CountingReadScope.requireSessionReadable(sessionRepository, sessionId); // 16.13 (reprise): before computing
         InventoryGapReport report = generateGapReportUseCase.execute(
                 new GenerateGapReportQuery(sessionId, actorId));
-        String text = textFormatter.formatWhatsApp(report, "Utilisateur");
+        // P07 (S1) — signed with the actor's first name (never his number), « Propriétaire » when none; the optional
+        // format=detailed gives every shortage and surplus (V1 « Télécharger le rapport »)
+        String signature = signature(CurrentActor.actorLabel());
+        String text = DETAILED.equalsIgnoreCase(format)
+                ? textFormatter.formatDetailedText(report, signature)
+                : textFormatter.formatWhatsApp(report, signature);
         return ResponseEntity.ok(ApiResponseWrapper.ok(text));
+    }
+
+    static final String DETAILED = "detailed";
+    static final String SIGNATURE_FALLBACK = "Propriétaire";
+
+    static String signature(String actorLabel) {
+        return actorLabel == null || actorLabel.isBlank() ? SIGNATURE_FALLBACK : actorLabel.strip();
     }
 
     private UUID extractActorId() {

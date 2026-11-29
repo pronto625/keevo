@@ -47,10 +47,20 @@ public class StockTransferController {
     private final ExecuteTransferService executeTransferService;
     private final CompleteTransferService completeTransferService;
     private final GetTransferHistoryService getTransferHistoryService;
+    private final com.keevo.inventory.stock.domain.port.out.InventoryNamesPort names; // P07 (S8)
 
     public StockTransferController(ExecuteTransferService executeTransferService,
                                    CompleteTransferService completeTransferService,
                                    GetTransferHistoryService getTransferHistoryService) {
+        this(executeTransferService, completeTransferService, getTransferHistoryService, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public StockTransferController(ExecuteTransferService executeTransferService,
+                                   CompleteTransferService completeTransferService,
+                                   GetTransferHistoryService getTransferHistoryService,
+                                   com.keevo.inventory.stock.domain.port.out.InventoryNamesPort names) {
+        this.names = names != null ? names : com.keevo.inventory.stock.domain.port.out.InventoryNamesPort.NONE;
         this.executeTransferService    = executeTransferService;
         this.completeTransferService   = completeTransferService;
         this.getTransferHistoryService = getTransferHistoryService;
@@ -94,7 +104,7 @@ public class StockTransferController {
         var result = executeTransferService.execute(command);
         return ResponseEntity
                 .status(HttpStatus.CREATED)
-                .body(ApiResponseWrapper.ok(StockTransferResponseDto.from(result)));
+                .body(ApiResponseWrapper.ok(named(result)));
     }
 
     // ──────────────────────────────────────────────────────────────────
@@ -115,7 +125,7 @@ public class StockTransferController {
         UUID assignedStoreId = CurrentActor.assignedStoreId();
         var command  = new CompleteTransferCommand(id, actorId, assignedStoreId);
         var result   = completeTransferService.execute(command);
-        return ResponseEntity.ok(ApiResponseWrapper.ok(StockTransferResponseDto.from(result)));
+        return ResponseEntity.ok(ApiResponseWrapper.ok(named(result)));
     }
 
     // ──────────────────────────────────────────────────────────────────
@@ -142,9 +152,15 @@ public class StockTransferController {
         // v1s-16-23: store (source OR destination) and status are optional — old apps unchanged.
         var query = new GetTransferHistoryQuery(source, destination, from, to, page, size, store, status,
                 CurrentActor.assignedStoreId());
+        var transfers = getTransferHistoryService.execute(query);
+        // P07 (S8) — product and store names of the whole page: one statement each
+        var content = transfers.getContent();
+        java.util.Map<UUID, String> productNames = names.productNames(content.stream()
+                .map(com.keevo.inventory.transfer.domain.model.StockTransfer::getProductId).toList());
+        java.util.Map<UUID, String> storeNames = names.storeNames(content.stream()
+                .flatMap(t -> java.util.stream.Stream.of(t.getSourceStoreId(), t.getDestinationStoreId())).toList());
         Page<StockTransferResponseDto> result =
-                getTransferHistoryService.execute(query)
-                                        .map(StockTransferResponseDto::from);
+                transfers.map(t -> StockTransferResponseDto.from(t, productNames, storeNames));
 
         // Manually flatten Page to avoid Jackson serialization issues with Unpaged pageable
         Map<String, Object> pageData = Map.of(
@@ -165,5 +181,11 @@ public class StockTransferController {
                 .getAuthentication()
                 .getPrincipal();
         return UUID.fromString(principal.toString());
+    }
+
+    /** P07 (S8) — one transfer with its product and store names (two primary-key reads). */
+    private StockTransferResponseDto named(com.keevo.inventory.transfer.domain.model.StockTransfer t) {
+        return StockTransferResponseDto.from(t, names.productNames(java.util.List.of(t.getProductId())),
+                names.storeNames(java.util.Arrays.asList(t.getSourceStoreId(), t.getDestinationStoreId())));
     }
 }

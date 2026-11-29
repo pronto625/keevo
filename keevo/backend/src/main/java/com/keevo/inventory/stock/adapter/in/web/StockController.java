@@ -62,6 +62,7 @@ public class StockController {
     private final GetStockMovementHistoryUseCase getStockMovementHistoryUseCase;
     private final ChangeStockTrackingUseCase changeStockTrackingUseCase;
     private final PurchasePriceVisibility purchasePrices;
+    private final com.keevo.inventory.stock.domain.port.out.InventoryNamesPort names; // P07 (S2)
 
     public StockController(GetCurrentStockUseCase getCurrentStockUseCase,
                            RecordStockEntryUseCase recordStockEntryUseCase,
@@ -70,6 +71,20 @@ public class StockController {
                            GetStockMovementHistoryUseCase getStockMovementHistoryUseCase,
                            ChangeStockTrackingUseCase changeStockTrackingUseCase,
                            PurchasePriceVisibility purchasePrices) {
+        this(getCurrentStockUseCase, recordStockEntryUseCase, adjustStockUseCase, setStockThresholdUseCase,
+                getStockMovementHistoryUseCase, changeStockTrackingUseCase, purchasePrices, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public StockController(GetCurrentStockUseCase getCurrentStockUseCase,
+                           RecordStockEntryUseCase recordStockEntryUseCase,
+                           AdjustStockUseCase adjustStockUseCase,
+                           SetStockThresholdUseCase setStockThresholdUseCase,
+                           GetStockMovementHistoryUseCase getStockMovementHistoryUseCase,
+                           ChangeStockTrackingUseCase changeStockTrackingUseCase,
+                           PurchasePriceVisibility purchasePrices,
+                           com.keevo.inventory.stock.domain.port.out.InventoryNamesPort names) {
+        this.names = names != null ? names : com.keevo.inventory.stock.domain.port.out.InventoryNamesPort.NONE;
         this.purchasePrices                = purchasePrices;
         this.changeStockTrackingUseCase    = changeStockTrackingUseCase;
         this.getCurrentStockUseCase        = getCurrentStockUseCase;
@@ -229,9 +244,13 @@ public class StockController {
 
         // Story 16.13 (reprise): a store member reads their own store's history only (another store → 403)
         UUID readable = StockReadScopes.current().requireReadable(storeId);
-        Page<StockMovementResponseDto> dtos = getStockMovementHistoryUseCase
-                .execute(productId, type, from, to, readable, page, size)
-                .map(StockMovementResponseDto::from);
+        var movements = getStockMovementHistoryUseCase.execute(productId, type, from, to, readable, page, size);
+        // P07 (S2) — the other store of each transfer, named for the whole page in one statement
+        java.util.Map<UUID, String> counterparts = names.storeNames(movements.getContent().stream()
+                .map(com.keevo.inventory.stock.domain.entity.StockMovement::getCounterpartStoreId)
+                .filter(java.util.Objects::nonNull).toList());
+        Page<StockMovementResponseDto> dtos = movements.map(m -> StockMovementResponseDto.from(m,
+                m.getCounterpartStoreId() == null ? null : counterparts.get(m.getCounterpartStoreId())));
 
         return ResponseEntity.ok(ApiResponseWrapper.ok(dtos));
     }

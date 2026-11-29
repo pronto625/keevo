@@ -61,7 +61,8 @@ class JdbcStockMovementJournalPostgresTest {
         jdbc.execute("CREATE TABLE stock_movements (id uuid PRIMARY KEY, product_id uuid NOT NULL,"
                 + " variant_id uuid, store_id uuid NOT NULL, movement_type varchar(30) NOT NULL,"
                 + " quantity_before integer NOT NULL, quantity_change integer NOT NULL, quantity_after integer NOT NULL,"
-                + " actor_id uuid NOT NULL, notes text, occurred_at timestamptz NOT NULL DEFAULT now())");
+                + " actor_id uuid NOT NULL, notes text, occurred_at timestamptz NOT NULL DEFAULT now(),"
+                + " counterpart_store_id uuid)"); // P07 (S2) — inventory V5
         jdbc.execute("CREATE TABLE employees (id uuid PRIMARY KEY, user_id uuid, first_name varchar(100),"
                 + " last_name varchar(100), updated_at timestamptz NOT NULL DEFAULT now())");
         jdbc.update("INSERT INTO employees (id, user_id, first_name, last_name) VALUES (?, ?, 'Awa', 'Ngono')",
@@ -77,6 +78,9 @@ class JdbcStockMovementJournalPostgresTest {
         movement(OIL, STORE, "TRANSFER_IN", 0, 5, 3, OWNER);
         movement(RICE, STORE, "ADJUSTMENT", 8, 7, 4, OWNER);
         movement(GONE, STORE, "SALE", 3, -1, -1, UUID.randomUUID()); // product row gone, unknown actor
+        // P07 (S2) — the other store of the transfer pair
+        jdbc.update("UPDATE stock_movements SET counterpart_store_id = ? WHERE movement_type = 'TRANSFER_OUT'", STORE);
+        jdbc.update("UPDATE stock_movements SET counterpart_store_id = ? WHERE movement_type = 'TRANSFER_IN'", DEPOT);
         journal = new JdbcStockMovementJournal(jdbc);
     }
 
@@ -105,6 +109,11 @@ class JdbcStockMovementJournalPostgresTest {
         assertThat(rows.get(5).actorName()).isNull();
         assertThat(rows.get(2).storeName()).isEqualTo("Entrepôt");
         assertThat(rows.get(2).quantityAfter()).isZero();
+        // P07 (S2) — « Transfert envoyé → Boutique Akwa » / « Transfert reçu ← Entrepôt »
+        assertThat(rows.get(2).counterpartStoreId()).isEqualTo(STORE);
+        assertThat(rows.get(2).counterpartStoreName()).isEqualTo("Boutique Akwa");
+        assertThat(rows.get(1).counterpartStoreName()).isEqualTo("Entrepôt");
+        assertThat(rows.get(0).counterpartStoreName()).isNull();
     }
 
     @Test

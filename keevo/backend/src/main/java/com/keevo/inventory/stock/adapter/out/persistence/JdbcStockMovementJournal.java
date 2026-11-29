@@ -27,9 +27,12 @@ public class JdbcStockMovementJournal implements StockMovementJournalPort {
 
     static final String SELECT = "SELECT m.id, m.product_id, p.name AS product_name, m.store_id, "
             + "s.name AS store_name, m.movement_type, m.quantity_before, m.quantity_change, m.quantity_after, "
-            + "m.actor_id, " + ExportValues.actorNameSelect("a") + " AS actor_name, m.notes, m.occurred_at "
+            + "m.actor_id, " + ExportValues.actorNameSelect("a") + " AS actor_name, m.notes, m.occurred_at, "
+            + "m.counterpart_store_id, cs.name AS counterpart_store_name "
             + "FROM stock_movements m LEFT JOIN products p ON p.id = m.product_id "
-            + "LEFT JOIN stores s ON s.id = m.store_id" + ExportValues.actorJoins("m.actor_id", "a") + " WHERE 1 = 1";
+            + "LEFT JOIN stores s ON s.id = m.store_id "
+            + "LEFT JOIN stores cs ON cs.id = m.counterpart_store_id" // P07 (S2): other store of a transfer
+            + ExportValues.actorJoins("m.actor_id", "a") + " WHERE 1 = 1";
     /** P04 review — the order of idx_stock_movements_sync_keyset (occurred_at, (id::text)), walked backward. */
     static final String ORDER = " ORDER BY m.occurred_at DESC, CAST(m.id AS text) DESC LIMIT ? OFFSET ?";
 
@@ -86,6 +89,8 @@ public class JdbcStockMovementJournal implements StockMovementJournalPort {
                 rs.getObject("actor_id", UUID.class),
                 rs.getString("actor_name"),
                 rs.getString("notes"),
-                rs.getTimestamp("occurred_at").toInstant()), args.toArray());
+                rs.getTimestamp("occurred_at").toInstant(),
+                rs.getObject("counterpart_store_id", UUID.class),
+                rs.getString("counterpart_store_name")), args.toArray());
     }
 }
