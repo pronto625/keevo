@@ -283,6 +283,7 @@ public class SyncPushService implements SyncUseCase {
                 result = rejectAfterRollback(operation, reason, details);
             }
 
+            result = SyncRejectionMessages.withFrenchMessage(result); // P07 (E1): French « Motif » for every rejection
             results.add(result);
 
             // Story 5.5 — AC5: persist REJECTED payloads to sync_error_log for zero data loss (FR73).

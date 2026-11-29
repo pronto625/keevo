@@ -339,7 +339,8 @@ class SyncPushServiceTest {
 
         assertThat(result.results().get(0).status()).isEqualTo(SyncOperationStatus.REJECTED);
         assertThat(result.results().get(0).reason()).isEqualTo("PLAN_LIMIT_EXCEEDED");
-        assertThat(result.results().get(0).conflictData()).isEqualTo(details);
+        // P07 (E1) — the details are kept, plus the French « Motif »
+        assertThat(result.results().get(0).conflictData()).containsAllEntriesOf(details).containsKey("message");
     }
 
     private List<String> processedOrder(List<SyncOperation> ops) {
