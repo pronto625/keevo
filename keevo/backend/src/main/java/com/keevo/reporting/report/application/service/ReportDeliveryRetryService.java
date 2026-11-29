@@ -84,6 +84,15 @@ public class ReportDeliveryRetryService {
         List<EndOfDayReport> pendingRetries = reportRepository.findPendingRetries(MAX_ATTEMPTS);
         if (pendingRetries.isEmpty()) return;
 
+        // P05 (K18): no real WhatsApp provider — nothing can leave: kept in the app, never « Envoyé »
+        if (!ReportWhatsAppMessages.canSend(whatsAppSender)) {
+            for (EndOfDayReport report : pendingRetries) {
+                report.markInAppOnly();
+                reportRepository.save(report);
+            }
+            return;
+        }
+
         Optional<String> ownerPhoneOpt = ownerRecipientResolver.resolveOwnerWhatsAppPhone(tenant.schemaName());
         if (ownerPhoneOpt.isEmpty()) {
             log.warn("No usable owner WhatsApp phone for tenant {} — skipping retry for {} report(s)",

@@ -61,6 +61,8 @@ class ReportHistoryServiceTest {
     @BeforeEach
     void setUp() {
         com.keevo.shared.capability.notification.WhatsAppSenderMocks.forwardNotifications(whatsAppSender);
+        // P05 (K18): a real WhatsApp provider is configured
+        org.mockito.Mockito.lenient().when(whatsAppSender.isConfigured()).thenReturn(true);
         service = new ReportHistoryService(reportRepository, whatsAppSender, ownerRecipientResolver,
                 IdentityEmployeeApiTestSupport.queryPort(employeeRepository));
         reportId = UUID.randomUUID();
@@ -241,7 +243,8 @@ class ReportHistoryServiceTest {
                 () -> service.resendReport(new ResendReportCommand(reportId, tenantId)));
 
         assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.WHATSAPP_DELIVERY_FAILED);
-        verifyNoInteractions(whatsAppSender);
+        verify(whatsAppSender, never()).sendNotification(any(), any());
+        verify(whatsAppSender, never()).sendReport(any(), any());
         verify(reportRepository, never()).save(any());
         assertThat(sampleReport.getDeliveryStatus()).isEqualTo(DeliveryStatus.FAILED);
         assertThat(sampleReport.getDeliveryAttempts()).isEqualTo(1);
@@ -282,5 +285,21 @@ class ReportHistoryServiceTest {
     private void stubOwnerPhone() {
         when(reportRepository.findById(reportId)).thenReturn(Optional.of(sampleReport));
         when(ownerRecipientResolver.resolveOwnerWhatsAppPhone(tenantId)).thenReturn(Optional.of("+237600000001"));
+    }
+
+    @Test
+    void p05_resend_whatsAppNotConfigured_refusedInFrench_statusUnchanged() {
+        when(whatsAppSender.isConfigured()).thenReturn(false);
+        when(reportRepository.findById(reportId)).thenReturn(Optional.of(sampleReport));
+        sampleReport.markInAppOnly();
+
+        DomainException ex = assertThrows(DomainException.class,
+                () -> service.resendReport(new ResendReportCommand(reportId, tenantId)));
+
+        assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.WHATSAPP_DELIVERY_FAILED);
+        assertThat(ex.getUserMessage()).isEqualTo("WhatsApp n'est pas configuré : le rapport reste consultable dans l'app");
+        assertThat(sampleReport.getDeliveryStatus()).isEqualTo(DeliveryStatus.IN_APP_ONLY);
+        verify(reportRepository, never()).save(any());
+        verify(whatsAppSender, never()).sendNotification(any(), any());
     }
 }

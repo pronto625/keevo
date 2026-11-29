@@ -43,6 +43,8 @@ class ReportDeliveryRetryServiceTest {
     @BeforeEach
     void setUp() {
         com.keevo.shared.capability.notification.WhatsAppSenderMocks.forwardNotifications(whatsAppSender);
+        // P05 (K18): a real WhatsApp provider is configured
+        org.mockito.Mockito.lenient().when(whatsAppSender.isConfigured()).thenReturn(true);
         service = new ReportDeliveryRetryService(reportRepository, whatsAppSender, IdentityAuthApiTestSupport.tenantQueryPort(tenantRepository), ownerRecipientResolver);
         activeTenant = mock(Tenant.class);
         lenient().when(activeTenant.getStatus()).thenReturn(TenantStatus.ACTIVE);
@@ -79,6 +81,7 @@ class ReportDeliveryRetryServiceTest {
         when(reportRepository.findPendingRetries(anyInt())).thenReturn(List.of(report));
         service.retryFailedDeliveries();
         assertThat(report.getDeliveryStatus()).isEqualTo(DeliveryStatus.SENT);
+        assertThat(report.getDeliveryAttempts()).isEqualTo(2); // P05 (K18): the successful retry is counted
     }
 
     @Test
@@ -140,5 +143,18 @@ class ReportDeliveryRetryServiceTest {
                 .thenAnswer(inv -> java.util.Optional.of(com.keevo.shared.module.TestModuleCatalogs.loaded(
                         inv.getArgument(0), com.keevo.shared.module.ModuleCategory.BUSINESS, true).manifest()));
         return modules;
+    }
+
+    @Test
+    void p05_whatsAppNotConfigured_pendingRetriesStayInApp_nothingSent() {
+        when(whatsAppSender.isConfigured()).thenReturn(false);
+        EndOfDayReport report = failedReport(1);
+        when(reportRepository.findPendingRetries(anyInt())).thenReturn(List.of(report));
+
+        service.retryFailedDeliveries();
+
+        assertThat(report.getDeliveryStatus()).isEqualTo(DeliveryStatus.IN_APP_ONLY);
+        verify(whatsAppSender, never()).sendNotification(anyString(), any());
+        verify(reportRepository).save(report);
     }
 }

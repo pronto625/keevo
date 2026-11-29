@@ -80,6 +80,12 @@ public class ReportHistoryService implements GetReportHistoryUseCase, ResendRepo
                 .filter(r -> r.getTenantId().equals(command.tenantId()))
                 .orElseThrow(() -> new DomainException(ErrorCode.NOT_FOUND, "Report not found"));
 
+        // P05 (K18): no real WhatsApp provider → refused before anything is touched (the status stays as it is)
+        if (!ReportWhatsAppMessages.canSend(whatsAppSender)) {
+            throw DomainException.userFacing(ErrorCode.WHATSAPP_DELIVERY_FAILED,
+                    "WhatsApp n'est pas configuré : le rapport reste consultable dans l'app");
+        }
+
         // v1s-15-7 D1: never guess a recipient. Without a resolvable owner phone the resend is
         // refused before the report is touched (no reset, no save, no WhatsApp call) — same rule
         // as ReportDeliveryRetryService (skip) and DailyReportGenerator (IN_APP_ONLY).
