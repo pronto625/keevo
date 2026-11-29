@@ -3,7 +3,7 @@ package com.keevo.commerce.sale.adapter.in.rest;
 import com.keevo.commerce.sale.adapter.in.SalesReadScope;
 import com.keevo.commerce.sale.adapter.in.rest.dto.*;
 import com.keevo.commerce.sale.domain.model.Sale;
-import com.keevo.commerce.sale.domain.model.SaleItem;
+import com.keevo.commerce.sale.domain.port.out.SaleExtrasPort;
 import com.keevo.commerce.sale.domain.port.in.GetSalesHistoryUseCase;
 import com.keevo.commerce.sale.domain.port.in.GetSalesHistoryUseCase.SalesHistoryQuery;
 import com.keevo.shared.infrastructure.web.ApiResponseWrapper;
@@ -17,6 +17,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -32,10 +33,18 @@ public class SaleHistoryController {
 
     private final GetSalesHistoryUseCase getSalesHistoryUseCase;
     private final SalesReadScope scope; // Story 19.5b
+    private final SaleExtrasPort extras; // P07 — client, cancellation (one statement per page)
 
-    public SaleHistoryController(GetSalesHistoryUseCase getSalesHistoryUseCase, SalesReadScope scope) {
+    @org.springframework.beans.factory.annotation.Autowired
+    public SaleHistoryController(GetSalesHistoryUseCase getSalesHistoryUseCase, SalesReadScope scope,
+                                 SaleExtrasPort extras) {
         this.getSalesHistoryUseCase = getSalesHistoryUseCase;
         this.scope = scope;
+        this.extras = extras;
+    }
+
+    public SaleHistoryController(GetSalesHistoryUseCase getSalesHistoryUseCase, SalesReadScope scope) {
+        this(getSalesHistoryUseCase, scope, SaleExtrasPort.NONE);
     }
 
     /**
@@ -87,9 +96,11 @@ public class SaleHistoryController {
 
         Page<Sale> salesPage = getSalesHistoryUseCase.getSalesHistory(query);
 
-        // Map to DTOs
+        // Map to DTOs — P07: the extras of the whole page in one statement
+        Map<UUID, SaleExtrasPort.Extras> pageExtras = extras.find(
+                salesPage.getContent().stream().map(Sale::getId).toList());
         List<SaleHistoryItemDto> items = salesPage.getContent().stream()
-                .map(this::toHistoryDto)
+                .map(sale -> SaleHistoryItemDto.of(sale, pageExtras.get(sale.getId())))
                 .toList();
 
         SaleHistoryPageDto response = new SaleHistoryPageDto(
@@ -101,42 +112,5 @@ public class SaleHistoryController {
         );
 
         return ResponseEntity.ok(ApiResponseWrapper.ok(response));
-    }
-
-    // ── Helpers ───────────────────────────────────────────────────────────────
-
-
-    private SaleHistoryItemDto toHistoryDto(Sale sale) {
-        List<SaleItemHistoryDto> items = sale.getItems().stream()
-                .map(this::toItemHistoryDto)
-                .toList();
-
-        return new SaleHistoryItemDto(
-                sale.getId(),
-                sale.getStoreId(),
-                sale.getEmployeeId(),
-                sale.getClientId(),
-                sale.getPaymentMode().name(),
-                sale.getMobileMoneyRef(),
-                sale.getTotalAmount(),
-                sale.getDiscountAmount(),
-                sale.getStatus().name(),
-                sale.getOccurredAt(),
-                sale.getCreatedAt(),
-                items
-        );
-    }
-
-    private SaleItemHistoryDto toItemHistoryDto(SaleItem item) {
-        return new SaleItemHistoryDto(
-                item.getId(),
-                item.getProductId(),
-                item.getVariantId(),
-                item.getProductName(),
-                item.getCatalogueUnitPrice(),
-                item.getAppliedUnitPrice(),
-                item.getQuantity(),
-                item.getSubtotal()
-        );
     }
 }

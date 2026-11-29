@@ -60,7 +60,7 @@ public class SaleDeltaProvider implements DeltaEntityProvider {
         // updated_at, not created_at: a validation/cancellation must reach the other devices.
         String columns = "id, store_id, employee_id, client_id, total_amount, " +
                 "COALESCE(discount_amount, 0) AS discount_amount, payment_mode, " +
-                "COALESCE(status, 'COMPLETED') AS status, occurred_at, created_at, mobile_money_ref";
+                "COALESCE(status, 'COMPLETED') AS status, occurred_at, created_at, mobile_money_ref, updated_at";
         DeltaPageQuery.Rows page;
         if (scope != null && scope.restricted() && !scope.excludesEveryStore()
                 && !scope.holds(STORE_SALES_PERMISSION)) {
@@ -106,7 +106,40 @@ public class SaleDeltaProvider implements DeltaEntityProvider {
             }
         }
 
+        addExtras(saleIds, saleMaps);
         return new Page(new ArrayList<>(saleMaps.values()), page.next());
+    }
+
+    /**
+     * P07 (C-2, C-4) — {@code clientName} / {@code clientPhone} (LEFT JOIN {@code clients}, a crm table: skipped when
+     * the tenant does not have it) and, for a cancelled sale, {@code cancellationReason} (justification of its latest
+     * {@code SALE_CANCELLED} audit entry), for the whole page in one statement. Keys are always present (null when
+     * unknown), like {@code SaleHistoryItemDto}.
+     */
+    @SuppressWarnings("unchecked")
+    private void addExtras(List<String> saleIds, Map<String, Map<String, Object>> saleMaps) {
+        for (Map<String, Object> sale : saleMaps.values()) {
+            sale.put("clientName", null);
+            sale.put("clientPhone", null);
+            sale.put("cancellationReason", null);
+        }
+        Object present = em.createNativeQuery("SELECT to_regclass('clients') IS NOT NULL").getSingleResult();
+        boolean clients = Boolean.TRUE.equals(present);
+        String sql = "SELECT CAST(s.id AS text), " + (clients ? "c.name, c.phone" : "NULL, NULL") + ", "
+                + "CASE WHEN s.status = 'CANCELLED' THEN (SELECT NULLIF(TRIM(a.metadata ->> 'justification'), '') "
+                + "FROM audit_log a WHERE a.entity_type = 'Sale' AND a.entity_id = s.id AND a.action = 'SALE_CANCELLED' "
+                + "ORDER BY a.occurred_at DESC LIMIT 1) END FROM sales s "
+                + (clients ? "LEFT JOIN clients c ON c.id = s.client_id " : "")
+                + "WHERE s.id IN (:saleIds)";
+        Query query = em.createNativeQuery(sql);
+        query.setParameter("saleIds", saleIds.stream().map(java.util.UUID::fromString).toList());
+        for (Object[] row : (List<Object[]>) query.getResultList()) {
+            Map<String, Object> sale = saleMaps.get(str(row[0]));
+            if (sale == null) continue;
+            sale.put("clientName", str(row[1]));
+            sale.put("clientPhone", str(row[2]));
+            sale.put("cancellationReason", str(row[3]));
+        }
     }
 
     private Map<String, Object> mapSale(Object[] row) {
@@ -123,6 +156,10 @@ public class SaleDeltaProvider implements DeltaEntityProvider {
         map.put("createdAt", ts(row[9]));
         // Without it the sale detail on another device / after a reinstall lost the reference.
         map.put("mobileMoneyRef", str(row[10]));
+        // P07 (C-4) — last change, and the cancellation time of a cancelled sale (null otherwise)
+        String updatedAt = row.length > 11 ? ts(row[11]) : null;
+        map.put("updatedAt", updatedAt);
+        map.put("cancelledAt", "CANCELLED".equals(map.get("status")) ? updatedAt : null);
         return map;
     }
 

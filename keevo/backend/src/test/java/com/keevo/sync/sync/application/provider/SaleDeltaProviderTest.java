@@ -27,6 +27,8 @@ class SaleDeltaProviderTest {
     @Mock private EntityManager em;
     @Mock private Query query;
     @Mock private Query itemQuery;
+    @Mock private Query presenceQuery;
+    @Mock private Query extrasQuery;
     private SaleDeltaProvider provider;
 
     @BeforeEach
@@ -55,9 +57,47 @@ class SaleDeltaProviderTest {
         Object[] itemRow = {saleId, itemId, UUID.randomUUID(), null, "Produit A", 5000, 5000, 1, 5000};
         when(itemQuery.getResultList()).thenReturn(Collections.singletonList(itemRow));
 
+        stubExtras(List.<Object[]>of());
+
         var result = provider.queryDeltaPage(since, null, DeltaEntityProvider.PAGE_SIZE, PullScope.UNRESTRICTED).rows();
         assertThat(result).hasSize(1);
         assertThat(result.get(0)).containsEntry("totalAmount", 5000);
+        // P07 — the extras keys are always sent, null when unknown
+        assertThat(result.get(0)).containsEntry("clientName", null).containsEntry("cancelledAt", null)
+                .containsEntry("cancellationReason", null);
+    }
+
+    private void stubExtras(List<Object[]> rows) {
+        when(em.createNativeQuery(contains("to_regclass('clients')"))).thenReturn(presenceQuery);
+        when(presenceQuery.getSingleResult()).thenReturn(Boolean.TRUE);
+        when(em.createNativeQuery(contains("SALE_CANCELLED"))).thenReturn(extrasQuery);
+        when(extrasQuery.getResultList()).thenReturn(new java.util.ArrayList<>(rows));
+    }
+
+    @Test
+    void p07_cancelledSaleCarriesClientCancellationTimeAndReason() {
+        when(em.createNativeQuery(contains("FROM sales"))).thenReturn(query);
+        when(query.setParameter(eq("since"), any())).thenReturn(query);
+        when(query.setMaxResults(anyInt())).thenReturn(query);
+        UUID saleId = UUID.randomUUID();
+        var sold = Timestamp.from(Instant.parse("2026-11-28T09:00:00Z"));
+        var cancelled = Timestamp.from(Instant.parse("2026-11-28T15:30:00Z"));
+        Object[] saleRow = {saleId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
+                4500, 0, "CASH", "CANCELLED", sold, sold, null, cancelled, cancelled};
+        when(query.getResultList()).thenReturn(Collections.singletonList(saleRow));
+        when(em.createNativeQuery(contains("FROM sale_items"))).thenReturn(itemQuery);
+        when(itemQuery.setParameter(eq("saleIds"), any())).thenReturn(itemQuery);
+        when(itemQuery.getResultList()).thenReturn(Collections.emptyList());
+        stubExtras(List.<Object[]>of(new Object[]{saleId.toString(), "Marie Ngo", "+237699445577", "Erreur de saisie"}));
+
+        var sale = provider.queryDeltaPage(Instant.EPOCH, null, DeltaEntityProvider.PAGE_SIZE,
+                PullScope.UNRESTRICTED).rows().get(0);
+
+        assertThat(sale).containsEntry("clientName", "Marie Ngo").containsEntry("clientPhone", "+237699445577")
+                .containsEntry("cancellationReason", "Erreur de saisie");
+        assertThat(sale.get("updatedAt")).isNotNull().isEqualTo(sale.get("cancelledAt"));
+        verify(em).createNativeQuery(argThat((String sql) -> sql.contains("LEFT JOIN clients c")
+                && sql.contains("WHERE s.id IN (:saleIds)")));
     }
 
     @Test
@@ -79,6 +119,7 @@ class SaleDeltaProviderTest {
         Object[] item1 = {saleId, UUID.randomUUID(), UUID.randomUUID(), null, "Prod1", 3000, 3000, 1, 3000};
         Object[] item2 = {saleId, UUID.randomUUID(), UUID.randomUUID(), null, "Prod2", 2000, 2000, 1, 2000};
         when(itemQuery.getResultList()).thenReturn(java.util.Arrays.asList(item1, item2));
+        stubExtras(List.<Object[]>of());
 
         var result = provider.queryDeltaPage(Instant.EPOCH, null, DeltaEntityProvider.PAGE_SIZE, PullScope.UNRESTRICTED).rows();
         var items = (List<?>) result.get(0).get("items");
@@ -157,12 +198,15 @@ class SaleDeltaProviderTest {
         when(itemQuery.setParameter(eq("saleIds"), any())).thenReturn(itemQuery);
         Object[] itemRow = {saleId, UUID.randomUUID(), UUID.randomUUID(), null, "Produit A", 5000, 5000, 1, 5000};
         when(itemQuery.getResultList()).thenReturn(Collections.singletonList(itemRow));
+        stubExtras(List.<Object[]>of());
 
         var sale = provider.queryDeltaPage(Instant.EPOCH, null, DeltaEntityProvider.PAGE_SIZE,
                 PullScope.UNRESTRICTED).rows().get(0);
 
+        // P07 — additive keys after the V1 / P04 ones (updatedAt, cancelledAt, then the page extras)
         assertThat(sale.keySet()).containsExactly("id", "storeId", "employeeId", "clientId", "totalAmount",
-                "discountAmount", "paymentMode", "status", "occurredAt", "createdAt", "mobileMoneyRef", "items");
+                "discountAmount", "paymentMode", "status", "occurredAt", "createdAt", "mobileMoneyRef", "updatedAt",
+                "cancelledAt", "items", "clientName", "clientPhone", "cancellationReason");
         var item = ((List<java.util.Map<String, Object>>) sale.get("items")).get(0);
         assertThat(item.keySet()).containsExactly("id", "productId", "variantId", "productName", "appliedUnitPrice",
                 "catalogueUnitPrice", "quantity", "subtotal");

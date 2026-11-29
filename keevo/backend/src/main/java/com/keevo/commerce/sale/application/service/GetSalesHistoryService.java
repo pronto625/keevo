@@ -37,4 +37,9 @@ public class GetSalesHistoryService implements GetSalesHistoryUseCase {
         }
         return saleRepository.findByStoreIdAndDateRange(query.storeId(), query.from(), query.to(), pageable);
     }
+
+    @Override
+    public java.util.Optional<Sale> findSale(java.util.UUID saleId) {
+        return saleId == null ? java.util.Optional.empty() : saleRepository.findById(saleId);
+    }
 }

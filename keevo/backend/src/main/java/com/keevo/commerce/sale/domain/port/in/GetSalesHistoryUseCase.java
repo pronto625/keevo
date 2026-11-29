@@ -34,4 +34,7 @@ public interface GetSalesHistoryUseCase {
      * @return page of sales matching the criteria
      */
     Page<Sale> getSalesHistory(SalesHistoryQuery query);
+
+    /** P07 (AUD-3) — one sale with its items, empty when it does not exist. The caller applies the read scope. */
+    java.util.Optional<Sale> findSale(UUID saleId);
 }
