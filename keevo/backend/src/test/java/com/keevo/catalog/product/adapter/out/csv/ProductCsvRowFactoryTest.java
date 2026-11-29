@@ -108,4 +108,23 @@ class ProductCsvRowFactoryTest {
         assertThat(tracked(Map.of("nom", "Riz", "prix_vente", "1000", "Suivi_Stock", "non"))).isFalse();
         assertThat(tracked(Map.of("nom", "Riz", "prix_vente", "1000", " SUIVI_STOCK ", "non"))).isFalse();
     }
+
+    @Test
+    @DisplayName("P07 decision 3 — a typed reference is kept (trimmed, upper case, inner spaces collapsed); blank → KEV")
+    void p07_typedReference() {
+        var dto = factory.fromRow(Map.of("nom", "Riz", "prix_vente", "1000", "sku", " riz   5 "), mapping, 3,
+                UUID.randomUUID(), Map.of());
+        assertThat(dto.sku()).isEqualTo("RIZ 5");
+        var blank = factory.fromRow(Map.of("nom", "Riz", "prix_vente", "1000", "sku", "  "), mapping, 3,
+                UUID.randomUUID(), Map.of());
+        assertThat(blank.sku()).matches("KEV-[A-Z0-9]{6}");
+    }
+
+    @Test
+    @DisplayName("P07 decision 3 — a typed reference of 21 characters refuses the line in French")
+    void p07_tooLongReference() {
+        CsvValidationException e = rejected(Map.of("nom", "Riz", "prix_vente", "1000", "sku", "ABCDEFGHIJKLMNOPQRSTU"));
+        assertThat(e.getColumnName()).isEqualTo("Référence");
+        assertThat(e.getMessage()).isEqualTo("La référence ne doit pas dépasser 20 caractères");
+    }
 }

@@ -282,6 +282,7 @@ class CreateProductUseCaseTest {
         assertEquals("La référence ne doit pas dépasser 20 caractères", ex.getUserMessage());
         assertFalse(ex.getUserMessage().contains("SKU"));
         assertEquals("PRODUCT_SKU_INVALID_FORMAT", ex.getDetails().get("reason"));
+        verify(productRepository, never()).findBySku(any());
         verify(productRepository, never()).save(any());
     }
 

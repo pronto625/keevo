@@ -64,10 +64,14 @@ public class ProductCsvRowFactory {
         int initialQty    = optionalInteger.validate( get(row, mapping.quantityColumn()),      lineNumber, "Quantité initiale");
         String rawSku     = optionalString.validate(  get(row, mapping.skuColumn()),           lineNumber, "SKU");
 
-        // SKU: a typed reference is kept (P07 decision 3: free text, trimmed, upper-cased, ≤ 20 characters);
-        // absent, blank or too long → generated
+        // SKU: a typed reference is kept (P07 decision 3: free text, trimmed, upper-cased); absent or blank →
+        // generated; longer than 20 characters → this line is refused in French (never replaced silently)
         String typedSku = Product.normalizeSku(rawSku);
-        String sku = Product.isValidSku(typedSku) ? typedSku : generateSku();
+        if (typedSku != null && typedSku.length() > Product.MAX_SKU_LENGTH) {
+            throw new CsvValidationException(lineNumber, "Référence",
+                    "La référence ne doit pas dépasser " + Product.MAX_SKU_LENGTH + " caractères");
+        }
+        String sku = typedSku != null ? typedSku : generateSku();
 
         // Category matching (case-insensitive)
         UUID categoryId = null;

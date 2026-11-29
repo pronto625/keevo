@@ -12,7 +12,8 @@ import java.util.regex.Pattern;
  * 
  * Domain validation:
  * - name non-empty
- * - SKU: free text (P07 decision 3), non-null; the length (≤ 20, column size) is checked by the use cases
+ * - SKU: free text (P07 decision 3), non-null, at most 20 characters (column size; the use cases refuse it in French
+ *   before, the constructor guards every other builder)
  * - description nullable
  * - price/buyPrice/transportCost as Money value objects (non-negative enforced by Money)
  * - archived default false
@@ -113,6 +114,9 @@ public class Product {
         if (sku == null) {
             throw new IllegalArgumentException("Product SKU cannot be null");
         }
+        if (sku.length() > MAX_SKU_LENGTH) { // P07 — every builder (import, merge, derivation) stays within the column
+            throw new IllegalArgumentException("Product SKU cannot exceed " + MAX_SKU_LENGTH + " characters");
+        }
         
         // transportCost pre-check before Money wrapping (for backward compat. with Integer API)
         if (transportCost != null && transportCost < 0) {
@@ -164,7 +168,7 @@ public class Product {
         if (sku == null || sku.isBlank()) {
             return null;
         }
-        return sku.strip().toUpperCase(java.util.Locale.ROOT);
+        return sku.strip().replaceAll("\\s+", " ").toUpperCase(java.util.Locale.ROOT); // inner spaces collapsed
     }
     public UUID getCategoryId() { return categoryId; }
     /** Returns price as Money value object */

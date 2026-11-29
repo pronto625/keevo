@@ -2,6 +2,7 @@ package com.keevo.catalog.product.domain.entity;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.DisplayName;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.UUID;
@@ -115,15 +116,17 @@ class ProductTest {
     }
     
     @Test
-    @DisplayName("Should throw exception when SKU is invalid format")
-    void should_throw_exception_when_sku_is_invalid_format() {
+    @DisplayName("P07 decision 3: a free reference is accepted; one longer than 20 characters is refused")
+    void should_throw_exception_when_sku_is_too_long() {
+        assertDoesNotThrow(() -> new Product(UUID.randomUUID(), "Valid Name", "Description", "RIZ-LOCAL 5",
+                UUID.randomUUID(), null, null, null, null, false, ProductStatus.ACTIVE, Instant.now(), Instant.now()));
         // Given/When/Then
         assertThrows(IllegalArgumentException.class, () -> {
             new Product(
                 UUID.randomUUID(),
                 "Valid Name",
                 "Description",
-                "INVALID-SKU", // invalid SKU format
+                "ABCDEFGHIJKLMNOPQRSTU", // 21 characters: over products.sku VARCHAR(20)
                 UUID.randomUUID(),
                 null, // price
                 null, // buyPrice
