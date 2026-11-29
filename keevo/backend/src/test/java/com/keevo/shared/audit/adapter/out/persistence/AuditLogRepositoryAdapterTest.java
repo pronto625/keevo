@@ -229,4 +229,24 @@ class AuditLogRepositoryAdapterTest {
         return new AuditLogJpaEntity(UUID.randomUUID(), userId, entityType, entityId,
                 action, valueBefore, valueAfter, occurredAt);
     }
+
+    @Test
+    @org.junit.jupiter.api.DisplayName("P07 — a text search without a start date reads the last 365 days; with one, its own")
+    void p07_textSearchWithoutFromIsBounded() {
+        when(nativeQuery.getSingleResult()).thenReturn(0L);
+        adapter.count(new com.keevo.shared.application.port.AuditPort.AuditQuery(null, null, null, null, null, null,
+                null, "Riz"));
+        var from = org.mockito.ArgumentCaptor.forClass(Object.class);
+        verify(nativeQuery).setParameter(eq("fromTs"), from.capture());
+        org.assertj.core.api.Assertions.assertThat((java.time.Instant) from.getValue())
+                .isBetween(java.time.Instant.now().minus(java.time.Duration.ofDays(366)),
+                        java.time.Instant.now().minus(java.time.Duration.ofDays(364)));
+
+        reset(nativeQuery);
+        when(entityManager.createNativeQuery(anyString())).thenReturn(nativeQuery);
+        when(nativeQuery.getSingleResult()).thenReturn(0L);
+        adapter.count(new com.keevo.shared.application.port.AuditPort.AuditQuery(null, null, null, null, null, null,
+                null, null));
+        verify(nativeQuery, never()).setParameter(eq("fromTs"), any());
+    }
 }

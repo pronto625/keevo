@@ -85,6 +85,9 @@ public class AuditLogRepositoryAdapter implements AuditPort {
             ) e ON TRUE
             """;
 
+    /** P07 — the period a text search reads when no start date is given. */
+    static final int Q_WINDOW_DAYS = 365;
+
     private static final String ORDER_BY = " ORDER BY a.occurred_at DESC, a.id DESC";
 
     private final AuditLogSpringRepository repository;
@@ -207,6 +210,11 @@ public class AuditLogRepositoryAdapter implements AuditPort {
         if (query.from() != null) {
             where.add("a.occurred_at >= :fromTs");
             params.put("fromTs", query.from());
+        } else if (query.q() != null && !query.q().isBlank()) {
+            // P07 (FUS-NFR11) — a text search over « Toutes les dates » reads the last 365 days (the label is partly
+            // computed, no index can serve it): bounded by idx_audit_log_occurred instead of the whole log
+            where.add("a.occurred_at >= :fromTs");
+            params.put("fromTs", Instant.now().minus(Q_WINDOW_DAYS, ChronoUnit.DAYS));
         }
         if (query.to() != null) {
             where.add("a.occurred_at <= :toTs");
