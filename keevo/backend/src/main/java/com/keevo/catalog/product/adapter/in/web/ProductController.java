@@ -74,6 +74,40 @@ public class ProductController {
         this.entitlements = entitlements;
     }
 
+    /** P05 (K10a) — optional (the catalogue starts without sales); {@code null} in tests built by hand. */
+    private org.springframework.beans.factory.ObjectProvider<com.keevo.catalog.api.DraftPendingSaleStores>
+            pendingSaleStores;
+
+    /** P05 (K10a) — the store of a draft's pending sales (sales module), when it is there. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setPendingSaleStores(
+            org.springframework.beans.factory.ObjectProvider<com.keevo.catalog.api.DraftPendingSaleStores> stores) {
+        this.pendingSaleStores = stores;
+    }
+
+    /**
+     * P05 (K10a) — for the DRAFT products of a page, the store of their pending sales: ONE grouped query for the page,
+     * none when the page holds no draft (or no sales module).
+     */
+    private java.util.Map<UUID, com.keevo.catalog.api.DraftPendingSaleStores.PendingSaleStore> pendingSaleStores(
+            List<Product> products) {
+        var port = pendingSaleStores == null ? null : pendingSaleStores.getIfAvailable();
+        if (port == null) {
+            return java.util.Map.of();
+        }
+        List<UUID> drafts = products.stream()
+                .filter(p -> p.getStatus() == com.keevo.catalog.product.domain.entity.ProductStatus.DRAFT)
+                .map(Product::getId).toList();
+        return drafts.isEmpty() ? java.util.Map.of()
+                : port.storesOfPendingSales(TenantContext.getCurrentTenant(), drafts);
+    }
+
+    private static ProductResponseDto withPendingSaleStore(ProductResponseDto dto,
+            java.util.Map<UUID, com.keevo.catalog.api.DraftPendingSaleStores.PendingSaleStore> stores) {
+        var store = stores.get(dto.id());
+        return store == null ? dto : dto.withPendingSaleStore(store.storeId(), store.storeName());
+    }
+
     /** Story 22.19 (D19) — the per-store stock reader (inventory), when the stock module is there. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setStockQuantities(
@@ -186,10 +220,13 @@ public class ProductController {
         List<UUID> ids = products.stream().map(Product::getId).toList();
         java.util.Set<UUID> withPhoto = productRepository.findPhotoUrlsByIds(ids).keySet();
         java.util.Map<UUID, Integer> storeStock = storeStock(ids, storeId);
+        var draftStores = archivedOnly ? java.util.Map.<UUID, com.keevo.catalog.api.DraftPendingSaleStores
+                .PendingSaleStore>of() : pendingSaleStores(products); // P05 (K10a): one query per page
         List<ProductResponseDto> response = products.stream()
                 .map(p -> {
                     ProductResponseDto dto = ProductResponseDto.fromDomain(p).forReader(purchasePriceVisible)
                             .withHasPhoto(withPhoto.contains(p.getId()));
+                    dto = withPendingSaleStore(dto, draftStores);
                     return storeStock == null ? dto : dto.withStoreStock(storeStock.getOrDefault(p.getId(), 0));
                 })
                 .toList();
@@ -263,7 +300,8 @@ public class ProductController {
             @RequestParam(name = "storeId", required = false) UUID storeId) {
         return productRepository.findById(id)
                 .map(product -> {
-                    ProductResponseDto response = respond(product);
+                    ProductResponseDto response = withPendingSaleStore(respond(product),
+                            pendingSaleStores(List.of(product))); // P05 (K10a)
                     java.util.Map<UUID, Integer> stock = storeStock(List.of(id), storeId); // Story 22.19 (D19)
                     if (stock != null) {
                         response = response.withStoreStock(stock.getOrDefault(id, 0));

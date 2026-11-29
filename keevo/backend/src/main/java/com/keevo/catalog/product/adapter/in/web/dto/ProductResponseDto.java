@@ -38,7 +38,11 @@ public record ProductResponseDto(
         @JsonInclude(JsonInclude.Include.NON_NULL) Boolean hasPhoto,
         // Story 22.19 (D19) — the stock in the store asked by ?storeId= (0 without a level; absent otherwise or for an
         // untracked product)
-        @JsonInclude(JsonInclude.Include.NON_NULL) Integer storeStockQuantity
+        @JsonInclude(JsonInclude.Include.NON_NULL) Integer storeStockQuantity,
+        // P05 (K10a) — a DRAFT product sold in sales still waiting for validation, all in ONE store: that store (the
+        // default target of the draft's initial stock); absent otherwise (not a draft, no pending sale, several stores)
+        @JsonInclude(JsonInclude.Include.NON_NULL) UUID pendingSaleStoreId,
+        @JsonInclude(JsonInclude.Include.NON_NULL) String pendingSaleStoreName
 ) {
     /**
      * Story 16.13 (reprise, D2) — the same payload for a reader who may not see purchase prices
@@ -48,21 +52,32 @@ public record ProductResponseDto(
     public ProductResponseDto withoutPurchasePrices() {
         return new ProductResponseDto(id, name, description, sku, categoryId, price, null, null, stockQuantity,
                 archived, status, minimumThreshold, createdAt, updatedAt, trackStock, barcode, productKey,
-                priceManual, mergedIntoId, restored, hasPhoto, storeStockQuantity);
+                priceManual, mergedIntoId, restored, hasPhoto, storeStockQuantity, pendingSaleStoreId,
+                pendingSaleStoreName);
     }
 
     /** Story 22.19 (D20) — with the photo flag. */
     public ProductResponseDto withHasPhoto(boolean photo) {
         return new ProductResponseDto(id, name, description, sku, categoryId, price, buyPrice, transportCost,
                 stockQuantity, archived, status, minimumThreshold, createdAt, updatedAt, trackStock, barcode,
-                productKey, priceManual, mergedIntoId, restored, photo, storeStockQuantity);
+                productKey, priceManual, mergedIntoId, restored, photo, storeStockQuantity, pendingSaleStoreId,
+                pendingSaleStoreName);
     }
 
     /** Story 22.19 (D19) — with the stock of the store asked (ignored for an untracked product). */
     public ProductResponseDto withStoreStock(Integer quantity) {
         return new ProductResponseDto(id, name, description, sku, categoryId, price, buyPrice, transportCost,
                 stockQuantity, archived, status, minimumThreshold, createdAt, updatedAt, trackStock, barcode,
-                productKey, priceManual, mergedIntoId, restored, hasPhoto, trackStock ? quantity : null);
+                productKey, priceManual, mergedIntoId, restored, hasPhoto, trackStock ? quantity : null,
+                pendingSaleStoreId, pendingSaleStoreName);
+    }
+
+    /** P05 (K10a) — with the store of the draft's pending sales ({@code null} = absent). */
+    public ProductResponseDto withPendingSaleStore(UUID storeId, String storeName) {
+        return new ProductResponseDto(id, name, description, sku, categoryId, price, buyPrice, transportCost,
+                stockQuantity, archived, status, minimumThreshold, createdAt, updatedAt, trackStock, barcode,
+                productKey, priceManual, mergedIntoId, restored, hasPhoto, storeStockQuantity, storeId,
+                storeId == null ? null : storeName);
     }
 
     /** {@link #withoutPurchasePrices()} unless {@code purchasePriceVisible}. */
@@ -100,6 +115,8 @@ public record ProductResponseDto(
                 product.isPriceManual(),
                 product.getMergedIntoId(),
                 restored,
+                null,
+                null,
                 null,
                 null
         );
