@@ -86,8 +86,8 @@ public class ProductController {
     }
 
     /**
-     * P05 (K10a) — for the DRAFT products of a page, the store of their pending sales: ONE grouped query for the page,
-     * none when the page holds no draft (or no sales module).
+     * P05 (K10a) — for the DRAFT products of a list, the store of their pending sales: ONE grouped query for the whole
+     * list, none when it holds no draft (or no sales module).
      */
     private java.util.Map<UUID, com.keevo.catalog.api.DraftPendingSaleStores.PendingSaleStore> pendingSaleStores(
             List<Product> products) {
@@ -221,7 +221,7 @@ public class ProductController {
         java.util.Set<UUID> withPhoto = productRepository.findPhotoUrlsByIds(ids).keySet();
         java.util.Map<UUID, Integer> storeStock = storeStock(ids, storeId);
         var draftStores = archivedOnly ? java.util.Map.<UUID, com.keevo.catalog.api.DraftPendingSaleStores
-                .PendingSaleStore>of() : pendingSaleStores(products); // P05 (K10a): one query per page
+                .PendingSaleStore>of() : pendingSaleStores(products); // P05 (K10a): one query per list
         List<ProductResponseDto> response = products.stream()
                 .map(p -> {
                     ProductResponseDto dto = ProductResponseDto.fromDomain(p).forReader(purchasePriceVisible)

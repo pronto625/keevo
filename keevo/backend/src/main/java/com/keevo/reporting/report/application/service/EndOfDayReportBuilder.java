@@ -234,10 +234,9 @@ public class EndOfDayReportBuilder {
      */
     @SuppressWarnings("unchecked")
     private LocalDate earliestCountedDay(String storeId, String empId, Window w) {
-        Query q = entityManager.createNativeQuery(
-                "SELECT MIN(occurred_at) FROM sales WHERE store_id = CAST(:sid AS UUID) "
-                + (empId != null ? "AND employee_id = CAST(:eid AS UUID) " : "")
-                + "AND status <> 'CANCELLED' AND " + WINDOW);
+        // P05 review: two bounded index ranges (window on (store_id, occurred_at), late sales on (store_id,
+        // created_at)) — an OR between them could not bound the scan; LEAST ignores a NULL branch
+        Query q = entityManager.createNativeQuery(earliestCountedSql(empId != null));
         q.setParameter("sid", storeId);
         if (empId != null) {
             q.setParameter("eid", empId);
@@ -246,8 +245,25 @@ public class EndOfDayReportBuilder {
         Object first = rows == null || rows.isEmpty() ? null : rows.get(0);
         Instant at = first instanceof Timestamp ts ? ts.toInstant()
                 : first instanceof Instant i ? i
-                : first instanceof java.time.OffsetDateTime odt ? odt.toInstant() : null;
+                : first instanceof java.time.OffsetDateTime odt ? odt.toInstant()
+                // a driver answering without zone: the session runs in UTC
+                : first instanceof java.time.LocalDateTime ldt ? ldt.toInstant(java.time.ZoneOffset.UTC) : null;
         return at == null ? null : at.atZone(java.time.ZoneId.of("Africa/Douala")).toLocalDate();
+    }
+
+    /**
+     * P05 (K18) — the earliest counted sale of a closure window (named parameters {@code sid}, optional {@code eid},
+     * {@code start}, {@code end}, {@code lateFrom}, {@code until}): two bounded index ranges, the least of both.
+     */
+    public static String earliestCountedSql(boolean byEmployee) {
+        String scope = "FROM sales WHERE store_id = CAST(:sid AS UUID) "
+                + (byEmployee ? "AND employee_id = CAST(:eid AS UUID) " : "")
+                + "AND status <> 'CANCELLED' ";
+        return "SELECT LEAST("
+                + "(SELECT MIN(occurred_at) " + scope
+                + "AND occurred_at >= :start AND occurred_at <= :end AND created_at <= :until), "
+                + "(SELECT MIN(occurred_at) " + scope
+                + "AND created_at > :lateFrom AND created_at <= :until AND occurred_at <= :end))";
     }
 
     private int countPendingSales(String storeId, Window w) {

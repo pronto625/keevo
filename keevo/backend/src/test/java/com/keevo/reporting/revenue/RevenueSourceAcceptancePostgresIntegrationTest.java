@@ -436,6 +436,43 @@ class RevenueSourceAcceptancePostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("P05 K18: earliest counted sale — cancelled earlier sale and another employee's sale ignored; late "
+            + "sales counted through the created_at branch")
+    void earliestCountedSale_boundedBranches() {
+        var named = new org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate(jdbc);
+        UUID other = UUID.randomUUID();
+        Instant d23 = Instant.parse("2026-11-23T09:00:00Z");
+        Instant d20 = Instant.parse("2026-11-20T09:00:00Z");
+        sale(Instant.parse("2026-11-22T09:00:00Z"), 1000, "CANCELLED");                 // earlier, cancelled
+        sale(d23, 1000, "COMPLETED");                                                    // seller's first counted
+        UUID foreign = sale(Instant.parse("2026-11-21T09:00:00Z"), 1000, "COMPLETED");   // other employee
+        jdbc.update("UPDATE sales SET employee_id = ? WHERE id = ?", other, foreign);
+        // a late offline sale: happened before the window, received after the previous closure
+        UUID late = sale(d20, 1000, "COMPLETED");
+        jdbc.update("UPDATE sales SET created_at = ? WHERE id = ?", Timestamp.from(Instant.parse("2026-11-24T08:00:00Z")),
+                late);
+
+        var params = new org.springframework.jdbc.core.namedparam.MapSqlParameterSource()
+                .addValue("sid", store.toString()).addValue("eid", seller.toString())
+                .addValue("start", Timestamp.from(Instant.parse("2026-11-20T23:00:00Z")))
+                .addValue("end", Timestamp.from(Instant.parse("2026-11-28T22:00:00Z")))
+                .addValue("until", Timestamp.from(Instant.parse("2026-11-28T22:00:00Z")));
+
+        params.addValue("lateFrom", Timestamp.from(com.keevo.commerce.api.ClosureWindow.NEVER));
+        assertThat(named.queryForObject(
+                com.keevo.reporting.report.application.service.EndOfDayReportBuilder.earliestCountedSql(true),
+                params, Timestamp.class).toInstant()).isEqualTo(d23);
+        assertThat(named.queryForObject(
+                com.keevo.reporting.report.application.service.EndOfDayReportBuilder.earliestCountedSql(false),
+                params, Timestamp.class).toInstant()).isEqualTo(Instant.parse("2026-11-21T09:00:00Z"));
+
+        params.addValue("lateFrom", Timestamp.from(Instant.parse("2026-11-23T20:00:00Z")));
+        assertThat(named.queryForObject(
+                com.keevo.reporting.report.application.service.EndOfDayReportBuilder.earliestCountedSql(true),
+                params, Timestamp.class).toInstant()).isEqualTo(d20);
+    }
+
+    @Test
     @DisplayName("P05 K11: a product without buy price (0) is flagged, kept out of the known margin (never 100 %)")
     void productWithoutBuyPrice_flaggedNotCountedAtFullMargin() {
         UUID gateau = insertProduct("Gateau"); // buy price 0, transport 0

@@ -41,7 +41,8 @@ public class DailyReportFormatter {
         sb.append("\n");
 
         if (data.totalSales() == 0) {
-            sb.append("Aucune vente enregistrée aujourd'hui.");
+            // P05 (K18): with a period line, « aujourd'hui » would contradict it
+            sb.append(hasPeriod(data) ? "Aucune vente enregistrée sur la période." : "Aucune vente enregistrée aujourd'hui.");
             return sb.toString();
         }
 
@@ -144,8 +145,21 @@ public class DailyReportFormatter {
      * Format a multi-store combined summary section to append to a report or send separately.
      */
     public String formatCombinedSummary(String date, List<StoreRevenuePair> stores, int totalRevenue, int totalSales) {
+        return formatCombinedSummary(date, stores, totalRevenue, totalSales, null, null);
+    }
+
+    /**
+     * P05 (K18) — the combined summary with its real period: {@code periodStart} (the earliest period start of the
+     * included store reports) before {@code reportDate} adds « 🗓 Période : du … au … ».
+     */
+    public String formatCombinedSummary(String date, List<StoreRevenuePair> stores, int totalRevenue, int totalSales,
+                                        java.time.LocalDate periodStart, java.time.LocalDate reportDate) {
         StringBuilder sb = new StringBuilder();
         sb.append("\n📊 Résumé multi-boutiques — ").append(date).append("\n");
+        if (periodStart != null && reportDate != null && periodStart.isBefore(reportDate)) {
+            sb.append(PERIOD_PREFIX).append(periodStart.format(FR_DATE))
+              .append(" au ").append(reportDate.format(FR_DATE)).append("\n");
+        }
         sb.append("💰 CA Total toutes boutiques : ").append(formatXAF(totalRevenue)).append(" FCFA\n");
         sb.append("🛍 Total ventes : ").append(totalSales).append("\n");
         for (StoreRevenuePair store : stores) {
@@ -164,9 +178,33 @@ public class DailyReportFormatter {
      * covers its own day only.
      */
     private void appendPeriod(StringBuilder sb, EndOfDayReportData data) {
-        if (data.periodStart() != null && data.periodStart().isBefore(data.reportDate())) {
-            sb.append("🗓 Période : du ").append(data.periodStart().format(FR_DATE))
+        if (hasPeriod(data)) {
+            sb.append(PERIOD_PREFIX).append(data.periodStart().format(FR_DATE))
               .append(" au ").append(data.reportDate().format(FR_DATE)).append("\n");
+        }
+    }
+
+    private static boolean hasPeriod(EndOfDayReportData data) {
+        return data.periodStart() != null && data.reportDate() != null && data.periodStart().isBefore(data.reportDate());
+    }
+
+    static final String PERIOD_PREFIX = "🗓 Période : du ";
+
+    /**
+     * P05 (K18) — the period start written in a store report's text by {@link #appendPeriod} (read back by the
+     * combined summary, which is built from the stored store reports); empty when the report has no period line.
+     */
+    public static java.util.Optional<java.time.LocalDate> periodStartOf(String content) {
+        if (content == null) return java.util.Optional.empty();
+        int at = content.indexOf(PERIOD_PREFIX);
+        if (at < 0) return java.util.Optional.empty();
+        int from = at + PERIOD_PREFIX.length();
+        int to = content.indexOf(" au ", from);
+        if (to < 0) return java.util.Optional.empty();
+        try {
+            return java.util.Optional.of(java.time.LocalDate.parse(content.substring(from, to), FR_DATE));
+        } catch (java.time.format.DateTimeParseException e) {
+            return java.util.Optional.empty();
         }
     }
 

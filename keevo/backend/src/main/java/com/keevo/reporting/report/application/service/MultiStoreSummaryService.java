@@ -91,7 +91,13 @@ public class MultiStoreSummaryService {
                 .toList();
 
         String dateStr = today.format(java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy", java.util.Locale.FRENCH));
-        String combinedContent = formatter.formatCombinedSummary(dateStr, stores, totalRevenue, totalSales);
+        // P05 (K18): a store report that caught up earlier days carries its period; the summary states the widest one
+        java.time.LocalDate periodStart = storeReports.stream()
+                .map(r -> DailyReportFormatter.periodStartOf(r.getContent()))
+                .flatMap(java.util.Optional::stream)
+                .min(java.util.Comparator.naturalOrder()).orElse(null);
+        String combinedContent = formatter.formatCombinedSummary(dateStr, stores, totalRevenue, totalSales,
+                periodStart, today);
 
         EndOfDayReport combined = EndOfDayReport.createNew(
                 command.tenantId(), command.storeId(), "Toutes boutiques",

@@ -175,4 +175,25 @@ class DailyReportFormatterTest {
         assertThat(result).doesNotContain("Période").contains("(Manuel)\n\n💰");
         assertThat(sampleData(5, 150000).withPeriodStart(LocalDate.of(2026, 5, 15)).periodStart()).isNull();
     }
+
+    @Test
+    void p05_combinedSummary_statesThePeriod_andTheStoreLineIsReadBack() {
+        String combined = formatter.formatCombinedSummary("28 novembre 2026", List.of(), 0, 0,
+                LocalDate.of(2026, 11, 23), LocalDate.of(2026, 11, 28));
+        assertThat(combined).contains("🗓 Période : du 23 novembre 2026 au 28 novembre 2026");
+        assertThat(formatter.formatCombinedSummary("28 novembre 2026", List.of(), 0, 0,
+                LocalDate.of(2026, 11, 28), LocalDate.of(2026, 11, 28))).doesNotContain("Période");
+
+        String store = formatter.format(sampleData(5, 150000).withPeriodStart(LocalDate.of(2026, 5, 10)));
+        assertThat(DailyReportFormatter.periodStartOf(store)).contains(LocalDate.of(2026, 5, 10));
+        assertThat(DailyReportFormatter.periodStartOf("Contenu")).isEmpty();
+    }
+
+    @Test
+    void p05_noSaleOverACaughtUpPeriod_doesNotSayToday() {
+        String result = formatter.format(sampleData(0, 0).withPeriodStart(LocalDate.of(2026, 5, 10)));
+        assertThat(result).contains("Période").contains("Aucune vente enregistrée sur la période.")
+                .doesNotContain("aujourd'hui");
+        assertThat(formatter.format(sampleData(0, 0))).contains("Aucune vente enregistrée aujourd'hui.");
+    }
 }

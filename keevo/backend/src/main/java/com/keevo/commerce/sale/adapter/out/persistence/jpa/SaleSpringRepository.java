@@ -67,16 +67,26 @@ public interface SaleSpringRepository extends JpaRepository<SaleJpaEntity, UUID>
                                        @Param("lateFrom") Instant lateFrom,
                                        @Param("receivedUntil") Instant receivedUntil);
 
-    /** P05 (K18) — earliest sale time a day closure counts (same window as {@link #findForClosure}, not cancelled). */
+    /**
+     * P05 (K18) — earliest sale time a day closure counts, window branch: a range on {@code (store_id, occurred_at)}
+     * (not cancelled). The late branch is {@link #findEarliestLateForClosure}; the closure takes the least of both.
+     */
     @Query("SELECT MIN(s.occurredAt) FROM SaleJpaEntity s WHERE s.storeId = :storeId " +
            "AND s.status <> 'CANCELLED' " +
-           "AND s.occurredAt <= :end AND s.createdAt <= :receivedUntil " +
-           "AND (s.occurredAt >= :start OR s.createdAt > :lateFrom)")
-    Instant findEarliestCountedForClosure(@Param("storeId") UUID storeId,
-                                          @Param("start") Instant start,
-                                          @Param("end") Instant end,
-                                          @Param("lateFrom") Instant lateFrom,
-                                          @Param("receivedUntil") Instant receivedUntil);
+           "AND s.occurredAt >= :start AND s.occurredAt <= :end AND s.createdAt <= :receivedUntil")
+    Instant findEarliestInWindowForClosure(@Param("storeId") UUID storeId,
+                                           @Param("start") Instant start,
+                                           @Param("end") Instant end,
+                                           @Param("receivedUntil") Instant receivedUntil);
+
+    /** P05 (K18) — late branch: sales received after {@code lateFrom}, a range on {@code (store_id, created_at)}. */
+    @Query("SELECT MIN(s.occurredAt) FROM SaleJpaEntity s WHERE s.storeId = :storeId " +
+           "AND s.status <> 'CANCELLED' " +
+           "AND s.createdAt > :lateFrom AND s.createdAt <= :receivedUntil AND s.occurredAt <= :end")
+    Instant findEarliestLateForClosure(@Param("storeId") UUID storeId,
+                                       @Param("end") Instant end,
+                                       @Param("lateFrom") Instant lateFrom,
+                                       @Param("receivedUntil") Instant receivedUntil);
 
     /**
      * Find sales for a store within a date range with a specific status.

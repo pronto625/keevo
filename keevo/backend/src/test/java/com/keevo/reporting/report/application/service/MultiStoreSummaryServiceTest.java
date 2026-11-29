@@ -107,7 +107,7 @@ class MultiStoreSummaryServiceTest {
                         stubReport(UUID.randomUUID(), "Boutique A", 100000, 5),
                         stubReport(UUID.randomUUID(), "Boutique B", 80000, 4)
                 ));
-        when(formatter.formatCombinedSummary(anyString(), any(), anyInt(), anyInt())).thenReturn("Résumé combiné");
+        when(formatter.formatCombinedSummary(anyString(), any(), anyInt(), anyInt(), any(), any())).thenReturn("Résumé combiné");
         when(ownerRecipientResolver.resolveOwnerWhatsAppPhone(anyString())).thenReturn(Optional.empty());
 
         service.checkAndGenerateCombinedSummary(command);
@@ -124,7 +124,7 @@ class MultiStoreSummaryServiceTest {
                 .thenReturn(List.of());
         when(reportRepository.findByDateAndTenant(any(), anyString(), eq(ReportType.DAILY)))
                 .thenReturn(List.of(stubReport(UUID.randomUUID(), "A", 50000, 3)));
-        when(formatter.formatCombinedSummary(anyString(), any(), anyInt(), anyInt())).thenReturn("Résumé");
+        when(formatter.formatCombinedSummary(anyString(), any(), anyInt(), anyInt(), any(), any())).thenReturn("Résumé");
         when(ownerRecipientResolver.resolveOwnerWhatsAppPhone(anyString())).thenReturn(Optional.of("+237600000999"));
 
         service.checkAndGenerateCombinedSummary(command);
@@ -140,7 +140,7 @@ class MultiStoreSummaryServiceTest {
                 .thenReturn(List.of());
         when(reportRepository.findByDateAndTenant(any(), anyString(), eq(ReportType.DAILY)))
                 .thenReturn(List.of(stubReport(UUID.randomUUID(), "A", 50000, 3)));
-        when(formatter.formatCombinedSummary(anyString(), any(), anyInt(), anyInt())).thenReturn("Résumé");
+        when(formatter.formatCombinedSummary(anyString(), any(), anyInt(), anyInt(), any(), any())).thenReturn("Résumé");
         when(ownerRecipientResolver.resolveOwnerWhatsAppPhone(anyString())).thenReturn(Optional.of("+237600000999"));
         doThrow(new RuntimeException("WhatsApp error")).when(whatsAppSender).sendReport(anyString(), anyString());
 
@@ -160,7 +160,7 @@ class MultiStoreSummaryServiceTest {
                 .thenReturn(List.of());
         when(reportRepository.findByDateAndTenant(any(), anyString(), eq(ReportType.DAILY)))
                 .thenReturn(List.of(stubReport(UUID.randomUUID(), "A", 50000, 3)));
-        when(formatter.formatCombinedSummary(anyString(), any(), anyInt(), anyInt())).thenReturn("Résumé");
+        when(formatter.formatCombinedSummary(anyString(), any(), anyInt(), anyInt(), any(), any())).thenReturn("Résumé");
         lenient().when(ownerRecipientResolver.resolveOwnerWhatsAppPhone(anyString()))
                 .thenReturn(Optional.of("+237600000999"));
     }
@@ -186,5 +186,26 @@ class MultiStoreSummaryServiceTest {
         verify(reportRepository, atLeast(1)).save(argThat(r -> r.getReportType() == ReportType.DAILY_COMBINED
                 && r.getDeliveryStatus() == com.keevo.reporting.report.domain.model.DeliveryStatus.IN_APP_ONLY));
         verify(whatsAppSender, never()).sendNotification(anyString(), any());
+    }
+
+    @Test
+    void p05_combined_carriesTheWidestPeriodOfTheStoreReports() {
+        when(storeRepository.countActive()).thenReturn(2);
+        when(reportRepository.allStoresClosedForDate(anyString(), any(), eq(2))).thenReturn(true);
+        when(reportRepository.findByDateAndTenant(any(), anyString(), eq(ReportType.DAILY_COMBINED)))
+                .thenReturn(List.of());
+        EndOfDayReport caughtUp = EndOfDayReport.createNew("kv_test01", UUID.randomUUID(), "A", null, null,
+                ReportType.DAILY, LocalDate.now(),
+                "📊 Rapport global — A\n📅 28 novembre 2026\n🗓 Période : du 23 novembre 2026 au 28 novembre 2026\n",
+                5000, 3, true);
+        when(reportRepository.findByDateAndTenant(any(), anyString(), eq(ReportType.DAILY)))
+                .thenReturn(List.of(caughtUp, stubReport(UUID.randomUUID(), "B", 1000, 1)));
+        when(formatter.formatCombinedSummary(anyString(), any(), anyInt(), anyInt(), any(), any())).thenReturn("R");
+        lenient().when(ownerRecipientResolver.resolveOwnerWhatsAppPhone(anyString())).thenReturn(Optional.empty());
+
+        service.checkAndGenerateCombinedSummary(command);
+
+        verify(formatter).formatCombinedSummary(anyString(), any(), eq(6000), eq(4),
+                eq(LocalDate.of(2026, 11, 23)), any());
     }
 }

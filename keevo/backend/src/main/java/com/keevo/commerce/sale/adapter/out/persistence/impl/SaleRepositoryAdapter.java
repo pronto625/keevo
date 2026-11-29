@@ -200,8 +200,16 @@ public class SaleRepositoryAdapter implements SaleRepository {
 
     @Override
     public java.util.Optional<Instant> findEarliestCountedForClosure(UUID storeId, ClosureWindow window) {
-        return java.util.Optional.ofNullable(springRepository.findEarliestCountedForClosure(storeId, window.start(),
-                window.end(), window.lateFrom(), window.receivedUntil()));
+        // two bounded index ranges (window on occurred_at, late sales on created_at) instead of one OR that cannot bound
+        // the scan; the least of both
+        Instant inWindow = springRepository.findEarliestInWindowForClosure(storeId, window.start(), window.end(),
+                window.receivedUntil());
+        Instant late = window.lateFrom().equals(ClosureWindow.NEVER) ? null
+                : springRepository.findEarliestLateForClosure(storeId, window.end(), window.lateFrom(),
+                        window.receivedUntil());
+        if (inWindow == null) return java.util.Optional.ofNullable(late);
+        if (late == null) return java.util.Optional.of(inWindow);
+        return java.util.Optional.of(late.isBefore(inWindow) ? late : inWindow);
     }
 
     @Override

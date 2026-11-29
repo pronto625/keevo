@@ -22,6 +22,9 @@ public final class MovementNotesLabel {
             "annulation vente", "Annulation de la vente",
             "correction vente", "Correction de la vente");
 
+    /** Trailing separators left by a removed identifier (« Vente #», « Transfert : »); compiled once. */
+    private static final java.util.regex.Pattern TRAILING_SEPARATORS = java.util.regex.Pattern.compile("[\\s#:·,;-]+$");
+
     private MovementNotesLabel() {
     }
 
@@ -32,7 +35,7 @@ public final class MovementNotesLabel {
             return null;
         }
         // trailing separators left by a removed identifier (« Vente #», « Transfert : »)
-        cleaned = cleaned.replaceAll("[\\s#:·,;-]+$", "").trim();
+        cleaned = TRAILING_SEPARATORS.matcher(cleaned).replaceAll("").trim();
         if (cleaned.isEmpty()) {
             return null;
         }

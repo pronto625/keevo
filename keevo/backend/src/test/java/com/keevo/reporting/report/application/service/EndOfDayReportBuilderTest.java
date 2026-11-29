@@ -106,7 +106,7 @@ class EndOfDayReportBuilderTest {
         Query earliest = mock(Query.class);
         when(earliest.setParameter(anyString(), any())).thenReturn(earliest);
         when(earliest.getResultList()).thenReturn(List.of(java.sql.Timestamp.from(Instant.parse("2026-05-10T09:00:00Z"))));
-        when(entityManager.createNativeQuery(org.mockito.ArgumentMatchers.startsWith("SELECT MIN(occurred_at)")))
+        when(entityManager.createNativeQuery(org.mockito.ArgumentMatchers.startsWith("SELECT LEAST(")))
                 .thenReturn(earliest);
 
         EndOfDayReportData data = builder.build(storeId, Instant.EPOCH, Instant.now(), "T", date, LocalTime.NOON, true);
@@ -120,11 +120,25 @@ class EndOfDayReportBuilderTest {
         Query earliest = mock(Query.class);
         when(earliest.setParameter(anyString(), any())).thenReturn(earliest);
         when(earliest.getResultList()).thenReturn(List.of(java.sql.Timestamp.from(Instant.parse("2026-05-15T07:00:00Z"))));
-        when(entityManager.createNativeQuery(org.mockito.ArgumentMatchers.startsWith("SELECT MIN(occurred_at)")))
+        when(entityManager.createNativeQuery(org.mockito.ArgumentMatchers.startsWith("SELECT LEAST(")))
                 .thenReturn(earliest);
 
         EndOfDayReportData data = builder.build(storeId, Instant.EPOCH, Instant.now(), "T", date, LocalTime.NOON, false);
 
         assertThat(data.periodStart()).isNull();
+    }
+
+    @Test
+    void build_driverAnsweringLocalDateTime_isReadAsUtc() {
+        stubAllQueries(3, 60000, 40000, 20000, 0, 0, 0);
+        Query earliest = mock(Query.class);
+        when(earliest.setParameter(anyString(), any())).thenReturn(earliest);
+        when(earliest.getResultList()).thenReturn(List.of(java.time.LocalDateTime.parse("2026-05-10T09:00:00")));
+        when(entityManager.createNativeQuery(org.mockito.ArgumentMatchers.startsWith("SELECT LEAST(")))
+                .thenReturn(earliest);
+
+        EndOfDayReportData data = builder.build(storeId, Instant.EPOCH, Instant.now(), "T", date, LocalTime.NOON, true);
+
+        assertThat(data.periodStart()).isEqualTo(LocalDate.of(2026, 5, 10));
     }
 }
