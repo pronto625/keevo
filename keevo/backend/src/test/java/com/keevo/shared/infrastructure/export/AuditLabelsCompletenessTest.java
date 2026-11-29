@@ -147,6 +147,19 @@ class AuditLabelsCompletenessTest {
 
         List<String> missing = keys.stream().filter(k -> !labelled(k)).toList();
         assertThat(missing).as("keys without a French label (humanized in English otherwise)").isEmpty();
+
+        // P07 review — a label that is just the humanized key reads as English on screen (« Active »): only the
+        // words that are the same in French may stay so, each one checked by hand
+        java.util.Set<String> sameInFrench = java.util.Set.of("type", "description", "format", "mode", "module",
+                "logo", "photo", "active", "source", "justification", "motif", "pack", "statut"); // French keys
+        List<String> englishLooking = keys.stream()
+                .filter(k -> !AuditChangesFormatter.isHiddenKey(k) && !sameInFrench.contains(k))
+                .filter(k -> {
+                    String label = AuditLabels.FIELDS.getOrDefault(k, AuditLabels.CONTEXT.get(k));
+                    return label != null && label.equals(ExportValues.humanize(k));
+                }).toList();
+        assertThat(englishLooking).as("labels identical to the humanized key").isEmpty();
+        assertThat(keys).contains("accountActive");
     }
 
     @Test

@@ -625,8 +625,8 @@ public class AuditEventListener {
         String name = event.fullName() != null && !event.fullName().isBlank() ? event.fullName()
                 : names.employeeName(schema(event.tenantId()), event.employeeId());
         write(event.actorId(), event.tenantId(), event.active() ? "EMPLOYEE_REACTIVATED" : "EMPLOYEE_DEACTIVATED",
-                "Employee", event.employeeId(), map("active", !event.active()), map("name", name, "active",
-                        event.active()), null, name, null, null);
+                "Employee", event.employeeId(), map("accountActive", !event.active()), // P07: « Compte actif »
+                map("name", name, "accountActive", event.active()), null, name, null, null);
         log.info("AUDIT: employee_{} employeeId={} tenantId={} actorId={}", event.active() ? "reactivated"
                 : "deactivated", event.employeeId(), event.tenantId(), event.actorId());
     }

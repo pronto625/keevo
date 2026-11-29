@@ -1193,6 +1193,7 @@
   },
   "audit" : {
     "fields" : {
+      "accountActive" : "Compte actif",
       "activated" : "Activée",
       "active" : "Active",
       "address" : "Adresse",
@@ -1217,7 +1218,6 @@
       "contactName" : "Personne à contacter",
       "costPrice" : "Prix de revient",
       "country" : "Pays",
-      "createdAt" : "Créé le",
       "creditNoteNumber" : "Numéro d'avoir",
       "currentQuantity" : "Quantité actuelle",
       "deactivated" : "Désactivée",
@@ -1307,7 +1307,6 @@
       "type" : "Type",
       "unit" : "Unité",
       "unitPrice" : "Prix unitaire",
-      "updatedAt" : "Modifié le",
       "username" : "Identifiant",
       "website" : "Site web",
       "weeklyReportChannel" : "Envoi du rapport hebdomadaire",
@@ -1434,12 +1433,14 @@
       "actorLabel",
       "cancelledBy",
       "counts",
+      "createdAt",
       "criteria",
       "datasets",
       "ip",
       "occurredAt",
       "schemaName",
-      "tenantId"
+      "tenantId",
+      "updatedAt"
     ],
     "codeKeys" : [
       "channel",

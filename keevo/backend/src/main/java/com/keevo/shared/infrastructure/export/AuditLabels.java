@@ -196,6 +196,7 @@ public final class AuditLabels {
             entry("type", "Type"),
             entry("archived", "Archivé"),
             entry("active", "Active"),
+            entry("accountActive", "Compte actif"),                     // P07: a member's account (deactivate / reactivate)
             entry("activated", "Activée"),
             entry("deactivated", "Désactivée"),
             entry("status", "Statut"),
@@ -242,8 +243,6 @@ public final class AuditLabels {
             entry("itemsSnapshot", "Articles"),
             entry("scheduledDeletionAt", "Suppression prévue le"),
             entry("cancelledAt", "Annulée le"),
-            entry("createdAt", "Créé le"),
-            entry("updatedAt", "Modifié le"),
             entry("storeName", "Boutique"),
             entry("sectorType", "Secteur"),
             entry("categoriesCreated", "Catégories créées"),
@@ -464,7 +463,10 @@ public final class AuditLabels {
             "tenantId",
             "datasets",
             "criteria",
-            "counts");                                                         // P07 — flattened into labelled keys
+            "counts",
+            // P07 — timestamps of a snapshot: noise in a change list (V1 did not show them)
+            "createdAt",
+            "updatedAt");                                                         // P07 — flattened into labelled keys
 
     /** Keys whose string values are codes (translated through {@link #VALUES}, else humanized). */
     public static final Set<String> CODE_KEYS = Set.of(
