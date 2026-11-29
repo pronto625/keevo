@@ -118,8 +118,9 @@ public class DashboardService implements GetDashboardSummaryUseCase {
         List<DailyCAEntry> weeklyCA         = chart(docs, "week", windows.weeks(), startTomorrow);
         List<DailyCAEntry> monthlyCA        = chart(docs, "month", windows.months(), startTomorrow);
         List<DailyCAEntry> yearlyCA         = chart(docs, "year", windows.years(), startTomorrow);
-        List<StoreOverviewEntry> stores     = getStoreOverviews(revenue.storeScoped().documents(),
-                startToday, startYesterday, windows);
+        RevenueQueryPort.Relations scoped = revenue.storeScoped();
+        List<StoreOverviewEntry> stores     = getStoreOverviews(scoped.documents(), scoped.lines(),
+                startToday, startYesterday, start7DaysAgo, windows);
 
         // « Chiffre d'affaires total » — same rules as todayCA (revenue source, corrected total_amount).
         Instant startOfWeek = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
@@ -286,7 +287,8 @@ public class DashboardService implements GetDashboardSummaryUseCase {
 
     private record StoreDays(long today, long yesterday) {}
 
-    private List<StoreOverviewEntry> getStoreOverviews(String docs, Instant startToday, Instant startYesterday,
+    private List<StoreOverviewEntry> getStoreOverviews(String docs, String lines, Instant startToday,
+                                                       Instant startYesterday, Instant start7DaysAgo,
                                                        ChartWindows windows) {
         Map<String, String> stores = new LinkedHashMap<>();
         jdbc.query("SELECT id, name FROM stores WHERE is_active = true",
@@ -317,6 +319,10 @@ public class DashboardService implements GetDashboardSummaryUseCase {
         Map<String, List<DailyCAEntry>> monthly = chartByStore(docs, "month", windows.months(), windows.end());
         Map<String, List<DailyCAEntry>> yearly  = chartByStore(docs, "year", windows.years(), windows.end());
 
+        Map<String, List<TopProductEntry>> tops = new HashMap<>();
+        Map<String, List<TopProductEntry>> worsts = new HashMap<>();
+        productsByStore(lines, start7DaysAgo, windows.end(), STORE_PRODUCTS_LIMIT, tops, worsts);
+
         List<StoreOverviewEntry> overviews = new ArrayList<>(stores.size());
         stores.forEach((storeId, storeName) -> {
             StoreDays d = days.getOrDefault(storeId, new StoreDays(0, 0));
@@ -324,8 +330,48 @@ public class DashboardService implements GetDashboardSummaryUseCase {
                     storeId, storeName, d.today(), d.yesterday(), employees.getOrDefault(storeId, 0),
                     StoreOverviewEntry.computeStatus(d.today(), d.yesterday()),
                     daily.getOrDefault(storeId, List.of()), weekly.getOrDefault(storeId, List.of()),
-                    monthly.getOrDefault(storeId, List.of()), yearly.getOrDefault(storeId, List.of())));
+                    monthly.getOrDefault(storeId, List.of()), yearly.getOrDefault(storeId, List.of()),
+                    tops.getOrDefault(storeId, List.of()), worsts.getOrDefault(storeId, List.of())));
         });
         return overviews;
+    }
+
+    /** P07 (PIL-03) — best / least sold products per store shown on the store card. */
+    static final int STORE_PRODUCTS_LIMIT = 5;
+
+    /**
+     * P07 (PIL-03) — every store's best sellers (most units first) and least sold (fewest units first, only products
+     * with units left after credit notes) over [from, to), in ONE statement: lines aggregated per (store, product),
+     * ranked by {@code ROW_NUMBER() OVER (PARTITION BY store …)}. Share = the product's revenue in its store's ranked
+     * revenue. Same naming rule as the all-stores lists (catalogue name, else the name on the lines).
+     */
+    private void productsByStore(String lines, Instant from, Instant to, int limit,
+                                 Map<String, List<TopProductEntry>> tops, Map<String, List<TopProductEntry>> worsts) {
+        String sql = "WITH agg AS (SELECT r.store_id, r.product_id, "
+                + "COALESCE(MAX(p.name), MAX(r.product_name)) AS product_name, SUM(r.quantity)::int AS units_sold, "
+                + "SUM(r.subtotal) AS revenue FROM " + lines + " r LEFT JOIN products p ON p.id = r.product_id "
+                + "WHERE r.store_id IS NOT NULL AND r.product_id IS NOT NULL AND r.occurred_at >= ? "
+                + "AND r.occurred_at < ? GROUP BY r.store_id, r.product_id), "
+                + "ranked AS (SELECT agg.*, SUM(agg.revenue) OVER (PARTITION BY agg.store_id) AS store_revenue, "
+                + "ROW_NUMBER() OVER (PARTITION BY agg.store_id ORDER BY agg.units_sold DESC, agg.product_id) AS top_rank, "
+                + "ROW_NUMBER() OVER (PARTITION BY agg.store_id, (agg.units_sold > 0) "
+                + "ORDER BY agg.units_sold ASC, agg.product_id) AS worst_rank FROM agg) "
+                + "SELECT * FROM ranked WHERE top_rank <= ? OR (units_sold > 0 AND worst_rank <= ?) "
+                + "ORDER BY store_id, top_rank";
+        Map<String, java.util.TreeMap<Long, TopProductEntry>> worstOrdered = new HashMap<>();
+        jdbc.query(sql, rs -> {
+            String store = rs.getString("store_id");
+            long revenue = rs.getLong("revenue");
+            long storeRevenue = rs.getLong("store_revenue");
+            TopProductEntry entry = new TopProductEntry(rs.getString("product_id"), rs.getString("product_name"),
+                    rs.getInt("units_sold"), revenue, storeRevenue > 0 ? (double) revenue / storeRevenue * 100.0 : 0.0);
+            if (rs.getLong("top_rank") <= limit) {
+                tops.computeIfAbsent(store, k -> new ArrayList<>()).add(entry);
+            }
+            if (rs.getInt("units_sold") > 0 && rs.getLong("worst_rank") <= limit) {
+                worstOrdered.computeIfAbsent(store, k -> new java.util.TreeMap<>()).put(rs.getLong("worst_rank"), entry);
+            }
+        }, Timestamp.from(from), Timestamp.from(to), limit, limit);
+        worstOrdered.forEach((store, ordered) -> worsts.put(store, new ArrayList<>(ordered.values())));
     }
 }

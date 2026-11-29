@@ -75,7 +75,9 @@ public record DashboardSummaryResponseDto(
             List<DailyCADto> dailyCA,
             List<DailyCADto> weeklyCA,
             List<DailyCADto> monthlyCA,
-            List<DailyCADto> yearlyCA
+            List<DailyCADto> yearlyCA,
+            List<TopProductDto> topProducts,   // P07 (PIL-03) — additive: the store's best sellers (7 days, ≤ 5)
+            List<TopProductDto> worstProducts  // P07 (PIL-03) — additive: its least sold (7 days, ≤ 5)
     ) {
         public static StoreOverviewDto from(DashboardSummary.StoreOverviewEntry e) {
             return new StoreOverviewDto(
@@ -84,7 +86,9 @@ public record DashboardSummaryResponseDto(
                     e.dailyCA().stream().map(DailyCADto::from).toList(),
                     e.weeklyCA().stream().map(DailyCADto::from).toList(),
                     e.monthlyCA().stream().map(DailyCADto::from).toList(),
-                    e.yearlyCA().stream().map(DailyCADto::from).toList()
+                    e.yearlyCA().stream().map(DailyCADto::from).toList(),
+                    e.topProducts().stream().map(TopProductDto::from).toList(),
+                    e.worstProducts().stream().map(TopProductDto::from).toList()
             );
         }
     }

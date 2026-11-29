@@ -154,6 +154,41 @@ class DashboardServicePostgresIntegrationTest extends PostgresIntegrationTest {
         return new DashboardService(jdbc, clock, FixedRevenueSource.POS_ONLY).execute(new GetDashboardSummaryQuery("public"));
     }
 
+    @Test
+    @DisplayName("P07 (PIL-03) — each store card carries its best and least sold products of the last 7 days")
+    void storeTopAndWorstProducts() {
+        UUID store = insertStore();
+        UUID other = insertStore();
+        UUID rice = insertProduct("ACTIVE", false, true, 0);
+        UUID oil = insertProduct("ACTIVE", false, true, 0);
+        UUID soap = insertProduct("ACTIVE", false, true, 0);
+        Instant day = Instant.parse("2026-03-10T10:00:00Z");
+        insertItem(insertSale(store, day, 5000), rice, 5, 1000, day);
+        insertItem(insertSale(store, day, 1500), oil, 1, 1500, day);
+        insertItem(insertSale(store, day, 600), soap, 2, 300, day);
+        insertItem(insertSale(other, day, 900), soap, 9, 100, day);
+        insertItem(insertSale(store, day.minusSeconds(10 * 86400L), 99), oil, 50, 2, day.minusSeconds(10 * 86400L));
+
+        DashboardSummary summary = summary(at("2026-03-11T12:00:00Z"));
+        var card = storeOverview(summary, store);
+
+        assertThat(card.topProducts()).extracting(DashboardSummary.TopProductEntry::productId)
+                .containsExactly(rice.toString(), soap.toString(), oil.toString());
+        assertThat(card.topProducts().get(0).unitsSold()).isEqualTo(5);
+        assertThat(card.topProducts().get(0).revenue()).isEqualTo(5000);
+        assertThat(card.worstProducts()).extracting(DashboardSummary.TopProductEntry::productId)
+                .containsExactly(oil.toString(), soap.toString(), rice.toString());
+        assertThat(storeOverview(summary, other).topProducts()).singleElement()
+                .satisfies(e -> assertThat(e.unitsSold()).isEqualTo(9));
+    }
+
+    private void insertItem(UUID sale, UUID product, int quantity, int unitPrice, Instant at) {
+        jdbc.update("INSERT INTO sale_items (id, applied_unit_price, created_at, product_id, product_name, quantity, "
+                        + "subtotal, sale_id, catalogue_unit_price) VALUES (?, ?, ?, ?, 'Article', ?, ?, ?, ?)",
+                UUID.randomUUID(), unitPrice, Timestamp.from(at), product, quantity, quantity * unitPrice, sale,
+                unitPrice);
+    }
+
     private static void assertHasAtLeast(List<DailyCAEntry> series, String period, long amount) {
         assertThat(series).filteredOn(e -> e.date().equals(period)).singleElement()
                 .satisfies(e -> assertThat(e.amount()).isGreaterThanOrEqualTo(amount));

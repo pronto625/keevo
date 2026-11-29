@@ -103,8 +103,23 @@ public record DashboardSummary(
             List<DailyCAEntry> dailyCA,
             List<DailyCAEntry> weeklyCA,
             List<DailyCAEntry> monthlyCA,
-            List<DailyCAEntry> yearlyCA
+            List<DailyCAEntry> yearlyCA,
+            List<TopProductEntry> topProducts,   // P07 (PIL-03): the store's 5 best sellers over 7 days
+            List<TopProductEntry> worstProducts  // P07 (PIL-03): its 5 least sold (with units left) over 7 days
     ) {
+        public StoreOverviewEntry {
+            topProducts = topProducts == null ? List.of() : List.copyOf(topProducts);
+            worstProducts = worstProducts == null ? List.of() : List.copyOf(worstProducts);
+        }
+
+        /** Without per-store products (pre-P07 shape). */
+        public StoreOverviewEntry(String storeId, String storeName, long todayCA, long yesterdayCA, int employeeCount,
+                                  String statusLevel, List<DailyCAEntry> dailyCA, List<DailyCAEntry> weeklyCA,
+                                  List<DailyCAEntry> monthlyCA, List<DailyCAEntry> yearlyCA) {
+            this(storeId, storeName, todayCA, yesterdayCA, employeeCount, statusLevel, dailyCA, weeklyCA, monthlyCA,
+                    yearlyCA, List.of(), List.of());
+        }
+
         public static String computeStatus(long todayCA, long yesterdayCA) {
             if (yesterdayCA == 0) return "STABLE";
             double ratio = (double) todayCA / yesterdayCA;
