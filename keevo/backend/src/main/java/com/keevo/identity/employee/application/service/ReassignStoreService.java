@@ -56,6 +56,12 @@ public class ReassignStoreService implements ReassignStoreUseCase {
         eventPublisher.publishEvent(new EmployeeStoreReassignedEvent(
                 command.actorId(), command.employeeId(),
                 oldStoreId, command.newStoreId(), Instant.now()));
+        // P07 — the store change in the company's history (« Employé modifié — Boutique »), as the REST update does
+        if (!java.util.Objects.equals(oldStoreId, command.newStoreId())) {
+            eventPublisher.publishEvent(new com.keevo.shared.event.catalog.employee.EmployeeUpdatedEvent(
+                    command.actorId(), com.keevo.shared.infrastructure.persistence.TenantContext.getCurrentTenant(),
+                    command.employeeId(), java.util.List.of("storeId"), Instant.now()));
+        }
 
         return updated;
     }

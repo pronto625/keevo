@@ -31,9 +31,16 @@ public class CreateSupplierSyncHandler extends AbstractSyncOperationHandler {
     private final SupplierQueryPort supplierQuery;
     private final SupplierCommandPort supplierCommand;
 
+    private org.springframework.context.ApplicationEventPublisher events; // P07: « Fournisseur créé »
+
     public CreateSupplierSyncHandler(SupplierQueryPort supplierQuery, SupplierCommandPort supplierCommand) {
         this.supplierQuery = supplierQuery;
         this.supplierCommand = supplierCommand;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setEvents(org.springframework.context.ApplicationEventPublisher events) {
+        this.events = events;
     }
 
     @Override
@@ -81,6 +88,10 @@ public class CreateSupplierSyncHandler extends AbstractSyncOperationHandler {
                 (String) p.get("phone"),
                 (String) p.getOrDefault("email", null),
                 productIds));
+        if (events != null) { // P07 — the app's creation is audited like the REST one (once: idempotency above)
+            events.publishEvent(new com.keevo.shared.event.catalog.contact.SupplierCreatedEvent(
+                    saved.id(), saved.name(), actorId, tenantId, java.time.Instant.now()));
+        }
 
         return new SyncOperationResult(operation.operationId(), SyncOperationStatus.APPLIED,
                 saved.id().toString(), null);

@@ -133,6 +133,9 @@ public class RefreshTokenService implements RefreshTokenUseCase {
         for (int hops = 0; token != null && hops < MAX_CHAIN_HOPS; hops++) {
             if (!token.revoked()) {
                 refreshTokenRepository.save(token.revokedOutright());
+                // P07 — « Déconnexion » in the company's history (the user is the actor)
+                eventPublisher.publishEvent(new DeviceSessionClosedEvent(token.userId(), token.tenantId(),
+                        token.userId(), DeviceSessionClosedEvent.Scope.LOGOUT, token.deviceLabel(), 1, Instant.now()));
                 return;
             }
             if (!token.isRotated()) {

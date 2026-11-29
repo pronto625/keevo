@@ -76,7 +76,7 @@ class CreateClientSyncHandlerTest {
         verify(createClient).execute(captor.capture());
         assertThat(captor.getValue()).isEqualTo(new CreateClientUseCase.CreateClientCommand(clientId,
                 "Alice Dupont", "+237690000001", null, "VIP", ClientProfileInput.NONE, null, ClientAccess.SYSTEM,
-                ACTOR_ID, TENANT_ID, false));
+                ACTOR_ID, TENANT_ID, true)); // P07: « Client créé » audited for an app creation
     }
 
     @Test

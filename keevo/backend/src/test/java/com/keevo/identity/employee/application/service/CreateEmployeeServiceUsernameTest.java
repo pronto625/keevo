@@ -119,7 +119,7 @@ class CreateEmployeeServiceUsernameTest {
         verify(userRepository, never()).save(any());
         verify(userRepository, never()).findByPhoneNumber(any());
         verify(membershipRepository).save(any(UserTenantMembership.class));
-        verify(eventPublisher).publishEvent(any(Object.class));
+        verify(eventPublisher, org.mockito.Mockito.times(2)).publishEvent(any(Object.class)); // P07: + EmployeeAddedEvent
     }
 
     @Test

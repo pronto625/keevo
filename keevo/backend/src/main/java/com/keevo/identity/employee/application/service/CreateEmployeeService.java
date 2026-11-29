@@ -145,6 +145,11 @@ public class CreateEmployeeService implements CreateEmployeeUseCase {
         eventPublisher.publishEvent(new EmployeeCreatedEvent(
                 command.actorId(), newUser.getId(), employee.getId(),
                 command.storeId(), Instant.now()));
+        // P07 — « Employé ajouté » in the company's history (V1 parity): name, store, role, never the phone
+        eventPublisher.publishEvent(new com.keevo.shared.event.catalog.employee.EmployeeAddedEvent(
+                command.actorId(), com.keevo.shared.infrastructure.persistence.TenantContext.getCurrentTenant(),
+                employee.getId(), fullName(command.firstName(), command.lastName()), command.storeId(),
+                command.role(), Instant.now()));
 
         return new CreateEmployeeResult(employee, tempPassword);
     }
@@ -199,5 +204,10 @@ public class CreateEmployeeService implements CreateEmployeeUseCase {
             throw new DomainException(ErrorCode.USERNAME_ALREADY_EXISTS);
         }
         throw new DomainException(ErrorCode.USER_ALREADY_EXISTS, "phone number already registered");
+    }
+
+    private static String fullName(String first, String last) {
+        String name = ((first == null ? "" : first) + " " + (last == null ? "" : last)).strip();
+        return name.isEmpty() ? null : name;
     }
 }

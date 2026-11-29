@@ -96,9 +96,13 @@ class ReassignStoreServiceTest {
         reassignStoreService.execute(new ReassignStoreCommand(actorId, employeeId, newStoreId));
 
         ArgumentCaptor<Object> eventCaptor = ArgumentCaptor.forClass(Object.class);
-        verify(eventPublisher).publishEvent(eventCaptor.capture());
-        assertThat(eventCaptor.getValue()).isInstanceOf(EmployeeStoreReassignedEvent.class);
-        EmployeeStoreReassignedEvent event = (EmployeeStoreReassignedEvent) eventCaptor.getValue();
+        verify(eventPublisher, org.mockito.Mockito.times(2)).publishEvent(eventCaptor.capture());
+        assertThat(eventCaptor.getAllValues().get(0)).isInstanceOf(EmployeeStoreReassignedEvent.class);
+        // P07 — the store change audited as « Employé modifié — Boutique »
+        assertThat(eventCaptor.getAllValues().get(1))
+                .isInstanceOfSatisfying(com.keevo.shared.event.catalog.employee.EmployeeUpdatedEvent.class,
+                        e -> assertThat(e.fieldsChanged()).containsExactly("storeId"));
+        EmployeeStoreReassignedEvent event = (EmployeeStoreReassignedEvent) eventCaptor.getAllValues().get(0);
         assertThat(event.oldStoreId()).isEqualTo(oldStoreId);
         assertThat(event.newStoreId()).isEqualTo(newStoreId);
     }

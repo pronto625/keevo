@@ -34,6 +34,8 @@ public record DeviceSessionClosedEvent(
         /** Every other session of the user closed. */
         ALL_OTHERS,
         /** A replayed refresh token revoked the device chain. */
-        REPLAY
+        REPLAY,
+        /** P07 — the user signed out on this device (POST /auth/logout). */
+        LOGOUT
     }
 }

@@ -177,4 +177,51 @@ class AuditEventListenerSubjectTest {
         assertThat(new ObjectMapper().readValue(written().valueAfter(), Map.class).get("paymentMethod"))
                 .isEqualTo("Espèces");
     }
+
+    @Test
+    @DisplayName("P07 device pass — employee added / deactivated / reactivated, role change named, client updated, logout")
+    void teamClientsAndLogout() throws Exception {
+        listener.on(new com.keevo.shared.event.catalog.employee.EmployeeAddedEvent(user, SCHEMA, employee,
+                "Test Septieme", store, "EMPLOYEE", Instant.now()));
+        AuditPort.AuditEntry added = written();
+        assertThat(added.action()).isEqualTo("EMPLOYEE_CREATED");
+        assertThat(added.entityLabel()).isEqualTo("Test Septieme");
+        assertThat(new ObjectMapper().readValue(added.valueAfter(), Map.class))
+                .containsEntry("storeName", "Boutique Centre").containsEntry("role", "EMPLOYEE");
+
+        for (boolean active : new boolean[]{false, true}) {
+            audit = mock(AuditPort.class);
+            listener = new AuditEventListener(audit, new ObjectMapper(), null, new AuditWriteContextResolver(), names);
+            listener.on(new com.keevo.shared.event.catalog.employee.EmployeeActiveChangedEvent(user, SCHEMA, employee,
+                    "Test Septieme", active, Instant.now()));
+            assertThat(written().action()).isEqualTo(active ? "EMPLOYEE_REACTIVATED" : "EMPLOYEE_DEACTIVATED");
+        }
+
+        audit = mock(AuditPort.class);
+        listener = new AuditEventListener(audit, new ObjectMapper(), null, new AuditWriteContextResolver(), names);
+        listener.on(new com.keevo.shared.event.catalog.employee.EmployeeRoleChangedEvent(user, SCHEMA, employee,
+                "EMPLOYEE", "MANAGER", Instant.now()));
+        assertThat(written().entityLabel()).isEqualTo("Paul Mbida");
+
+        audit = mock(AuditPort.class);
+        listener = new AuditEventListener(audit, new ObjectMapper(), null, new AuditWriteContextResolver(), names);
+        listener.on(new EmployeeUpdatedEvent(user, SCHEMA, employee, List.of("storeId", "firstName"), Instant.now()));
+        assertThat(new ObjectMapper().readValue(written().valueAfter(), Map.class).get("fieldsChanged"))
+                .isEqualTo(List.of("Boutique", "Prénom"));
+
+        audit = mock(AuditPort.class);
+        listener = new AuditEventListener(audit, new ObjectMapper(), null, new AuditWriteContextResolver(), names);
+        listener.on(new com.keevo.shared.event.catalog.contact.ClientUpdatedEvent(UUID.randomUUID(), "Marie Ngo",
+                Map.of("address", "Akwa"), Map.of("address", "Bonapriso"), store, user, SCHEMA, Instant.now()));
+        AuditPort.AuditEntry client = written();
+        assertThat(client.action()).isEqualTo("CLIENT_UPDATED");
+        assertThat(client.entityLabel()).isEqualTo("Marie Ngo");
+
+        audit = mock(AuditPort.class);
+        listener = new AuditEventListener(audit, new ObjectMapper(), null, new AuditWriteContextResolver(), names);
+        listener.on(new com.keevo.shared.event.catalog.auth.DeviceSessionClosedEvent(user, SCHEMA, user,
+                com.keevo.shared.event.catalog.auth.DeviceSessionClosedEvent.Scope.LOGOUT, "Redmi 13C", 1,
+                Instant.now()));
+        assertThat(written().action()).isEqualTo("USER_LOGGED_OUT");
+    }
 }

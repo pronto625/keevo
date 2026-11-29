@@ -36,6 +36,7 @@ class AuditLabelsCompletenessTest {
     /** Services building the before / after maps that events carry to the listener. */
     private static final List<Path> MAP_BUILDERS = List.of(
             SRC.resolve("crm/contact/application/usecase/UpdateSupplierUseCase.java"),
+            SRC.resolve("crm/contact/application/usecase/UpdateClientUseCase.java"),
             SRC.resolve("identity/company/application/service/CompanyProfileService.java"),
             SRC.resolve("identity/onboarding/application/service/UpdateReportPreferencesService.java"),
             SRC.resolve("catalog/product/application/usecase/UpdateProductUseCase.java"));

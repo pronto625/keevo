@@ -48,6 +48,28 @@ class UpdateClientUseCaseTest {
     private static final Instant NOW = Instant.now();
 
     @Test
+    @DisplayName("P07 — « Client modifié »: only the changed fields; nothing changed → no event")
+    void p07_clientUpdatedEvent() {
+        var events = org.mockito.Mockito.mock(org.springframework.context.ApplicationEventPublisher.class);
+        var withEvents = new UpdateClientUseCase(clientRepository, finder(), storeScope(), events);
+        UUID id = UUID.randomUUID();
+        Client existing = new Client(id, "Alice", "+22670000001", null, null, false, NOW, NOW);
+        when(clientRepository.findById(id)).thenReturn(Optional.of(existing));
+        when(clientRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        withEvents.execute(new UpdateClientUseCase.UpdateClientCommand(id, null, null, "alice@mail.com", null,
+                UUID.randomUUID()));
+        var captor = org.mockito.ArgumentCaptor.forClass(com.keevo.shared.event.catalog.contact.ClientUpdatedEvent.class);
+        verify(events).publishEvent(captor.capture());
+        assertThat(captor.getValue().after()).containsOnlyKeys("email").containsEntry("email", "alice@mail.com");
+        assertThat(captor.getValue().name()).isEqualTo("Alice");
+
+        org.mockito.Mockito.reset(events);
+        withEvents.execute(new UpdateClientUseCase.UpdateClientCommand(id, "Alice", null, null, null, UUID.randomUUID()));
+        org.mockito.Mockito.verifyNoInteractions(events);
+    }
+
+    @Test
     @DisplayName("updates provided fields and saves the updated client")
     void should_update_fields_and_save() {
         UUID id = UUID.randomUUID();

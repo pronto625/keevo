@@ -416,6 +416,16 @@ public class AuditEventListener {
                 event.clientId(), event.tenantId(), event.actorId());
     }
 
+    /** P07 — « Client modifié »: the fields that changed, before → after. */
+    @EventListener
+    public void on(com.keevo.shared.event.catalog.contact.ClientUpdatedEvent event) {
+        write(event.actorId(), event.tenantId(), "CLIENT_UPDATED", "Client", event.clientId(),
+                event.before().isEmpty() ? null : event.before(), event.after(),
+                event.storeId(), event.name(), null, null);
+        log.info("AUDIT: client_updated clientId={} fields={} tenantId={} actorId={}",
+                event.clientId(), event.after().keySet(), event.tenantId(), event.actorId());
+    }
+
     @EventListener
     public void on(ClientArchivedEvent event) {
         write(event.actorId(), event.tenantId(), "CLIENT_ARCHIVED", "Client", event.clientId(),
@@ -591,10 +601,34 @@ public class AuditEventListener {
     @EventListener
     public void on(EmployeeUpdatedEvent event) {
         write(event.actorId(), event.tenantId(), "EMPLOYEE_UPDATED", "Employee", event.employeeId(),
-                null, map("fieldsChanged", event.fieldsChanged()), null,
+                null, map("fieldsChanged", frenchFields(event.fieldsChanged())), null,
                 names.employeeName(schema(event.tenantId()), event.employeeId()), null, null); // P07 (AUD-6)
         log.info("AUDIT: employee_updated employeeId={} fieldsChanged={} tenantId={} actorId={}",
                 event.employeeId(), event.fieldsChanged(), event.tenantId(), event.actorId());
+    }
+
+    /** P07 — « Employé ajouté » (V1 parity): the member's name, store and role — never his phone. */
+    @EventListener
+    public void on(com.keevo.shared.event.catalog.employee.EmployeeAddedEvent event) {
+        String store = names.storeName(schema(event.tenantId()), event.storeId());
+        write(event.actorId(), event.tenantId(), "EMPLOYEE_CREATED", "Employee", event.employeeId(),
+                null, map("name", event.fullName(), "storeName", store, "role", event.role()),
+                event.storeId(), event.fullName() != null ? event.fullName()
+                        : names.employeeName(schema(event.tenantId()), event.employeeId()), null, null);
+        log.info("AUDIT: employee_created employeeId={} tenantId={} actorId={}",
+                event.employeeId(), event.tenantId(), event.actorId());
+    }
+
+    /** P07 — « Employé désactivé » / « Employé réactivé ». */
+    @EventListener
+    public void on(com.keevo.shared.event.catalog.employee.EmployeeActiveChangedEvent event) {
+        String name = event.fullName() != null && !event.fullName().isBlank() ? event.fullName()
+                : names.employeeName(schema(event.tenantId()), event.employeeId());
+        write(event.actorId(), event.tenantId(), event.active() ? "EMPLOYEE_REACTIVATED" : "EMPLOYEE_DEACTIVATED",
+                "Employee", event.employeeId(), map("active", !event.active()), map("name", name, "active",
+                        event.active()), null, name, null, null);
+        log.info("AUDIT: employee_{} employeeId={} tenantId={} actorId={}", event.active() ? "reactivated"
+                : "deactivated", event.employeeId(), event.tenantId(), event.actorId());
     }
 
     @EventListener
@@ -602,7 +636,7 @@ public class AuditEventListener {
         write(event.actorId(), event.tenantId(), "EMPLOYEE_ROLE_CHANGED", "Employee", event.employeeId(),
                 map("role", event.previousRole()),
                 map("role", event.newRole()),
-                null, null, null, null);
+                null, names.employeeName(schema(event.tenantId()), event.employeeId()), null, null); // P07
         log.info("AUDIT: employee_role_changed employeeId={} {}→{} tenantId={} actorId={}",
                 event.employeeId(), event.previousRole(), event.newRole(),
                 event.tenantId(), event.actorId());
@@ -623,6 +657,7 @@ public class AuditEventListener {
     static final String ACTION_DEVICE_SESSION_CLOSED = "DEVICE_SESSION_CLOSED";
     static final String ACTION_DEVICE_SESSIONS_CLOSED = "DEVICE_SESSIONS_CLOSED";
     static final String ACTION_DEVICE_SESSION_REPLAY_REVOKED = "DEVICE_SESSION_REPLAY_REVOKED";
+    static final String ACTION_USER_LOGGED_OUT = "USER_LOGGED_OUT"; // P07 — « Déconnexion »
 
     /**
      * « Appareil déconnecté » / « Toutes les autres sessions fermées » / « Session coupée par
@@ -635,7 +670,11 @@ public class AuditEventListener {
             case ONE -> ACTION_DEVICE_SESSION_CLOSED;
             case ALL_OTHERS -> ACTION_DEVICE_SESSIONS_CLOSED;
             case REPLAY -> ACTION_DEVICE_SESSION_REPLAY_REVOKED;
+            case LOGOUT -> ACTION_USER_LOGGED_OUT; // P07
         };
+        if (event.tenantId() == null) {
+            return; // a session without company (login pending): nothing to write in a company's history
+        }
         UUID actor = event.actorId() != null ? event.actorId() : event.targetUserId();
         String previous = TenantContext.getCurrentTenant();
         boolean bind = previous == null || !previous.equals(event.tenantId());
@@ -1142,6 +1181,13 @@ public class AuditEventListener {
     private String inventoryCountLabel(InventoryCountSavedEvent event) {
         String store = names.storeName(schema(event.tenantId()), event.storeId());
         return store == null ? LABEL_INVENTORY_COUNT : store;
+    }
+
+    /** P07 — the changed fields of an employee in French (« Boutique », « Prénom »…), never a raw key. */
+    static List<String> frenchFields(List<String> fields) {
+        if (fields == null) return null;
+        return fields.stream().map(f -> AuditLabels.FIELDS.getOrDefault(f,
+                com.keevo.shared.infrastructure.export.ExportValues.humanize(f))).toList();
     }
 
     private static String day(java.time.Instant at) {

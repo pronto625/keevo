@@ -275,11 +275,17 @@ class CreateEmployeeServiceTest {
                 actorId, "+237690000004", "Jean", "Doe", storeId));
 
         ArgumentCaptor<Object> eventCaptor = ArgumentCaptor.forClass(Object.class);
-        verify(eventPublisher).publishEvent(eventCaptor.capture());
-        assertThat(eventCaptor.getValue()).isInstanceOf(EmployeeCreatedEvent.class);
-        EmployeeCreatedEvent event = (EmployeeCreatedEvent) eventCaptor.getValue();
+        verify(eventPublisher, org.mockito.Mockito.times(2)).publishEvent(eventCaptor.capture());
+        assertThat(eventCaptor.getAllValues().get(0)).isInstanceOf(EmployeeCreatedEvent.class);
+        EmployeeCreatedEvent event = (EmployeeCreatedEvent) eventCaptor.getAllValues().get(0);
         assertThat(event.actorId()).isEqualTo(actorId);
         assertThat(event.storeId()).isEqualTo(storeId);
+        // P07 — « Employé ajouté » with the member's name and store (never his phone)
+        assertThat(eventCaptor.getAllValues().get(1))
+                .isInstanceOfSatisfying(com.keevo.shared.event.catalog.employee.EmployeeAddedEvent.class, e -> {
+                    assertThat(e.fullName()).isEqualTo("Jean Doe");
+                    assertThat(e.storeId()).isEqualTo(storeId);
+                });
     }
 
     @Test

@@ -125,5 +125,11 @@ public class DeactivateEmployeeService implements DeactivateEmployeeUseCase {
         eventPublisher.publishEvent(new EmployeeDeactivatedEvent(
                 command.actorId(), command.employeeId(),
                 employee.getUserId(), Instant.now()));
+        // P07 — « Employé désactivé » in the company's history
+        eventPublisher.publishEvent(new com.keevo.shared.event.catalog.employee.EmployeeActiveChangedEvent(
+                command.actorId(), tenantSchema, command.employeeId(),
+                (((employee.getFirstName() == null ? "" : employee.getFirstName()) + " "
+                        + (employee.getLastName() == null ? "" : employee.getLastName())).strip()),
+                false, Instant.now()));
     }
 }

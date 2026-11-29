@@ -55,6 +55,7 @@ public final class AuditLabels {
             entry("CLIENT_CREATED", "Client créé"),
             entry("CLIENT_ARCHIVED", "Client archivé"),
             entry("CLIENT_UNARCHIVED", "Client désarchivé"),
+            entry("CLIENT_UPDATED", "Client modifié"),                              // P07
             entry("CLIENT_MARKETING_CONSENT_GIVEN", "Accord marketing donné"),      // Story 20.2
             entry("CLIENT_MARKETING_CONSENT_WITHDRAWN", "Accord marketing retiré"), // Story 20.2
             entry("CLIENT_STORE_CHANGED", "Client changé de boutique"),            // Story 20.2
@@ -78,10 +79,13 @@ public final class AuditLabels {
             entry("EMPLOYEE_UPDATED", "Employé modifié"),
             entry("EMPLOYEE_ROLE_CHANGED", "Rôle modifié"),
             entry("EMPLOYEE_PASSWORD_SET_BY_OWNER", "Mot de passe défini"),
+            entry("EMPLOYEE_DEACTIVATED", "Employé désactivé"),                     // P07
+            entry("EMPLOYEE_REACTIVATED", "Employé réactivé"),                      // P07
             // Device sessions (Story 16.11)
             entry("DEVICE_SESSION_CLOSED", "Appareil déconnecté"),
             entry("DEVICE_SESSIONS_CLOSED", "Toutes les autres sessions fermées"),
             entry("DEVICE_SESSION_REPLAY_REVOKED", "Session coupée par sécurité"),
+            entry("USER_LOGGED_OUT", "Déconnexion"),                                 // P07
             // External AI access (Story 21.9)
             entry("MCP_TOKEN_CREATED", "Accès IA externe créé"),
             entry("MCP_TOKEN_REVOKED", "Accès IA externe révoqué"),
@@ -283,6 +287,12 @@ public final class AuditLabels {
             entry("quoteReference", "Référence du devis"),
             entry("clientName", "Client"),
             entry("paymentMethod", "Mode de paiement"),
+            // P07 — client update diff (Bref profile fields)
+            entry("clientNotes", "Remarques"),
+            entry("clientType", "Type de client"),
+            entry("contactName", "Personne à contacter"),
+            entry("website", "Site web"),
+            entry("birthDate", "Date de naissance"),
             entry("dueDate", "Échéance"),                                  // P07 (AUD-5) — instalment change
             // Invoice sending, company identity (Story 14.2)
             entry("sentTo", "Envoyée au"),
@@ -349,6 +359,8 @@ public final class AuditLabels {
             entry("EMAIL", "E-mail"),
             entry("bref", "Bref Point"),                                               // Story 24.6: import source
             // P07 (AUD-5) — metadata kind of an admin module change (ModuleLifecycleService)
+            entry("PERSON", "Particulier"),                                          // P07: client type
+            entry("COMPANY", "Entreprise"),
             entry("BUNDLE", "Pack appliqué"),
             entry("FORCED", "Désactivation forcée"),
             // P07 (AUD-4) — payment method codes sent by the apps (lower case), written in French since P07
@@ -451,6 +463,6 @@ public final class AuditLabels {
     /** Keys whose string values are codes (translated through {@link #VALUES}, else humanized). */
     public static final Set<String> CODE_KEYS = Set.of(
             "status", "type", "movementType", "role", "scope", "source", "previousRole", "newRole",
-            "storeType", "sectorType", "mode", "channel", "kind",
+            "storeType", "sectorType", "mode", "channel", "kind", "clientType",
             "method", "paymentMethod"); // P07 (AUD-4): lower-case payment codes of old rows (VALUES cash, mobile_money…)
 }

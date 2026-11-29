@@ -135,11 +135,15 @@ class DeactivateEmployeeServiceTest {
         deactivateEmployeeService.execute(new DeactivateEmployeeCommand(actorId, employeeId));
 
         ArgumentCaptor<Object> eventCaptor = ArgumentCaptor.forClass(Object.class);
-        verify(eventPublisher).publishEvent(eventCaptor.capture());
-        assertThat(eventCaptor.getValue()).isInstanceOf(EmployeeDeactivatedEvent.class);
-        EmployeeDeactivatedEvent event = (EmployeeDeactivatedEvent) eventCaptor.getValue();
+        verify(eventPublisher, org.mockito.Mockito.times(2)).publishEvent(eventCaptor.capture());
+        assertThat(eventCaptor.getAllValues().get(0)).isInstanceOf(EmployeeDeactivatedEvent.class);
+        EmployeeDeactivatedEvent event = (EmployeeDeactivatedEvent) eventCaptor.getAllValues().get(0);
         assertThat(event.actorId()).isEqualTo(actorId);
         assertThat(event.userId()).isEqualTo(userId);
+        // P07 — « Employé désactivé » in the company's history
+        assertThat(eventCaptor.getAllValues().get(1))
+                .isInstanceOfSatisfying(com.keevo.shared.event.catalog.employee.EmployeeActiveChangedEvent.class,
+                        e -> assertThat(e.active()).isFalse());
     }
 
     @Test

@@ -93,8 +93,23 @@ public class ReactivateEmployeeService implements ReactivateEmployeeUseCase {
             }
         }
 
+        boolean wasInactive = employee.getStatus() != EmployeeStatus.ACTIVE;
         employeeRepository.updateStatus(command.employeeId(), EmployeeStatus.ACTIVE);
 
         membershipRepository.reactivate(employee.getUserId(), tenantId);
+        if (wasInactive && events != null) { // P07 — « Employé réactivé » (an idempotent replay writes nothing)
+            events.publishEvent(new com.keevo.shared.event.catalog.employee.EmployeeActiveChangedEvent(
+                    command.actorId(), currentSchema, command.employeeId(),
+                    (((employee.getFirstName() == null ? "" : employee.getFirstName()) + " "
+                            + (employee.getLastName() == null ? "" : employee.getLastName())).strip()),
+                    true, java.time.Instant.now()));
+        }
+    }
+
+    private org.springframework.context.ApplicationEventPublisher events;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setEvents(org.springframework.context.ApplicationEventPublisher events) {
+        this.events = events;
     }
 }

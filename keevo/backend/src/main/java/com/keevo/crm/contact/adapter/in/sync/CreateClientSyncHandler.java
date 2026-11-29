@@ -20,7 +20,7 @@ import java.util.UUID;
  * <p>Idempotent: if a client with the same UUID already exists the operation is
  * returned as APPLIED without creating a duplicate.
  *
- * <p>Story 20.2 — same rules as the REST create ({@link CreateClientUseCase}, without its audit event as before):
+ * <p>Story 20.2 — same rules as the REST create ({@link CreateClientUseCase}; P07: with its audit event, written once):
  * Bref fields, store assignment (a store member's own store; another {@code storeId} → REJECTED {@code FORBIDDEN};
  * an OWNER's unknown store → REJECTED {@code VALIDATION_ERROR}). Same phone in the same store → still
  * {@code APPLIED}, with {@code reason = DUPLICATE_PHONE} and {@code conflictData.existingClientId} (oldest match).
@@ -82,7 +82,7 @@ public class CreateClientSyncHandler extends AbstractSyncOperationHandler {
                 CurrentClientAccess.get(),
                 actorId,
                 tenantId,
-                false));
+                true)); // P07 — « Client créé » for an app creation too (the idempotency check above writes it once)
         String savedId = result.client().id().toString();
         if (result.duplicates().isEmpty()) {
             return new SyncOperationResult(operation.operationId(), SyncOperationStatus.APPLIED, savedId, null);
