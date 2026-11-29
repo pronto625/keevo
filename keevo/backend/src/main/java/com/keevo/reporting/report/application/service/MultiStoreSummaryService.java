@@ -53,6 +53,9 @@ public class MultiStoreSummaryService {
      * If ALL active stores have been closed for today, generates a DAILY_COMBINED report.
      */
     public void checkAndGenerateCombinedSummary(GenerateReportCommand command) {
+        if (command.silent()) {
+            return; // P07 decision 4 — a past day caught up: no combined summary (only the latest day sends one)
+        }
         int activeStoreCount = storeQuery.countActive(TenantContext.getCurrentTenant());
         if (activeStoreCount <= 1) {
             // Single store: no combined report needed

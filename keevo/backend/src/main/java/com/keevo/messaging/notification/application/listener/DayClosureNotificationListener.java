@@ -56,6 +56,10 @@ public class DayClosureNotificationListener {
         log.info("[FCM-CLOSURE] DayClosedEvent received: closureId={} storeId={} tenantId={} isAutomatic={}",
                 event.closureId(), event.storeId(), event.tenantId(), event.isAutomatic());
 
+        if (event.silent()) {
+            log.info("[FCM-CLOSURE] Past day caught up — no push (closureId={})", event.closureId());
+            return; // P07 decision 4 — only the latest day of a catch-up is notified
+        }
         try {
             DayClosureSummary s = event.summary();
             if (event.isAutomatic() && s.totalSales() == 0) {

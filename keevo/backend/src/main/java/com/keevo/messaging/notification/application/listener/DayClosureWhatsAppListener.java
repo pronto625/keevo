@@ -80,6 +80,10 @@ public class DayClosureWhatsAppListener {
         try {
             log.info("DayClosedEvent received: storeId={}, isAutomatic={}",
                     event.storeId(), event.isAutomatic());
+            if (event.silent()) {
+                log.info("Day-closure WhatsApp skipped: past day caught up (storeId={})", event.storeId());
+                return; // P07 decision 4 — only the latest day of a catch-up is sent
+            }
 
             // v1s-14-16 / v1s-14-17: owner check before building the report — never a fallback recipient.
             // The resolver returns empty for a null/blank tenant, a missing owner or an unusable phone.

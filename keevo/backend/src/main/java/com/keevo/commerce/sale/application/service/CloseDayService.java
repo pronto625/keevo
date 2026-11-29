@@ -132,7 +132,8 @@ public class CloseDayService implements CloseDayUseCase {
                 window.start(),
                 window.end(),
                 window.lateFrom(),
-                window.receivedUntil()
+                window.receivedUntil(),
+                command.silent() // P07 decision 4: a past day caught up by the scheduler
         );
         eventPublisher.publishEvent(event);
 

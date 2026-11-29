@@ -96,6 +96,56 @@ class DayClosureAutoSchedulerTest {
         verify(closeDayUseCase).closeDay(any(CloseDayCommand.class));
     }
 
+    // ── P07 decision 4 — catch-up, one closure per day, capped at 7 ──────
+
+    private List<CloseDayCommand> runWithLastClosure(LocalDate lastClosedDay) {
+        var tenant = createTenant(TENANT_SCHEMA, TenantStatus.ACTIVE);
+        when(tenantRepository.findAll()).thenReturn(List.of(tenant));
+        when(storeRepository.findAllActive()).thenReturn(List.of(createStore(STORE_ID, "Boutique Test")));
+        when(tenantPreferencesRepository.findByCurrentTenant())
+                .thenReturn(Optional.of(defaultEodPrefs("20:00:00", true)));
+        when(dayClosureRepository.existsByStoreIdAndDate(eq(STORE_ID), any(LocalDate.class))).thenReturn(false);
+        Instant lastAt = lastClosedDay.atTime(20, 0).atZone(WAT).toInstant();
+        when(dayClosureRepository.findLastClosureForStore(STORE_ID)).thenReturn(Optional.of(new DayClosure(
+                UUID.randomUUID(), STORE_ID, SYSTEM_UUID, lastAt,
+                new DayClosureSummary(0, 0, null, null, 0, 0, 0, 0, 0), true, TENANT_SCHEMA)));
+        when(closeDayUseCase.closeDay(any(CloseDayCommand.class))).thenReturn(null);
+
+        scheduler.runAutoClosure();
+
+        var captor = org.mockito.ArgumentCaptor.forClass(CloseDayCommand.class);
+        verify(closeDayUseCase, org.mockito.Mockito.atLeastOnce()).closeDay(captor.capture());
+        return captor.getAllValues();
+    }
+
+    @Test
+    void p07_storeUnclosedForThreeDays_getsThreeAscendingClosures_onlyTheLastNotSilent() {
+        // last closure on Thursday 01/01 → Sat 03/01, Sun 04/01 and Mon 05/01 (today) are closed
+        List<CloseDayCommand> commands = runWithLastClosure(MONDAY_DATE.minusDays(4));
+
+        assertThat(commands).hasSize(4); // 02/01, 03/01, 04/01 and today
+        assertThat(commands.subList(0, 3)).allSatisfy(c -> {
+            assertThat(c.silent()).isTrue();
+            assertThat(c.isAutomatic()).isTrue();
+        });
+        assertThat(commands).extracting(CloseDayCommand::closedAt).containsExactly(
+                LocalDate.of(2026, 1, 3).atStartOfDay(WAT).toInstant().minusSeconds(1),
+                LocalDate.of(2026, 1, 4).atStartOfDay(WAT).toInstant().minusSeconds(1),
+                LocalDate.of(2026, 1, 5).atStartOfDay(WAT).toInstant().minusSeconds(1),
+                null);
+        assertThat(commands.get(3).silent()).isFalse();
+    }
+
+    @Test
+    void p07_gapOfTenDays_closesOnlyTheLastSevenDays() {
+        List<CloseDayCommand> commands = runWithLastClosure(MONDAY_DATE.minusDays(10));
+
+        assertThat(commands).hasSize(DayClosureAutoScheduler.CATCH_UP_DAYS);
+        assertThat(commands.get(0).closedAt())
+                .isEqualTo(MONDAY_DATE.minusDays(5).atStartOfDay(WAT).toInstant().minusSeconds(1)); // end of 30/12
+        assertThat(commands).filteredOn(CloseDayCommand::silent).hasSize(DayClosureAutoScheduler.CATCH_UP_DAYS - 1);
+    }
+
     @Test
     void scheduler_whenPosDisabledByOwner_closesNothing() {
         // Story 19.13 — the till disabled in « Mes modules »: no automatic closure for that tenant, others unaffected

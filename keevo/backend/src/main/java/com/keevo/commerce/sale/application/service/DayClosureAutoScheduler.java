@@ -44,6 +44,15 @@ import java.util.UUID;
  * (Story 13.3: no more minusDays(1) — scheduler fires at configured time, closes current day).
  *
  * <p>Clock injection via package-private constructor for deterministic unit tests.
+ *
+ * <p><b>P07 decision 4 — catch-up, capped at {@value #CATCH_UP_DAYS} days.</b> A store left unclosed for several days
+ * (owner away, phone off, scheduler down) gets one closure per day instead of one closure for everything: for each
+ * store, every WAT date from {@code max(day after its last closure, today − 6)} to today, in ascending order. A past
+ * day is closed at the end of that WAT day ({@code 23:59:59}) with that day's sales and its own reports, silently
+ * ({@link CloseDayCommand#catchUp}: reports kept in the app as « Dans l'app », no WhatsApp, no push, no multi-store
+ * summary); today is closed now and behaves as before (notified, report sent). Older days (beyond 7) are not closed one
+ * by one: their sales fall in the first catch-up closure's period (its window starts after the previous closure). A
+ * store never closed is only closed for today. Cost per store per run: one last-closure read, ≤ 7 closures.
  */
 @Component
 public class DayClosureAutoScheduler {
@@ -64,6 +73,9 @@ public class DayClosureAutoScheduler {
     private final ModuleRegistry modules;
 
     static final String POS = "pos";
+
+    /** P07 decision 4 — the most days one run closes for a store (today included). */
+    static final int CATCH_UP_DAYS = 7;
 
     /** Production constructor — Spring calls this; system clock is used. */
     @Autowired
@@ -175,24 +187,55 @@ public class DayClosureAutoScheduler {
             }
 
             log.info("Auto-closing store {} for tenant {} at {} WAT", store.id(), tenant.schemaName(), nowWAT);
-            try {
-                closeDayUseCase.closeDay(new CloseDayCommand(
-                        store.id(),
-                        SYSTEM_UUID,
-                        tenant.schemaName(),
-                        true  // isAutomatic = true
-                ));
-            } catch (DomainException e) {
-                if (e.getErrorCode() == ErrorCode.DAY_ALREADY_CLOSED) {
-                    // Closed concurrently (manual/sync close won the advisory lock): expected.
-                    log.debug("Store {} closed concurrently for {}", store.id(), todayWAT);
-                } else {
-                    log.error("Failed to auto-close store {}: {}", store.id(), e.getMessage());
+            for (LocalDate day : daysToClose(store.id(), todayWAT)) {
+                TenantContext.setCurrentTenant(tenant.schemaName()); // a listener may have left another context
+                boolean past = day.isBefore(todayWAT);
+                try {
+                    closeDayUseCase.closeDay(past
+                            // P07 decision 4 — a past day: closed at its end (WAT), silently
+                            ? CloseDayCommand.catchUp(store.id(), SYSTEM_UUID, tenant.schemaName(), endOfDay(day))
+                            : new CloseDayCommand(
+                                    store.id(),
+                                    SYSTEM_UUID,
+                                    tenant.schemaName(),
+                                    true  // isAutomatic = true
+                            ));
+                } catch (DomainException e) {
+                    if (e.getErrorCode() == ErrorCode.DAY_ALREADY_CLOSED) {
+                        // Closed concurrently (manual/sync close won the advisory lock): expected.
+                        log.debug("Store {} closed concurrently for {}", store.id(), day);
+                    } else {
+                        log.error("Failed to auto-close store {} for {}: {}", store.id(), day, e.getMessage());
+                    }
+                } catch (Exception e) {
+                    log.error("Failed to auto-close store {} for {}: {}", store.id(), day, e.getMessage());
                 }
-            } catch (Exception e) {
-                log.error("Failed to auto-close store {}: {}", store.id(), e.getMessage());
             }
         });
+    }
+
+    /**
+     * P07 decision 4 — the WAT dates to close for a store, ascending: from the day after its last closure (today when
+     * it was never closed), but never before today − {@value #CATCH_UP_DAYS} + 1, up to today.
+     */
+    java.util.List<LocalDate> daysToClose(UUID storeId, LocalDate today) {
+        LocalDate oldest = today.minusDays(CATCH_UP_DAYS - 1L);
+        LocalDate from = dayClosureRepository.findLastClosureForStore(storeId)
+                .map(c -> c.getClosedAt().atZone(WAT).toLocalDate().plusDays(1))
+                .orElse(today);
+        if (from.isBefore(oldest)) {
+            from = oldest;
+        }
+        java.util.List<LocalDate> days = new java.util.ArrayList<>();
+        for (LocalDate d = from; !d.isAfter(today); d = d.plusDays(1)) {
+            days.add(d);
+        }
+        return days;
+    }
+
+    /** 23:59:59 WAT of the day: the closure time of a caught-up past day. */
+    static java.time.Instant endOfDay(LocalDate day) {
+        return day.plusDays(1).atStartOfDay(WAT).toInstant().minusSeconds(1);
     }
 
     // Defensive only (v1s-13-11): eod_report_time is a TIME column and writes are validated

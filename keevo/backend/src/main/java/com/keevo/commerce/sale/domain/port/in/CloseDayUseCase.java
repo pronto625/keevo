@@ -26,9 +26,22 @@ public interface CloseDayUseCase {
      *                    still closes the day it was made
      */
     record CloseDayCommand(UUID storeId, UUID actorId, String tenantId, boolean isAutomatic,
-                           UUID closureId, Instant closedAt) {
+                           UUID closureId, Instant closedAt, boolean silent) {
         public CloseDayCommand(UUID storeId, UUID actorId, String tenantId, boolean isAutomatic) {
-            this(storeId, actorId, tenantId, isAutomatic, null, null);
+            this(storeId, actorId, tenantId, isAutomatic, null, null, false);
+        }
+
+        public CloseDayCommand(UUID storeId, UUID actorId, String tenantId, boolean isAutomatic,
+                               UUID closureId, Instant closedAt) {
+            this(storeId, actorId, tenantId, isAutomatic, closureId, closedAt, false);
+        }
+
+        /**
+         * P07 decision 4 — an automatic catch-up closure of a past day ({@code silent}): closed at the end of that
+         * WAT day, its reports kept in the app only, no WhatsApp / push / multi-store summary.
+         */
+        public static CloseDayCommand catchUp(UUID storeId, UUID actorId, String tenantId, Instant closedAt) {
+            return new CloseDayCommand(storeId, actorId, tenantId, true, null, closedAt, true);
         }
     }
 

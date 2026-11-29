@@ -64,6 +64,19 @@ class EndOfDayReportListenerTest {
     }
 
     @Test
+    void p07_pastDayCaughtUp_reportStaysInTheApp() {
+        var summary = new DayClosureSummary(5, 100000, null, null, 0, 0, 0, 0, 0);
+        ArgumentCaptor<GenerateReportCommand> captor = ArgumentCaptor.forClass(GenerateReportCommand.class);
+
+        listener.onDayClosed(new DayClosedEvent(closureId, storeId, actorId, summary, true, "kv_test01",
+                Instant.now(), Instant.EPOCH, Instant.now(), null, null, true));
+
+        verify(generateReportUseCase).generateReport(captor.capture());
+        assertThat(captor.getValue().deliveryChannel()).isEqualTo(ReportChannel.IN_APP_ONLY);
+        assertThat(captor.getValue().silent()).isTrue();
+    }
+
+    @Test
     void onDayClosed_shouldCallGenerateReport() {
         listener.onDayClosed(buildEvent(false));
         verify(generateReportUseCase, times(1)).generateReport(any(GenerateReportCommand.class));

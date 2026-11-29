@@ -80,6 +80,10 @@ public class EndOfDayReportListener {
                 log.info("EOD report disabled for tenant={}, skipping.", event.tenantId());
                 return;
             }
+            // P07 decision 4 — a past day caught up by the scheduler: its reports stay in the app, nothing is sent
+            if (event.silent()) {
+                channel = ReportChannel.IN_APP_ONLY;
+            }
 
             // 1. Generate the store-level report (actorId = null → owner sees it)
             var storeCommand = new GenerateReportCommand(
@@ -92,7 +96,8 @@ public class EndOfDayReportListener {
                     event.windowEnd(),    // Fix H1: calendar window end (23:59:59 WAT) for queries
                     channel,
                     event.lateFrom(),
-                    event.receivedUntil()
+                    event.receivedUntil(),
+                    event.silent()
             );
             generateReportUseCase.generateReport(storeCommand);
 
@@ -111,7 +116,8 @@ public class EndOfDayReportListener {
                             event.windowEnd(),    // Fix H1: calendar window end (23:59:59 WAT) for queries
                             channel,
                             event.lateFrom(),
-                            event.receivedUntil()
+                            event.receivedUntil(),
+                            event.silent()
                     );
                     generateReportUseCase.generateReport(empCommand);
                 } catch (Exception e) {

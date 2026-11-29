@@ -88,6 +88,16 @@ class DayClosureNotificationListenerTest {
     }
 
     @Test
+    void p07_pastDayCaughtUp_isNotPushed() {
+        Instant now = Instant.now();
+        listener.onDayClosed(new DayClosedEvent(UUID.randomUUID(), STORE_ID, UUID.randomUUID(),
+                new DayClosureSummary(3, 4500, null, null, 0, 4500, 0, 0, 0),
+                true, TENANT, now, now, now, null, null, true));
+
+        verify(pushNotifier, never()).notifyOwners(anyString(), any());
+    }
+
+    @Test
     void automaticClosureWithoutSales_isNotPushed() {
         storeIs("Boutique Akwa", StoreType.STORE);
 
