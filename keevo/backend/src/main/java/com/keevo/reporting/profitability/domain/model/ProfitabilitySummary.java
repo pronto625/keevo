@@ -21,14 +21,32 @@ public record ProfitabilitySummary(
         long grossMarginXaf,
         double marginPercent,
         long revenueWithUnknownMargin,
-        int unknownMarginLines
+        int unknownMarginLines,
+        // P05 (K11): lines of a product without buy price (0) — flagged « Prix d'achat non renseigné », in revenue but
+        // in no known margin (never counted at 100 %)
+        long revenueWithoutBuyPrice,
+        int missingBuyPriceLines
 ) {
+
+    /** Without the missing-buy-price split (callers predating P05). */
+    public ProfitabilitySummary(long totalRevenue, long revenueWithKnownMargin, long costOfKnownMargin,
+                                long grossMarginXaf, double marginPercent, long revenueWithUnknownMargin,
+                                int unknownMarginLines) {
+        this(totalRevenue, revenueWithKnownMargin, costOfKnownMargin, grossMarginXaf, marginPercent,
+                revenueWithUnknownMargin, unknownMarginLines, 0, 0);
+    }
 
     public static ProfitabilitySummary of(long totalRevenue, long knownRevenue, long knownCost,
                                           long unknownRevenue, int unknownLines) {
+        return of(totalRevenue, knownRevenue, knownCost, unknownRevenue, unknownLines, 0, 0);
+    }
+
+    public static ProfitabilitySummary of(long totalRevenue, long knownRevenue, long knownCost,
+                                          long unknownRevenue, int unknownLines,
+                                          long revenueWithoutBuyPrice, int missingBuyPriceLines) {
         long margin = knownRevenue - knownCost;
         double percent = knownCost <= 0 ? 0.0 : (double) margin / knownCost * 100.0;
         return new ProfitabilitySummary(totalRevenue, knownRevenue, knownCost, margin, percent, unknownRevenue,
-                unknownLines);
+                unknownLines, revenueWithoutBuyPrice, missingBuyPriceLines);
     }
 }

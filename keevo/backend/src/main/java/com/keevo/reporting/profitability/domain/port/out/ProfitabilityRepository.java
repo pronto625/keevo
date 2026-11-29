@@ -55,8 +55,17 @@ public interface ProfitabilityRepository {
      * catalogue) give {@code unknownMarginRevenue} over {@code unknownMarginLines} lines (« marge inconnue »).
      */
     record RawRevenueSplit(long totalRevenue, long knownMarginRevenue, long knownMarginCost,
-                           long unknownMarginRevenue, int unknownMarginLines) {
-        public static final RawRevenueSplit EMPTY = new RawRevenueSplit(0, 0, 0, 0, 0);
+                           long unknownMarginRevenue, int unknownMarginLines,
+                           // P05 (K11): lines of a catalogue product whose buy price is 0 (not filled in) — kept out of
+                           // the known revenue / cost (they would read as a 100 % margin)
+                           long missingBuyPriceRevenue, int missingBuyPriceLines) {
+        public static final RawRevenueSplit EMPTY = new RawRevenueSplit(0, 0, 0, 0, 0, 0, 0);
+
+        /** Without the missing-buy-price split (callers predating P05). */
+        public RawRevenueSplit(long totalRevenue, long knownMarginRevenue, long knownMarginCost,
+                               long unknownMarginRevenue, int unknownMarginLines) {
+            this(totalRevenue, knownMarginRevenue, knownMarginCost, unknownMarginRevenue, unknownMarginLines, 0, 0);
+        }
     }
 
     /** Store that sold the most units of a product over a period (AC4 "top store"). */

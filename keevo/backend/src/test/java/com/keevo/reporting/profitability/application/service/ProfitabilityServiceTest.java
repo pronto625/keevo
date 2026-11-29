@@ -189,4 +189,36 @@ class ProfitabilityServiceTest {
         assertThat(s.marginPercent()).isZero();
         assertThat(s.grossMarginXaf()).isEqualTo(5_000);
     }
+
+    // ── P05 (K11): lines without buy price are flagged, never counted at 100 % ──
+
+    @Test
+    void p05_getSummary_carriesTheLinesWithoutBuyPrice() {
+        when(repo.findRevenueSplit(any(), any(), any(), any()))
+                .thenReturn(new RawRevenueSplit(17_000, 15_000, 10_000, 0, 0, 2_000, 1));
+
+        ProfitabilitySummary s = service.getSummary(new ProfitabilityQuery("kv_test1", LocalDate.of(2026, 11, 1),
+                LocalDate.of(2026, 11, 7), SortOption.MARGIN_PCT_DESC, null));
+
+        assertThat(s.revenueWithoutBuyPrice()).isEqualTo(2_000);
+        assertThat(s.missingBuyPriceLines()).isEqualTo(1);
+        assertThat(s.marginPercent()).isEqualTo(50.0);
+    }
+
+    @Test
+    void p05_entry_ofAProductWithoutBuyPrice_isFlagged() {
+        var builder = new ProfitabilityReportBuilder(repo);
+        when(repo.findRawByPeriod(any(), any(), any(), any())).thenReturn(java.util.List.of(
+                new com.keevo.reporting.profitability.domain.port.out.ProfitabilityRepository.RawProfitabilityRow(
+                        UUID.randomUUID(), "Gateau", null, 0, 0, 2, 2_000, 0),
+                new com.keevo.reporting.profitability.domain.port.out.ProfitabilityRepository.RawProfitabilityRow(
+                        UUID.randomUUID(), "Riz", null, 9_000, 1_000, 1, 15_000, 10_000)));
+
+        var entries = builder.buildEntries(new ProfitabilityQuery(TENANT, FROM, TO, SortOption.MARGIN_PCT_DESC, null));
+
+        assertThat(entries).filteredOn(e -> e.productName().equals("Gateau")).singleElement()
+                .satisfies(e -> assertThat(e.buyPriceMissing()).isTrue());
+        assertThat(entries).filteredOn(e -> e.productName().equals("Riz")).singleElement()
+                .satisfies(e -> assertThat(e.buyPriceMissing()).isFalse());
+    }
 }

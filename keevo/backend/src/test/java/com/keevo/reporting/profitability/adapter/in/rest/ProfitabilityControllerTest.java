@@ -88,6 +88,7 @@ class ProfitabilityControllerTest {
                 .andExpect(jsonPath("$.data[0].unitsSold").value(5))
                 .andExpect(jsonPath("$.data[0].totalRevenue").value(15000))
                 .andExpect(jsonPath("$.data[0].marginPercent").value(233.3))
+                .andExpect(jsonPath("$.data[0].buyPriceMissing").value(false)) // P05 (K11): additive
                 .andExpect(jsonPath("$.data[0].isLoss").value(false));
     }
 

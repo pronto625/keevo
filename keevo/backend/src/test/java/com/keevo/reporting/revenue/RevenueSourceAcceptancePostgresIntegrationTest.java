@@ -436,6 +436,21 @@ class RevenueSourceAcceptancePostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("P05 K11: a product without buy price (0) is flagged, kept out of the known margin (never 100 %)")
+    void productWithoutBuyPrice_flaggedNotCountedAtFullMargin() {
+        UUID gateau = insertProduct("Gateau"); // buy price 0, transport 0
+        saleOf(store, TODAY_10H, product, 1, 15_000);   // Riz: cost 10 000
+        saleOf(store, TODAY_10H, gateau, 2, 1_000);     // Gateau: no buy price
+        JdbcProfitabilityRepository repo = new JdbcProfitabilityRepository(jdbc, FixedRevenueSource.ALL);
+
+        assertThat(repo.findRevenueSplit(SCHEMA, TODAY, TODAY, store))
+                .isEqualTo(new RawRevenueSplit(17_000, 15_000, 10_000, 0, 0, 2_000, 1));
+        var summary = com.keevo.reporting.profitability.domain.model.ProfitabilitySummary.of(17_000, 15_000, 10_000,
+                0, 0, 2_000, 1);
+        assertThat(summary.marginPercent()).isEqualTo(50.0); // Riz only, not inflated by the Gateau line
+    }
+
+    @Test
     @DisplayName("store-filtered revenue split: the store's sales only; all stores add the documents")
     void storeFilteredRevenueSplit() {
         saleOf(store, TODAY_10H, product, 1, 3_000);

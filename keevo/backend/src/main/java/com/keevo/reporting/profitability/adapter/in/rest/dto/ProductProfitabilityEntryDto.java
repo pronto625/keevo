@@ -19,14 +19,16 @@ public record ProductProfitabilityEntryDto(
         long   grossMarginXaf,
         double marginPercent,
         boolean isLoss,
-        String marginLevel
+        String marginLevel,
+        boolean buyPriceMissing // P05 (K11): additive — buy price 0, show « Prix d'achat non renseigné »
 ) {
     public static ProductProfitabilityEntryDto from(ProductProfitabilityEntry e) {
         return new ProductProfitabilityEntryDto(
                 e.productId(), e.productName(), e.categoryName(),
                 e.unitsSold(), e.totalRevenue(), e.totalCost(),
                 e.grossMarginXaf(), e.marginPercent(), e.isLoss(),
-                e.marginLevel().name()
+                e.marginLevel().name(),
+                e.buyPriceMissing()
         );
     }
 }

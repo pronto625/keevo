@@ -114,7 +114,8 @@ public class ProfitabilityReportBuilder {
         return new ProductProfitabilityEntry(
                 row.productId(), row.productName(), row.categoryName(),
                 row.unitsSold(), row.totalRevenue(), row.totalCost(),
-                grossMarginXaf, marginPercent, isLoss, storeId
+                grossMarginXaf, marginPercent, isLoss, storeId,
+                row.buyPrice() <= 0 // P05 (K11): buy price not filled in
         );
     }
 }

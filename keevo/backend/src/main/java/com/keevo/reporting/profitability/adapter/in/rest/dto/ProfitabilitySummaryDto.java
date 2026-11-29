@@ -14,10 +14,13 @@ public record ProfitabilitySummaryDto(
         long grossMarginXaf,
         double marginPercent,
         long revenueWithUnknownMargin,
-        int unknownMarginLines
+        int unknownMarginLines,
+        long revenueWithoutBuyPrice, // P05 (K11): additive — lines of products without buy price (0)
+        int missingBuyPriceLines     // P05 (K11): additive — their number (« lignes sans prix d'achat »)
 ) {
     public static ProfitabilitySummaryDto from(ProfitabilitySummary s) {
         return new ProfitabilitySummaryDto(s.totalRevenue(), s.revenueWithKnownMargin(), s.costOfKnownMargin(),
-                s.grossMarginXaf(), s.marginPercent(), s.revenueWithUnknownMargin(), s.unknownMarginLines());
+                s.grossMarginXaf(), s.marginPercent(), s.revenueWithUnknownMargin(), s.unknownMarginLines(),
+                s.revenueWithoutBuyPrice(), s.missingBuyPriceLines());
     }
 }

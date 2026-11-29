@@ -60,7 +60,8 @@ public class ProfitabilityService
     public ProfitabilitySummary getSummary(ProfitabilityQuery query) {
         var split = repo.findRevenueSplit(query.tenantId(), query.from(), query.to(), query.storeId());
         return ProfitabilitySummary.of(split.totalRevenue(), split.knownMarginRevenue(), split.knownMarginCost(),
-                split.unknownMarginRevenue(), split.unknownMarginLines());
+                split.unknownMarginRevenue(), split.unknownMarginLines(),
+                split.missingBuyPriceRevenue(), split.missingBuyPriceLines()); // P05 (K11)
     }
 
     // ── GetStorePerformanceUseCase ─────────────────────────────────────────────

@@ -221,17 +221,21 @@ public class JdbcProfitabilityRepository implements ProfitabilityRepository {
         // 20.9/20.14: one resolution; a store filter reads the store-scoped relations
         RevenueQueryPort.Relations source = storeId == null ? revenue.current() : revenue.storeScoped();
 
-        // One query: the period's revenue (documents) and its lines split by « margin known » (catalogue product)
-        // vs « marge inconnue » (no product, or a product no longer in the catalogue).
+        // One query: the period's revenue (documents) and its lines split by « margin known » (catalogue product
+        // with a buy price) vs « marge inconnue » (no product, or a product no longer in the catalogue) vs P05 (K11)
+        // « prix d'achat non renseigné » (catalogue product whose buy price is 0: kept out of the known margin, which
+        // it would show at 100 %).
         String sql =
             "SELECT " +
             "  (SELECT COALESCE(SUM(d.total_amount), 0) FROM " + source.documents() + " d " +
             "   WHERE d.occurred_at >= ? AND d.occurred_at < ?" + docStoreFilter + ") AS total_revenue, " +
-            "  COALESCE(SUM(s.price_amount) FILTER (WHERE p.id IS NOT NULL), 0) AS known_revenue, " +
-            "  COALESCE(ROUND(SUM((p.buy_price + p.transport_cost) * s.quantity) FILTER (WHERE p.id IS NOT NULL)), 0)" +
-            "::bigint AS known_cost, " +
+            "  COALESCE(SUM(s.price_amount) FILTER (WHERE p.id IS NOT NULL AND p.buy_price > 0), 0) AS known_revenue, " +
+            "  COALESCE(ROUND(SUM((p.buy_price + p.transport_cost) * s.quantity) " +
+            "FILTER (WHERE p.id IS NOT NULL AND p.buy_price > 0)), 0)::bigint AS known_cost, " +
             "  COALESCE(SUM(s.price_amount) FILTER (WHERE p.id IS NULL), 0) AS unknown_revenue, " +
-            "  (COUNT(*) FILTER (WHERE p.id IS NULL))::int AS unknown_lines " +
+            "  (COUNT(*) FILTER (WHERE p.id IS NULL))::int AS unknown_lines, " +
+            "  COALESCE(SUM(s.price_amount) FILTER (WHERE p.id IS NOT NULL AND p.buy_price <= 0), 0) AS no_buy_revenue, " +
+            "  (COUNT(*) FILTER (WHERE p.id IS NOT NULL AND p.buy_price <= 0))::int AS no_buy_lines " +
             "FROM " + source.lines() + " s " +
             "LEFT JOIN products p ON p.id = s.product_id " +
             "WHERE s.occurred_at >= ? AND s.occurred_at < ?" + lineStoreFilter;
@@ -249,7 +253,9 @@ public class JdbcProfitabilityRepository implements ProfitabilityRepository {
                 rs.getLong("known_revenue"),
                 rs.getLong("known_cost"),
                 rs.getLong("unknown_revenue"),
-                rs.getInt("unknown_lines")), args.toArray());
+                rs.getInt("unknown_lines"),
+                rs.getLong("no_buy_revenue"),
+                rs.getInt("no_buy_lines")), args.toArray());
         return split != null ? split : RawRevenueSplit.EMPTY;
     }
 

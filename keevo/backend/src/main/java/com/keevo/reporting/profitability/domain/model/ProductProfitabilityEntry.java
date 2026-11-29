@@ -25,8 +25,17 @@ public record ProductProfitabilityEntry(
         long    grossMarginXaf,
         double  marginPercent,
         boolean isLoss,
-        UUID    storeId         // null = aggregated across all stores
+        UUID    storeId,        // null = aggregated across all stores
+        boolean buyPriceMissing // P05 (K11): the product's buy price is 0 (« Prix d'achat non renseigné »)
 ) {
+    /** Without the buy-price flag (callers predating P05). */
+    public ProductProfitabilityEntry(UUID productId, String productName, String categoryName, int unitsSold,
+                                     long totalRevenue, long totalCost, long grossMarginXaf, double marginPercent,
+                                     boolean isLoss, UUID storeId) {
+        this(productId, productName, categoryName, unitsSold, totalRevenue, totalCost, grossMarginXaf, marginPercent,
+                isLoss, storeId, false);
+    }
+
     /** Computed margin level — matches PricingCalculatorWidget thresholds. */
     public MarginLevel marginLevel() {
         return MarginLevel.of(marginPercent, isLoss);
