@@ -56,7 +56,8 @@ public class MultiStoreStockRepositoryAdapter implements MultiStoreStockReposito
                 sl.store_id,
                 COUNT(*)                                                                 AS product_count, -- uq (product_id, store_id)
                 SUM(CAST(sl.quantity AS bigint) * p.price)                               AS total_value_xaf,
-                COUNT(*) FILTER (WHERE sl.quantity <= COALESCE(NULLIF(p.minimum_threshold, 0), 5)) AS low_stock_count
+                COUNT(*) FILTER (WHERE sl.quantity <= COALESCE(NULLIF(p.minimum_threshold, 0), 5)
+                                 AND p.status <> 'DRAFT')                              AS low_stock_count
             FROM %1$s.stock_levels sl
             JOIN %1$s.products p ON p.id = sl.product_id AND p.archived = false AND p.track_stock = true
             %2$s
@@ -109,9 +110,13 @@ public class MultiStoreStockRepositoryAdapter implements MultiStoreStockReposito
             COUNT(*) OVER ()         AS total_count
         """ + SQL_STORE_DETAIL_FROM_TPL;
 
-    /** Low-stock filter (lowOnly) — same threshold rule as the overview's low_stock_count. */
+    /**
+     * Low-stock filter (lowOnly) — same rule as the overview's low_stock_count and the home restockLineCount (P05 K07):
+     * only products stocked in the store (a stock row exists), drafts left out, at or below the threshold.
+     */
     static final String SQL_LOW_FILTER =
-        "  AND COALESCE(sl.quantity, 0) <= COALESCE(NULLIF(p.minimum_threshold, 0), 5)\n";
+        "  AND sl.id IS NOT NULL AND p.status <> 'DRAFT'\n" +
+        "  AND sl.quantity <= COALESCE(NULLIF(p.minimum_threshold, 0), 5)\n";
 
     static final String SQL_STORE_DETAIL_SORT_LOW =
         "ORDER BY " +

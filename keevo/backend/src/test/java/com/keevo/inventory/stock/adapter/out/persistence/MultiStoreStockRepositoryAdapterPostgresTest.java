@@ -54,7 +54,8 @@ class MultiStoreStockRepositoryAdapterPostgresTest {
                 + " type varchar(20) NOT NULL, is_active boolean NOT NULL, created_at timestamptz NOT NULL)");
         jdbc.execute("CREATE TABLE " + SCHEMA + ".products (id uuid PRIMARY KEY, name varchar(200) NOT NULL,"
                 + " price integer NOT NULL, archived boolean NOT NULL,"
-                + " minimum_threshold integer NOT NULL DEFAULT 0, track_stock boolean NOT NULL DEFAULT true)");
+                + " minimum_threshold integer NOT NULL DEFAULT 0, track_stock boolean NOT NULL DEFAULT true,"
+                + " status varchar(20) NOT NULL DEFAULT 'ACTIVE')");
         jdbc.execute("CREATE TABLE " + SCHEMA + ".stock_levels (id uuid PRIMARY KEY, product_id uuid NOT NULL,"
                 + " variant_id uuid, store_id uuid NOT NULL, quantity integer NOT NULL,"
                 + " minimum_threshold integer NOT NULL DEFAULT 0, updated_at timestamptz NOT NULL)");
@@ -117,12 +118,27 @@ class MultiStoreStockRepositoryAdapterPostgresTest {
     }
 
     @Test
-    void detail_lowOnly_includesRowlessAndNegative_countMatches() {
+    // P05 (K07): « à racheter » = products stocked in the store (a row) at or below the threshold, as the overview and
+    // the home card — a product never stocked here is not a line to restock
+    void detail_lowOnly_onlyStockedRows_negativeIncluded_countMatches() {
         Page<StoreProductStockEntry> page = adapter.getStoreStockDetail(store, true, true, PageRequest.of(0, 25));
 
-        assertThat(page.getContent()).extracting(StoreProductStockEntry::productId)
-                .containsExactlyInAnyOrder(rowless, negative);
-        assertThat(page.getTotalElements()).isEqualTo(2);
+        assertThat(page.getContent()).extracting(StoreProductStockEntry::productId).containsExactly(negative);
+        assertThat(page.getTotalElements()).isEqualTo(1);
+    }
+
+    @Test
+    void p05_draftAtZero_isNeitherInTheLowCountNorInTheLowList() {
+        UUID draft = UUID.randomUUID();
+        jdbc.update("INSERT INTO " + SCHEMA + ".products (id, name, price, archived, minimum_threshold, status)"
+                + " VALUES (?, 'Biscuit brouillon', 100, false, 0, 'DRAFT')", draft);
+        level(draft, store, 0);
+
+        StoreStockSummary boutique = adapter.getStoreOverviews(null).stream()
+                .filter(o -> o.storeId().equals(store)).findFirst().orElseThrow();
+        assertThat(boutique.lowStockCount()).isEqualTo(1); // still the negative one only
+        assertThat(adapter.getStoreStockDetail(store, true, true, PageRequest.of(0, 25)).getContent())
+                .extracting(StoreProductStockEntry::productId).doesNotContain(draft);
     }
 
     @Test
