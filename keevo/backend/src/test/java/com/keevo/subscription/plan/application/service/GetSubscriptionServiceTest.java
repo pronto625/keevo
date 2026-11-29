@@ -129,6 +129,10 @@ class GetSubscriptionServiceTest {
         assertThat(response.currentStores()).isEqualTo(5);
         assertThat(response.currentProducts()).isEqualTo(1200);
         assertThat(response.currentEmployees()).isEqualTo(10);
+        // P05 (K20): a trial carries its start date (the subscription row is created with the trial)
+        assertThat(response.planKind()).isEqualTo("TRIAL");
+        assertThat(response.startedAt()).isNotNull();
+        assertThat(Instant.parse(response.startedAt())).isBefore(Instant.parse(response.expiresAt()));
     }
 
     // ── PREMIUM plan ──────────────────────────────────────────────────────────
@@ -144,6 +148,7 @@ class GetSubscriptionServiceTest {
         SubscriptionResponse response = service.execute(new GetSubscriptionQuery("user-3"));
 
         assertThat(response.planType()).isEqualTo("PREMIUM");
+        assertThat(response.startedAt()).isNull(); // P05 (K20): only a trial states its start
         assertThat(response.maxStores()).isNull();
         assertThat(response.maxProducts()).isNull();
         assertThat(response.maxEmployees()).isNull();

@@ -37,8 +37,23 @@ public record SubscriptionResponse(
         Integer maxEmployeesPerStore, // 19.7b: null = unlimited
         List<Quota> quotas,          // 19.8: usage quotas of the plan
         Map<String, Long> credits,   // 19.8: pack units remaining, by metric
-        Map<String, Long> packsUsedThisMonth // 21.3: pack units consumed this month, by metric
+        Map<String, Long> packsUsedThisMonth, // 21.3: pack units consumed this month, by metric
+        // P05 (K20): ISO 8601 start of the trial (TRIAL kind only — the subscription row is created with the trial at
+        // registration); null otherwise (a plan change updates that row in place, so its date is not the plan's start)
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        String startedAt
 ) {
+
+    /** The 21.3 fields (no start date). */
+    public SubscriptionResponse(String planType, String status, String expiresAt, Integer maxStores,
+                                Integer maxProducts, Integer maxEmployees, int currentStores,
+                                Integer currentProducts, int currentEmployees, String planCode, String planLabel,
+                                String planKind, Integer maxEmployeesPerStore, List<Quota> quotas,
+                                Map<String, Long> credits, Map<String, Long> packsUsedThisMonth) {
+        this(planType, status, expiresAt, maxStores, maxProducts, maxEmployees, currentStores, currentProducts,
+                currentEmployees, planCode, planLabel, planKind, maxEmployeesPerStore, quotas, credits,
+                packsUsedThisMonth, null);
+    }
 
     /** The 19.8 fields (no month pack consumption). */
     public SubscriptionResponse(String planType, String status, String expiresAt, Integer maxStores,

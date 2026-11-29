@@ -105,7 +105,9 @@ public class GetSubscriptionService implements GetSubscriptionUseCase {
                 profile.maxEmployeesPerStore(),
                 SubscriptionResponse.quotas(quotas), // 19.8: additive fields
                 SubscriptionResponse.credits(quotas),
-                SubscriptionResponse.packsUsedThisMonth(quotas) // 21.3: additive field
+                SubscriptionResponse.packsUsedThisMonth(quotas), // 21.3: additive field
+                // P05 (K20): the trial's start date (the row is created with the trial); null for other kinds
+                kind == PlanKind.TRIAL && sub.getCreatedAt() != null ? sub.getCreatedAt().toString() : null
         );
     }
 
