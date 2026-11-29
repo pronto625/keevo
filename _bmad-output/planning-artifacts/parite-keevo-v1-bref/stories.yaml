@@ -175,3 +175,17 @@ stories:
     \ French number formatting (66,7 %, spaces as thousands separator). Then replay every K scenario on the\
     \ Redmi (emulator for sharing and multi-device), filmed as videos/P05-<nn>-<device>-<slug>.mp4 with index\
     \ videos/P05.md, plus a non-regression set, until 100 % OK.\n"
+- id: P06
+  key: mp06-couleurs-bref-origine
+  title: Couleurs Bref d'origine (Bref theme back to the 00daac2 colours, Keevo unchanged)
+  description: "Product owner decision 2026-11-29, verbatim: « ne touche pas aux couleurs de bref, rajoute juste les couleurs\
+    \ de keevo comme theme ». In the Bref theme (light AND dark) the app must render exactly the colours it had at the base\
+    \ commit 00daac2 (before the parity work). Undo the Bref-side contrast changes of P04 part P10 (db4b221, 1603c3e, 51130a3,\
+    \ a1d94f4, contrast part of 6c5f53d: text tokens primaryText / primaryTextOnFixed / successText / warningText / errorText\
+    \ / amberText / orangeText, --accent-text, active tab label) and the 8 Bref-dark readability tweaks kept by the P01 review\
+    \ (3f95027), plus any later Bref colour drift on elements that existed at 00daac2. Keep the token plumbing (Keevo needs\
+    \ it); only Bref values change, with Bref-fidelity tokens where one shared token cannot reproduce two original colours.\
+    \ Keevo values unchanged. scripts/contrast.test.mjs: AA enforced for Keevo only, Bref locked by an explicit snapshot of\
+    \ the 00daac2 colours. Verification: release APK of 00daac2 vs fix on emulator-5554, screenshots of the main screens in\
+    \ Bref light and dark compared (screens/P06/, P06.md screen → match), Keevo light/dark compared with the 0992002 build.\
+    \ No videos (later, per product owner).\n"
