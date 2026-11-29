@@ -213,6 +213,14 @@ public class SaleRepositoryAdapter implements SaleRepository {
     }
 
     @Override
+    public List<ClosureTopProduct> findTopProductsForClosure(UUID storeId, ClosureWindow window, int limit) {
+        return springRepository.findTopProductsForClosure(storeId, window.start(), window.end(), window.lateFrom(),
+                        window.receivedUntil(), limit).stream()
+                .map(r -> new ClosureTopProduct((String) r[0], ((Number) r[1]).intValue(), ((Number) r[2]).longValue()))
+                .toList();
+    }
+
+    @Override
     public Page<Sale> findByStoreIdAndDateRangeAndStatus(UUID storeId, Instant from, Instant to,
                                                           SaleStatus status, Pageable pageable) {
         return springRepository.findByStoreIdAndOccurredAtBetweenAndStatus(

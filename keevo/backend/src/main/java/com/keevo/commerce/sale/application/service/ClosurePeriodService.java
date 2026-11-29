@@ -34,6 +34,21 @@ public class ClosurePeriodService {
         this.saleRepository = saleRepository;
     }
 
+    /** P07 (C-10 / PIL-07) — how many best sellers a closure shows. */
+    public static final int TOP_PRODUCTS = 3;
+
+    /**
+     * P07 (C-10 / PIL-07) — the closure's {@value #TOP_PRODUCTS} best sellers (completed sales of its window, as they
+     * are now), one aggregate after the previous-closure read.
+     */
+    @Transactional(readOnly = true)
+    public java.util.List<com.keevo.commerce.sale.domain.port.out.SaleRepository.ClosureTopProduct> topProductsOf(
+            DayClosure closure) {
+        var previous = dayClosureRepository.findPreviousForStore(closure.getStoreId(), closure.getClosedAt());
+        ClosureWindow window = ClosureWindow.forClosure(closure.toView(), previous.map(DayClosure::toView));
+        return saleRepository.findTopProductsForClosure(closure.getStoreId(), window, TOP_PRODUCTS);
+    }
+
     @Transactional(readOnly = true)
     public ClosurePeriod periodOf(DayClosure closure) {
         var previous = dayClosureRepository.findPreviousForStore(closure.getStoreId(), closure.getClosedAt());

@@ -168,6 +168,16 @@ public class DayClosureController {
                         "Day closure {}: period not computed ({})", closure.getId(), e.getClass().getSimpleName());
             }
         }
+        if (closurePeriods != null) {
+            try { // P07 (C-10) — the 3 best sellers of the closure (one aggregate); optional like the period
+                summary = summary.withTopProducts(closurePeriods.topProductsOf(closure).stream()
+                        .map(t -> new DayClosureSummaryDto.TopProductDto(t.productName(), t.quantity(), t.revenue()))
+                        .toList());
+            } catch (RuntimeException e) {
+                org.slf4j.LoggerFactory.getLogger(DayClosureController.class).warn(
+                        "Day closure {}: top products not computed ({})", closure.getId(), e.getClass().getSimpleName());
+            }
+        }
         return new DayClosureResponseDto(closure.getId(), closure.getStoreId(), closure.getActorId(),
                 closure.getClosedAt(), closure.isAutomatic(), summary,
                 period == null ? null : period.start(), period == null ? null : period.end());

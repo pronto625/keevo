@@ -68,6 +68,24 @@ public interface SaleSpringRepository extends JpaRepository<SaleJpaEntity, UUID>
                                        @Param("receivedUntil") Instant receivedUntil);
 
     /**
+     * P07 (C-10 / PIL-07) — best sellers of a closure: its COMPLETED sales (same window as {@link #findForClosure}),
+     * items aggregated per product (units, revenue), most units first. Rows: product name, units, revenue.
+     */
+    @Query(value = "SELECT MAX(si.product_name) AS name, CAST(SUM(si.quantity) AS integer) AS units, "
+            + "CAST(SUM(si.subtotal) AS bigint) AS revenue FROM sales s JOIN sale_items si ON si.sale_id = s.id "
+            + "WHERE s.store_id = :storeId AND s.status = 'COMPLETED' AND s.occurred_at <= :end "
+            + "AND s.created_at <= :receivedUntil AND (s.occurred_at >= :start OR s.created_at > :lateFrom) "
+            + "GROUP BY si.product_id ORDER BY units DESC, revenue DESC, si.product_id LIMIT :limit",
+            nativeQuery = true)
+    List<Object[]> findTopProductsForClosure(@Param("storeId") UUID storeId,
+                                             @Param("start") Instant start,
+                                             @Param("end") Instant end,
+                                             @Param("lateFrom") Instant lateFrom,
+                                             @Param("receivedUntil") Instant receivedUntil,
+                                             @Param("limit") int limit);
+
+
+    /**
      * P05 (K18) — earliest sale time a day closure counts, window branch: a range on {@code (store_id, occurred_at)}
      * (not cancelled). The late branch is {@link #findEarliestLateForClosure}; the closure takes the least of both.
      */

@@ -82,6 +82,18 @@ public interface SaleRepository {
      */
     java.util.Optional<Instant> findEarliestCountedForClosure(UUID storeId, ClosureWindow window);
 
+    /** P07 (C-10 / PIL-07) — one product of a closure's top list: name, units, revenue (XAF). */
+    record ClosureTopProduct(String productName, int quantity, long revenue) {
+    }
+
+    /**
+     * P07 (C-10 / PIL-07) — the closure's best sellers (most units first, then revenue), counted on its COMPLETED
+     * sales as {@link #findForClosure} covers them; one aggregate over the closure window. Empty by default.
+     */
+    default List<ClosureTopProduct> findTopProductsForClosure(UUID storeId, ClosureWindow window, int limit) {
+        return List.of();
+    }
+
     /**
      * Find sales for a store within a date range, filtered by status.
      * Used for day closure to separate COMPLETED vs PENDING_VALIDATION.

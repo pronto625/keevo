@@ -50,6 +50,19 @@ class ClosurePeriodServiceTest {
     }
 
     @Test
+    void p07_topProducts_areTheThreeBestSellersOfTheClosureWindow() {
+        Instant previousAt = Instant.parse("2026-11-27T19:00:00Z");
+        Instant closedAt = Instant.parse("2026-11-28T19:00:00Z");
+        when(closures.findPreviousForStore(STORE, closedAt)).thenReturn(Optional.of(closure(previousAt)));
+        var top = java.util.List.of(new SaleRepository.ClosureTopProduct("Huile Mayor 1L", 6, 9000),
+                new SaleRepository.ClosureTopProduct("Riz 5 kg", 2, 9000));
+        when(sales.findTopProductsForClosure(eq(STORE), argThat((ClosureWindow w) ->
+                w.start().isAfter(previousAt) && w.end().equals(closedAt)), eq(3))).thenReturn(top);
+
+        assertThat(service.topProductsOf(closure(closedAt))).isEqualTo(top);
+    }
+
+    @Test
     void noSaleCounted_startsAtTheClosureDay() {
         Instant closedAt = Instant.parse("2026-11-28T20:00:00Z");
         when(closures.findPreviousForStore(STORE, closedAt))
