@@ -67,6 +67,17 @@ public interface SaleSpringRepository extends JpaRepository<SaleJpaEntity, UUID>
                                        @Param("lateFrom") Instant lateFrom,
                                        @Param("receivedUntil") Instant receivedUntil);
 
+    /** P05 (K18) — earliest sale time a day closure counts (same window as {@link #findForClosure}, not cancelled). */
+    @Query("SELECT MIN(s.occurredAt) FROM SaleJpaEntity s WHERE s.storeId = :storeId " +
+           "AND s.status <> 'CANCELLED' " +
+           "AND s.occurredAt <= :end AND s.createdAt <= :receivedUntil " +
+           "AND (s.occurredAt >= :start OR s.createdAt > :lateFrom)")
+    Instant findEarliestCountedForClosure(@Param("storeId") UUID storeId,
+                                          @Param("start") Instant start,
+                                          @Param("end") Instant end,
+                                          @Param("lateFrom") Instant lateFrom,
+                                          @Param("receivedUntil") Instant receivedUntil);
+
     /**
      * Find sales for a store within a date range with a specific status.
      */

@@ -199,6 +199,12 @@ public class SaleRepositoryAdapter implements SaleRepository {
     }
 
     @Override
+    public java.util.Optional<Instant> findEarliestCountedForClosure(UUID storeId, ClosureWindow window) {
+        return java.util.Optional.ofNullable(springRepository.findEarliestCountedForClosure(storeId, window.start(),
+                window.end(), window.lateFrom(), window.receivedUntil()));
+    }
+
+    @Override
     public Page<Sale> findByStoreIdAndDateRangeAndStatus(UUID storeId, Instant from, Instant to,
                                                           SaleStatus status, Pageable pageable) {
         return springRepository.findByStoreIdAndOccurredAtBetweenAndStatus(

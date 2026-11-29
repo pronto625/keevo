@@ -39,6 +39,14 @@ public class DayClosureController {
     private final DayClosureRepository dayClosureRepository;
     private final JwtTokenProvider jwtTokenProvider;
 
+    /** P05 (K18) — the real period of a closure; {@code null} in tests built by hand (no period then). */
+    private com.keevo.commerce.sale.application.service.ClosurePeriodService closurePeriods;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setClosurePeriods(com.keevo.commerce.sale.application.service.ClosurePeriodService closurePeriods) {
+        this.closurePeriods = closurePeriods;
+    }
+
     public DayClosureController(CloseDayUseCase closeDayUseCase,
                                  DayClosureRepository dayClosureRepository,
                                  JwtTokenProvider jwtTokenProvider) {
@@ -94,14 +102,7 @@ public class DayClosureController {
                 summary.pendingSalesTotal()
         );
 
-        DayClosureResponseDto response = new DayClosureResponseDto(
-                closure.getId(),
-                closure.getStoreId(),
-                closure.getActorId(),
-                closure.getClosedAt(),
-                closure.isAutomatic(),
-                summaryDto
-        );
+        DayClosureResponseDto response = withPeriod(closure, summaryDto);
 
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponseWrapper.ok(response));
@@ -109,21 +110,26 @@ public class DayClosureController {
 
     /**
      * GET /api/v1/day-closures?storeId={storeId}&date={date} — Get closure for a store on a date.
-     * Story 12.6 — OWNER-only (governance).
+     * Story 12.6 — the OWNER reads any store. P05 (K23) — a store member (seller, manager, viewer with an assigned
+     * store) reads the closures of HIS store only (V1: the employee sees the frozen figures of the day he closed);
+     * another store, or no assigned store → 403 « Vous ne pouvez consulter que la clôture de votre boutique. ».
      *
      * @return 200 OK with DayClosureResponseDto or 404 if not found
      */
     @RequiresEntitlement(value = "pos", access = RequiresEntitlement.Access.READ)
     @GetMapping
-    @PreAuthorize("hasRole('OWNER')")
     public ResponseEntity<ApiResponseWrapper<DayClosureResponseDto>> getClosure(
             @RequestParam UUID storeId,
             @RequestParam(required = false) String date,
             HttpServletRequest httpRequest) {
 
-        // Defense-in-depth: explicit role check (testable with standaloneSetup)
+        // Defense-in-depth: explicit scope check (testable with standaloneSetup)
         if (!CurrentActor.isOwner()) {
-            throw new DomainException(ErrorCode.FORBIDDEN, "Only OWNER can read day closure history");
+            UUID own = CurrentActor.assignedStoreIdOrNull();
+            if (own == null || !own.equals(storeId)) {
+                throw DomainException.userFacing(ErrorCode.FORBIDDEN,
+                        "Vous ne pouvez consulter que la clôture de votre boutique.");
+            }
         }
 
         LocalDate closureDate = date != null ? LocalDate.parse(date) : LocalDate.now(WAT);
@@ -142,19 +148,20 @@ public class DayClosureController {
         }
 
         DayClosure closure = closures.get(0);
-        DayClosureResponseDto response = new DayClosureResponseDto(
-                closure.getId(),
-                closure.getStoreId(),
-                closure.getActorId(),
-                closure.getClosedAt(),
-                closure.isAutomatic(),
-                DayClosureSummaryDto.fromDomain(closure.getSummary())
-        );
+        DayClosureResponseDto response = withPeriod(closure, DayClosureSummaryDto.fromDomain(closure.getSummary()));
 
         return ResponseEntity.ok(ApiResponseWrapper.ok(response));
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
+
+    /** P05 (K18) — the closure with the real period it counts (absent when the period service is not there). */
+    private DayClosureResponseDto withPeriod(DayClosure closure, DayClosureSummaryDto summary) {
+        var period = closurePeriods == null ? null : closurePeriods.periodOf(closure);
+        return new DayClosureResponseDto(closure.getId(), closure.getStoreId(), closure.getActorId(),
+                closure.getClosedAt(), closure.isAutomatic(), summary,
+                period == null ? null : period.start(), period == null ? null : period.end());
+    }
 
     private UUID extractActorId(HttpServletRequest request) {
         String authHeader = request.getHeader("Authorization");

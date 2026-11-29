@@ -77,6 +77,12 @@ public interface SaleRepository {
     List<Sale> findForClosure(UUID storeId, ClosureWindow window);
 
     /**
+     * P05 (K18) — the time of the earliest sale a day closure counts (completed or pending, cancelled ones left out),
+     * empty when it counts none. One aggregate over the closure window (index {@code (store_id, occurred_at)}).
+     */
+    java.util.Optional<Instant> findEarliestCountedForClosure(UUID storeId, ClosureWindow window);
+
+    /**
      * Find sales for a store within a date range, filtered by status.
      * Used for day closure to separate COMPLETED vs PENDING_VALIDATION.
      */

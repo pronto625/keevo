@@ -260,16 +260,81 @@ class DayClosureControllerTest {
                 .andExpect(status().isUnprocessableEntity());
     }
 
-    // ── Story 12.6 — GET /day-closures OWNER-only ─────────────────────
+    // ── Story 12.6 / P05 (K23) — GET /day-closures: OWNER any store, a store member his own store only ──
 
     @Test
-    void GET_dayClosures_employeeForbidden_shouldReturn403() throws Exception {
+    void GET_dayClosures_employeeOfAnotherStore_shouldReturn403() throws Exception {
         authenticateAs("EMPLOYEE");
+
+        mockMvc.perform(get("/api/v1/day-closures")
+                        .header("Authorization", "Bearer fake-token")
+                        .param("storeId", UUID.randomUUID().toString())
+                        .param("date", "2026-03-19"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error").value("Vous ne pouvez consulter que la clôture de votre boutique."));
+        verifyNoInteractions(dayClosureRepository);
+    }
+
+    @Test
+    void GET_dayClosures_memberWithoutStore_shouldReturn403() throws Exception {
+        authenticateAs("MANAGER"); // no assigned store in the details
 
         mockMvc.perform(get("/api/v1/day-closures")
                         .header("Authorization", "Bearer fake-token")
                         .param("storeId", storeId.toString())
                         .param("date", "2026-03-19"))
                 .andExpect(status().isForbidden());
+        verifyNoInteractions(dayClosureRepository);
+    }
+
+    @Test
+    void GET_dayClosures_employeeOwnStore_readsTheServerFigures() throws Exception {
+        mockJwt("EMPLOYEE");
+        DayClosure closure = new DayClosure(UUID.randomUUID(), storeId, actorId, Instant.now(),
+                new DayClosureSummary(3, 4105, null, null, 0, 4105, 0, 0, 0), false, "kv_test");
+        when(dayClosureRepository.findByStoreIdAndDate(storeId, LocalDate.of(2026, 11, 29)))
+                .thenReturn(List.of(closure));
+
+        mockMvc.perform(get("/api/v1/day-closures")
+                        .header("Authorization", "Bearer fake-token")
+                        .param("storeId", storeId.toString())
+                        .param("date", "2026-11-29"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.summary.totalSales").value(3))
+                .andExpect(jsonPath("$.data.summary.totalRevenue").value(4105))
+                .andExpect(jsonPath("$.data.summary.cashAmount").value(4105))
+                // no period service wired in this hand-built controller → the fields are absent (additive)
+                .andExpect(jsonPath("$.data.periodStart").doesNotExist());
+    }
+
+    // ── P05 (K18) — the real period of a catching-up closure ──
+
+    @Test
+    void GET_dayClosures_carriesThePeriodItCounts() throws Exception {
+        var periods = mock(com.keevo.commerce.sale.application.service.ClosurePeriodService.class);
+        var controller = new DayClosureController(closeDayUseCase, dayClosureRepository, jwtTokenProvider);
+        controller.setClosurePeriods(periods);
+        // ISO instants as in the application (Spring Boot's ObjectMapper: dates not written as timestamps)
+        var json = new org.springframework.http.converter.json.MappingJackson2HttpMessageConverter(
+                new ObjectMapper().registerModule(new JavaTimeModule())
+                        .disable(com.fasterxml.jackson.databind.SerializationFeature.WRITE_DATES_AS_TIMESTAMPS));
+        var mvc = MockMvcBuilders.standaloneSetup(controller).setMessageConverters(json)
+                .setControllerAdvice(new GlobalExceptionHandler()).build();
+        mockJwt("OWNER");
+        Instant closedAt = Instant.parse("2026-11-28T22:59:00Z");
+        DayClosure closure = new DayClosure(UUID.randomUUID(), storeId, null, closedAt,
+                new DayClosureSummary(39, 155750, null, null, 0, 155750, 0, 0, 0), true, "kv_test");
+        when(dayClosureRepository.findByStoreIdAndDate(storeId, LocalDate.of(2026, 11, 28)))
+                .thenReturn(List.of(closure));
+        when(periods.periodOf(closure)).thenReturn(new com.keevo.commerce.sale.application.service.ClosurePeriodService
+                .ClosurePeriod(Instant.parse("2026-11-23T08:10:00Z"), closedAt));
+
+        mvc.perform(get("/api/v1/day-closures")
+                        .header("Authorization", "Bearer fake-token")
+                        .param("storeId", storeId.toString())
+                        .param("date", "2026-11-28"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.periodStart").value("2026-11-23T08:10:00Z"))
+                .andExpect(jsonPath("$.data.periodEnd").value("2026-11-28T22:59:00Z"));
     }
 }
