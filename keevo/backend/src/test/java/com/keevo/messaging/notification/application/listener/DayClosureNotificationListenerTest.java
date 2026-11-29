@@ -74,7 +74,7 @@ class DayClosureNotificationListenerTest {
 
         String body = pushed().body();
         assertThat(body).startsWith("Boutique Akwa — Clôture manuelle : 3 vente(s) · 4 400 FCFA");
-        assertThat(body).doesNotContain("FCFA");
+        assertThat(body).doesNotContain("XAF"); // P07: the currency as the owner reads it
         assertThat(pushed().metadata()).containsEntry("storeName", "Boutique Akwa");
     }
 
