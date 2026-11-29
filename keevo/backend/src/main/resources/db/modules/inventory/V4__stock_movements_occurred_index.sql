@@ -1,15 +1,15 @@
 -- ─────────────────────────────────────────────────────────────────────────────
--- Module inventory — V4 (Story P04, parité V1, FUS-NFR11): time index of the company-wide movement journal.
+-- Module inventory — V4 (Story P04, parité V1): intentionally empty.
 --
--- GET /api/v1/stock/movements without a store or product filter reads the newest movements of the whole company
--- (ORDER BY occurred_at DESC, id DESC LIMIT n). The existing indexes lead with product_id or store_id, so that page
--- scanned and sorted the table; this one makes it an index range scan. Store / product filters keep using
--- idx_stock_movements_store / idx_stock_movements_product.
--- Foundation script: idempotent forever (executed at registration and again by Flyway). No data change.
+-- First version created idx_stock_movements_occurred_at (occurred_at DESC, id DESC) for the company-wide movement
+-- journal (GET /api/v1/stock/movements) with a plain CREATE INDEX inside the migration transaction, which blocks
+-- writes on a big stock_movements table. P04 review: the journal now orders by (occurred_at DESC, CAST(id AS text)
+-- DESC) and walks backward idx_stock_movements_sync_keyset (occurred_at, (id::text)), the keyset pull index listed in
+-- SyncKeysetIndex and built CONCURRENTLY by SyncKeysetIndexJob — no new index is needed. The script is kept (as a
+-- no-op) so the version stays in the history of the schemas that already applied it (their Flyway checksum was
+-- repaired); the index it left there is unused and harmless.
 --
 -- MIGRATION POLICY: once applied, never edit this file — a change is a new V5__… script.
 -- ─────────────────────────────────────────────────────────────────────────────
 
-SET LOCAL lock_timeout = '10s';
-
-CREATE INDEX IF NOT EXISTS idx_stock_movements_occurred_at ON stock_movements (occurred_at DESC, id DESC);
+SELECT 1;

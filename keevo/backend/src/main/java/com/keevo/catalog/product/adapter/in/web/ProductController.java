@@ -50,6 +50,9 @@ public class ProductController {
     /** Story 19.5b — merging products (declared by the {@code catalog} manifest). */
     public static final String MERGE_PERMISSION = "PRODUCT_MERGE";
 
+    /** Story P04 review — at most this many archived products in {@code GET /products?archived=true}. */
+    static final int ARCHIVED_LIST_LIMIT = 500;
+
     private final CreateOrRestoreProductUseCase createOrRestoreProductUseCase; // 17.13: archived name → restored
     private final UpdateProductUseCase updateProductUseCase;
     private final ArchiveProductUseCase archiveProductUseCase;
@@ -162,7 +165,8 @@ public class ProductController {
      *
      * <p>Story P04 (parité V1) — {@code ?archived=true} lists the archived, non-merged products instead (V1 tab
      * « Archivés », restored by UNARCHIVE_PRODUCT); OWNER / MANAGER only (another role → 403). Absent / false =
-     * unchanged (non-archived, drafts included).
+     * unchanged (non-archived, drafts included). P04 review: the archived list is capped at
+     * {@value #ARCHIVED_LIST_LIMIT} products, the most recently changed first.
      */
     @RequiresEntitlement(value = "catalog", access = RequiresEntitlement.Access.READ)
     @GetMapping
@@ -175,7 +179,7 @@ public class ProductController {
                     com.keevo.shared.domain.exception.ErrorCode.FORBIDDEN,
                     "Seuls le propriétaire et le gérant voient les produits archivés.");
         }
-        List<Product> products = archivedOnly ? productRepository.findAllArchivedUnmerged()
+        List<Product> products = archivedOnly ? productRepository.findAllArchivedUnmerged(ARCHIVED_LIST_LIMIT)
                 : productRepository.findAllActive();
         boolean purchasePriceVisible = purchasePrices.currentActorCanView(); // once for the whole list
         // Story 22.19 (D19, D20) — one grouped query each: the photo flags, and the stock of ?storeId= when asked

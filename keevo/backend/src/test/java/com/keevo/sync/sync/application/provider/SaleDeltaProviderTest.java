@@ -140,4 +140,31 @@ class SaleDeltaProviderTest {
         assertThat(sql.getValue()).contains("WHERE updated_at >= :since");
         assertThat(sql.getValue()).doesNotContain("created_at > :since");
     }
+
+    /** Story P04 review — the sales pull shape the app's local mirror reads: exactly these keys, in this order. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void queryDelta_saleAndItemKeySetsAreFixed() {
+        when(em.createNativeQuery(contains("FROM sales"))).thenReturn(query);
+        when(query.setParameter(eq("since"), any())).thenReturn(query);
+        when(query.setMaxResults(anyInt())).thenReturn(query);
+        UUID saleId = UUID.randomUUID();
+        var now = Timestamp.from(Instant.now());
+        Object[] saleRow = {saleId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
+                5000, 0, "CASH", "COMPLETED", now, now, null};
+        when(query.getResultList()).thenReturn(Collections.singletonList(saleRow));
+        when(em.createNativeQuery(contains("FROM sale_items"))).thenReturn(itemQuery);
+        when(itemQuery.setParameter(eq("saleIds"), any())).thenReturn(itemQuery);
+        Object[] itemRow = {saleId, UUID.randomUUID(), UUID.randomUUID(), null, "Produit A", 5000, 5000, 1, 5000};
+        when(itemQuery.getResultList()).thenReturn(Collections.singletonList(itemRow));
+
+        var sale = provider.queryDeltaPage(Instant.EPOCH, null, DeltaEntityProvider.PAGE_SIZE,
+                PullScope.UNRESTRICTED).rows().get(0);
+
+        assertThat(sale.keySet()).containsExactly("id", "storeId", "employeeId", "clientId", "totalAmount",
+                "discountAmount", "paymentMode", "status", "occurredAt", "createdAt", "mobileMoneyRef", "items");
+        var item = ((List<java.util.Map<String, Object>>) sale.get("items")).get(0);
+        assertThat(item.keySet()).containsExactly("id", "productId", "variantId", "productName", "appliedUnitPrice",
+                "catalogueUnitPrice", "quantity", "subtotal");
+    }
 }

@@ -239,11 +239,11 @@ class ProductControllerTest {
     void listArchived_ownerAndManager() throws Exception {
         for (String role : new String[]{"OWNER", "MANAGER"}) {
             org.mockito.Mockito.reset(productRepository);
-            when(productRepository.findAllArchivedUnmerged()).thenReturn(List.of(sampleProduct));
+            when(productRepository.findAllArchivedUnmerged(500)).thenReturn(List.of(sampleProduct));
             mockMvcAs(role).perform(get("/api/v1/products").param("archived", "true"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data[0].name").value("Test Product"));
-            verify(productRepository).findAllArchivedUnmerged();
+            verify(productRepository).findAllArchivedUnmerged(ProductController.ARCHIVED_LIST_LIMIT); // capped (P04 review)
             verify(productRepository, never()).findAllActive();
         }
     }
@@ -253,7 +253,7 @@ class ProductControllerTest {
     void listArchived_employeeRefused() throws Exception {
         mockMvcAs("EMPLOYEE").perform(get("/api/v1/products").param("archived", "true"))
                 .andExpect(status().isForbidden());
-        verify(productRepository, never()).findAllArchivedUnmerged();
+        verify(productRepository, never()).findAllArchivedUnmerged(org.mockito.ArgumentMatchers.anyInt());
     }
 
     @Test

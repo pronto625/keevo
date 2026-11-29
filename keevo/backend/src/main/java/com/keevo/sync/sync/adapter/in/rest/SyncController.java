@@ -209,6 +209,10 @@ public class SyncController {
             @RequestHeader(value = "X-Device-Id", required = false) String deviceId,
             HttpServletRequest httpRequest) {
 
+        java.util.Set<String> askedEntities = entityKeys(entities);
+        if (askedEntities != null) {
+            knownEntityKeys(askedEntities, syncUseCase.pullEntityKeys()); // before any write: 400 on a typo
+        }
         UUID actorId = extractActorId();
         Claims claims = extractClaims(httpRequest);
         String tenantId = claims.get("tenantId", String.class);
@@ -234,7 +238,7 @@ public class SyncController {
                         cursor != null && !cursor.isBlank() ? cursor : null,
                         owner, withPermissions(pullScope(owner, actorId)),
                         deviceId != null && !deviceId.isBlank() ? deviceId : null,
-                        entityKeys(entities)));
+                        askedEntities));
 
         return ResponseEntity.ok(ApiResponseWrapper.ok(SyncPullResponseDto.from(result)));
     }
@@ -252,6 +256,18 @@ public class SyncController {
                 .map(String::trim).filter(k -> !k.isEmpty())
                 .collect(java.util.stream.Collectors.toUnmodifiableSet());
         return keys.isEmpty() ? null : keys;
+    }
+
+    /**
+     * Story P04 (review) — refuses a partial pull naming an unknown entity key (a typo would otherwise answer an
+     * empty page and the client would advance its since): 400 VALIDATION_ERROR listing the valid keys.
+     */
+    static void knownEntityKeys(java.util.Set<String> asked, java.util.Set<String> valid) {
+        if (!valid.containsAll(asked)) {
+            throw new com.keevo.shared.infrastructure.web.InvalidRequestParameterException("entities",
+                    "unknown entity key in 'entities'",
+                    "Entités de synchronisation inconnues. Valeurs possibles : " + String.join(", ", valid) + ".");
+        }
     }
 
     /**

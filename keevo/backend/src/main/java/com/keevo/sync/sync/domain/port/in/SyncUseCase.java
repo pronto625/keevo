@@ -90,4 +90,10 @@ public interface SyncUseCase {
      * and saves {@code serverTimestamp} as its next since only after the last page.
      */
     SyncPullResult pull(PullCommand command);
+
+    /**
+     * Story P04 (review) — the entity keys a partial pull ({@code ?entities=}) may name: the key of every registered
+     * delta provider (sorted). Any other key is refused by the pull endpoint.
+     */
+    java.util.Set<String> pullEntityKeys();
 }

@@ -100,4 +100,33 @@ class SyncPullEntitiesFilterTest {
         assertThat(SyncControllerEntityKeysAccess.parse(",")).isNull();
         assertThat(SyncControllerEntityKeysAccess.parse(null)).isNull();
     }
+
+    @Test
+    @DisplayName("review — partial pull with a device: no reseed decision (since kept), scope never remembered; full pull remembers it")
+    void partialPullNeverRemembersScope() {
+        // the device's stored state belongs to another scope (store-restricted): a full pull would re-seed
+        lenient().when(syncState.findByDeviceId("device-1")).thenReturn(java.util.Optional.of(
+                new com.keevo.sync.sync.domain.model.UserSyncState("device-1", ACTOR, "kv_abc123",
+                        SINCE, SINCE, SINCE)));
+
+        var partial = service.pull(new SyncUseCase.PullCommand(ACTOR, "kv_abc123", SINCE, null, true,
+                PullScope.unrestricted(ACTOR), "device-1", Set.of("sales")));
+        assertThat(partial.hasMore()).isFalse();
+        verify(salesProvider).queryDeltaPage(org.mockito.ArgumentMatchers.eq(SINCE), any(), anyInt(), any());
+        verify(syncState, never()).findByDeviceId(any());
+        verify(syncState, never()).rememberPullScope(any(), any(), org.mockito.ArgumentMatchers.anyBoolean(), any());
+        verify(syncState, never()).rememberPullScope(any(), any(), org.mockito.ArgumentMatchers.anyBoolean(), any(),
+                any());
+
+        service.pull(new SyncUseCase.PullCommand(ACTOR, "kv_abc123", SINCE, null, true,
+                PullScope.unrestricted(ACTOR), "device-1"));
+        verify(syncState).rememberPullScope(org.mockito.ArgumentMatchers.eq("device-1"),
+                org.mockito.ArgumentMatchers.eq(ACTOR), org.mockito.ArgumentMatchers.eq(false), any());
+    }
+
+    @Test
+    @DisplayName("review — the valid partial-pull keys are the registered providers' keys")
+    void validKeys() {
+        assertThat(service.pullEntityKeys()).containsExactly("products", "sales");
+    }
 }

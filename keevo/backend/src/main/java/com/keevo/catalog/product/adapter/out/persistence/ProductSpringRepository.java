@@ -30,10 +30,10 @@ public interface ProductSpringRepository extends JpaRepository<ProductJpaEntity,
     @Query("SELECT p FROM ProductJpaEntity p WHERE p.archived = false")
     List<ProductJpaEntity> findAllActive();
 
-    /** Story P04 — archived, non-merged products, newest change first. */
+    /** Story P04 — archived, non-merged products, newest change first (P04 review: bounded by {@code page}). */
     @Query("SELECT p FROM ProductJpaEntity p WHERE p.archived = true AND p.mergedIntoId IS NULL "
             + "ORDER BY p.updatedAt DESC, p.id")
-    List<ProductJpaEntity> findAllArchivedUnmerged();
+    List<ProductJpaEntity> findAllArchivedUnmerged(Pageable page);
 
     /** Story 21.8 — the first non-archived products by name (bounded by {@code page}). */
     @Query("SELECT p FROM ProductJpaEntity p WHERE p.archived = false ORDER BY LOWER(p.name), p.id")

@@ -366,4 +366,39 @@ class SyncControllerPullGateTest {
                 .andExpect(jsonPath("$.data.scope").value(org.hamcrest.Matchers.hasKey("storeId")))
                 .andExpect(jsonPath("$.data.reseed").value(false));
     }
+
+    // ── Story P04 (review) — ?entities= validated against the registered delta providers ─────────────────
+
+    @Test
+    void shouldRejectPartialPullNamingAnUnknownEntityKey() throws Exception {
+        when(syncUseCase.pullEntityKeys()).thenReturn(new java.util.TreeSet<>(java.util.Set.of("products", "sales")));
+
+        mockMvc.perform(get("/api/v1/sync/pull")
+                        .param("entities", "sales,slaes")
+                        .header("Authorization", "Bearer fake-jwt")
+                        .header("X-Device-Id", "device-A")
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.domainCode").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.error").value(
+                        "Entités de synchronisation inconnues. Valeurs possibles : products, sales."));
+        org.mockito.Mockito.verify(syncUseCase, org.mockito.Mockito.never()).pull(any());
+        org.mockito.Mockito.verifyNoInteractions(userSyncStateRepository);
+    }
+
+    @Test
+    void shouldPassKnownEntityKeysToThePull() throws Exception {
+        mockJwt("OWNER");
+        when(syncUseCase.pullEntityKeys()).thenReturn(java.util.Set.of("products", "sales"));
+        when(syncUseCase.pull(any())).thenReturn(new SyncPullResult(Instant.now(), Map.of(), Map.of()));
+
+        mockMvc.perform(get("/api/v1/sync/pull")
+                        .param("entities", " sales ")
+                        .header("Authorization", "Bearer fake-jwt")
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk());
+        var command = org.mockito.ArgumentCaptor.forClass(SyncUseCase.PullCommand.class);
+        org.mockito.Mockito.verify(syncUseCase).pull(command.capture());
+        org.assertj.core.api.Assertions.assertThat(command.getValue().entities()).containsExactly("sales");
+    }
 }

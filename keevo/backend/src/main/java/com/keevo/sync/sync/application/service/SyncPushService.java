@@ -649,6 +649,13 @@ public class SyncPushService implements SyncUseCase {
         }
     }
 
+    /** Story P04 (review) — the keys a partial pull may ask: one per registered delta provider. */
+    @Override
+    public java.util.Set<String> pullEntityKeys() {
+        return deltaProviders.stream().map(DeltaEntityProvider::entityKey)
+                .collect(java.util.stream.Collectors.toCollection(java.util.TreeSet::new));
+    }
+
     @Override
     public SyncPullResult pull(PullCommand command) {
         PullScope pullScope = withClientStores(command.scope(), command.tenantId());
@@ -662,7 +669,12 @@ public class SyncPushService implements SyncUseCase {
             state = null;
             restart = true;
         }
-        if (state == null) {
+        if (state == null && command.entities() != null) {
+            // Story P04 (review) — a partial pull (?entities=) takes no reseed decision (the client's since is used)
+            // and never remembers the scope: only a full pull re-seeds and commits it, so a changed scope does not
+            // re-seed the whole history at every partial pull.
+            state = new PullCursor(Instant.now(), false, false, false, scope, new HashMap<>());
+        } else if (state == null) {
             // Story 16.13 — first page: decided once, then carried (with the scope) by the cursor.
             Optional<UserSyncState> stored = readDeviceState(command);
             boolean reseed = restart || scopeChanged(stored, scope, command);
@@ -739,7 +751,7 @@ public class SyncPushService implements SyncUseCase {
 
         if (!hasMore && !state.failed() && state.remember() && command.entities() == null) {
             // Only a completed pull commits the scope: an interrupted or failed one re-seeds again next time.
-            // Story P04 — a partial pull (?entities=) never does: the other entities were not re-seeded.
+            // Story P04 — a partial pull (?entities=) never does (its cursor never asks to remember).
             rememberScope(command, scope);
         }
 
