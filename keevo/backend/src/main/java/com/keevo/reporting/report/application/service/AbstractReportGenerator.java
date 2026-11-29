@@ -108,6 +108,14 @@ public abstract class AbstractReportGenerator {
             log.info("Report marked IN_APP_ONLY per tenant preference: reportId={}", report.getId());
             return;
         }
+        // P05 (K18) — no real WhatsApp provider (noop stub, missing keys): nothing can leave, the report stays in the
+        // app instead of being marked « Envoyé » with 0 attempts
+        if (!ReportWhatsAppMessages.canSend(whatsAppSender)) {
+            report.markInAppOnly();
+            reportRepository.save(report);
+            log.info("WhatsApp not configured — report {} marked IN_APP_ONLY", report.getId());
+            return;
+        }
 
         String ownerPhone = resolveOwnerPhone(command);
         if (ownerPhone == null || ownerPhone.isBlank()) {
@@ -119,6 +127,7 @@ public abstract class AbstractReportGenerator {
         }
         try {
             whatsAppSender.sendNotification(ownerPhone, ReportWhatsAppMessages.of(report));
+            report.incrementAttempt(); // P05 (K18): a successful send is an attempt too (« Envoyé » never with 0)
             report.markSent();
             reportRepository.save(report);
             log.info("Report delivered via WhatsApp: reportId={}", report.getId());

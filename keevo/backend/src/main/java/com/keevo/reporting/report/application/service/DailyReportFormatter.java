@@ -36,7 +36,9 @@ public class DailyReportFormatter {
         sb.append("📊 Rapport global — ").append(data.storeName()).append("\n");
         sb.append("📅 ").append(formattedDate)
           .append(" | ⏰ ").append(formattedTime)
-          .append(" (").append(closureType).append(")").append("\n\n");
+          .append(" (").append(closureType).append(")").append("\n");
+        appendPeriod(sb, data);
+        sb.append("\n");
 
         if (data.totalSales() == 0) {
             sb.append("Aucune vente enregistrée aujourd'hui.");
@@ -103,7 +105,9 @@ public class DailyReportFormatter {
         sb.append("📊 Rapport du jour — ").append(data.storeName()).append(employeePart).append("\n");
         sb.append("📅 ").append(formattedDate)
           .append(" | ⏰ ").append(formattedTime)
-          .append(" (").append(closureType).append(")").append("\n\n");
+          .append(" (").append(closureType).append(")").append("\n");
+        appendPeriod(sb, data);
+        sb.append("\n");
 
         if (data.totalSales() == 0) {
             sb.append("Aucune vente enregistrée.");
@@ -153,6 +157,18 @@ public class DailyReportFormatter {
     public record StoreRevenuePair(String name, int revenue) {}
 
     // ── Helpers ──────────────────────────────────────────────────────────────
+
+    /**
+     * P05 (K18) — an automatic closure that caught up days never closed (decision D1) counts more than its date: the
+     * report states its real period, « 🗓 Période : du 23 novembre 2026 au 28 novembre 2026 ». Nothing when the report
+     * covers its own day only.
+     */
+    private void appendPeriod(StringBuilder sb, EndOfDayReportData data) {
+        if (data.periodStart() != null && data.periodStart().isBefore(data.reportDate())) {
+            sb.append("🗓 Période : du ").append(data.periodStart().format(FR_DATE))
+              .append(" au ").append(data.reportDate().format(FR_DATE)).append("\n");
+        }
+    }
 
     private String formatXAF(int amount) {
         return NumberFormat.getNumberInstance(FR).format(amount);

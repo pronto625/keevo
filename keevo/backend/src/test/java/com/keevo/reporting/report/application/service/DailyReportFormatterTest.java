@@ -158,4 +158,21 @@ class DailyReportFormatterTest {
         String result = formatter.formatEmployee(empData);
         assertThat(result).contains("Rapport du jour \u2014 Boutique Kinshasa");
         assertThat(result).contains("Alice Dupont");
-    }}
+    }
+    // ── P05 (K18): a catching-up closure states its real period ──
+
+    @Test
+    void format_catchingUpReport_statesItsRealPeriod() {
+        String result = formatter.format(sampleData(5, 150000).withPeriodStart(LocalDate.of(2026, 5, 10)));
+        assertThat(result).contains("🗓 Période : du 10 mai 2026 au 15 mai 2026\n");
+        String emp = formatter.formatEmployee(sampleData(5, 150000).withPeriodStart(LocalDate.of(2026, 5, 10)));
+        assertThat(emp).contains("Période : du 10 mai 2026 au 15 mai 2026");
+    }
+
+    @Test
+    void format_sameDayReport_hasNoPeriodLine_andKeepsItsLayout() {
+        String result = formatter.format(sampleData(5, 150000).withPeriodStart(LocalDate.of(2026, 5, 15)));
+        assertThat(result).doesNotContain("Période").contains("(Manuel)\n\n💰");
+        assertThat(sampleData(5, 150000).withPeriodStart(LocalDate.of(2026, 5, 15)).periodStart()).isNull();
+    }
+}

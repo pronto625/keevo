@@ -72,6 +72,8 @@ class DailyReportGeneratorTest {
     @BeforeEach
     void setUp() {
         com.keevo.shared.capability.notification.WhatsAppSenderMocks.forwardNotifications(whatsAppSender);
+        // P05 (K18): a real WhatsApp provider is configured (without one, reports stay IN_APP_ONLY)
+        org.mockito.Mockito.lenient().when(whatsAppSender.isConfigured()).thenReturn(true);
         generator = new DailyReportGenerator(
                 reportRepository, whatsAppSender, multiStoreSummaryService,
                 builder, formatter, StoreApiTestSupport.queryPort(storeRepository), ownerRecipientResolver, IdentityEmployeeApiTestSupport.queryPort(employeeRepository));
@@ -190,7 +192,9 @@ class DailyReportGeneratorTest {
 
         EndOfDayReport report = generator.generateReport(command);
         assertThat(report.getDeliveryStatus()).isEqualTo(DeliveryStatus.IN_APP_ONLY);
-        verifyNoInteractions(whatsAppSender);
+        // P05 (K18): the sender is asked whether it can send, nothing is sent
+        verify(whatsAppSender, never()).sendNotification(any(), any());
+        verify(whatsAppSender, never()).sendReport(any(), any());
     }
 
     @Test

@@ -95,6 +95,7 @@ public class ReportDeliveryRetryService {
         for (EndOfDayReport report : pendingRetries) {
             try {
                 whatsAppSender.sendNotification(ownerPhone, ReportWhatsAppMessages.of(report));
+                report.incrementAttempt(); // P05 (K18): a successful send is an attempt too
                 report.markSent();
                 log.info("Retry succeeded for reportId={}", report.getId());
             } catch (Exception e) {

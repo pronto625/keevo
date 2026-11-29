@@ -18,6 +18,14 @@ final class ReportWhatsAppMessages {
         return PlatformWhatsAppMessage.detail(kind(report), content == null ? "" : content);
     }
 
+    /**
+     * P05 (K18) — whether a report can really leave by WhatsApp: a real provider (free text or template) has its keys.
+     * With the noop stub (or no keys) the report is kept in the app ({@code IN_APP_ONLY}), never shown « Envoyé ».
+     */
+    static boolean canSend(com.keevo.shared.capability.notification.WhatsAppSender sender) {
+        return sender != null && (sender.isConfigured() || sender.canSendCodes());
+    }
+
     static PlatformMessageKind kind(EndOfDayReport report) {
         if (report.getReportType() == null) return PlatformMessageKind.DAILY_REPORT;
         return switch (report.getReportType()) {

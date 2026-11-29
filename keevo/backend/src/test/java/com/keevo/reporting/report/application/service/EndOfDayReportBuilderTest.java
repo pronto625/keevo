@@ -97,4 +97,34 @@ class EndOfDayReportBuilderTest {
         EndOfDayReportData data = builder.build(storeId, Instant.EPOCH, Instant.now(), "T", date, LocalTime.NOON, false);
         assertThat(data.lowStockCount()).isEqualTo(4);
     }
+
+    // ── P05 (K18): the day of the earliest counted sale, only when before the report date ──
+
+    @Test
+    void build_catchingUpWindow_carriesThePeriodStartDay() {
+        stubAllQueries(3, 60000, 40000, 20000, 0, 0, 0);
+        Query earliest = mock(Query.class);
+        when(earliest.setParameter(anyString(), any())).thenReturn(earliest);
+        when(earliest.getResultList()).thenReturn(List.of(java.sql.Timestamp.from(Instant.parse("2026-05-10T09:00:00Z"))));
+        when(entityManager.createNativeQuery(org.mockito.ArgumentMatchers.startsWith("SELECT MIN(occurred_at)")))
+                .thenReturn(earliest);
+
+        EndOfDayReportData data = builder.build(storeId, Instant.EPOCH, Instant.now(), "T", date, LocalTime.NOON, true);
+
+        assertThat(data.periodStart()).isEqualTo(LocalDate.of(2026, 5, 10));
+    }
+
+    @Test
+    void build_sameDayWindow_hasNoPeriodStart() {
+        stubAllQueries(3, 60000, 40000, 20000, 0, 0, 0);
+        Query earliest = mock(Query.class);
+        when(earliest.setParameter(anyString(), any())).thenReturn(earliest);
+        when(earliest.getResultList()).thenReturn(List.of(java.sql.Timestamp.from(Instant.parse("2026-05-15T07:00:00Z"))));
+        when(entityManager.createNativeQuery(org.mockito.ArgumentMatchers.startsWith("SELECT MIN(occurred_at)")))
+                .thenReturn(earliest);
+
+        EndOfDayReportData data = builder.build(storeId, Instant.EPOCH, Instant.now(), "T", date, LocalTime.NOON, false);
+
+        assertThat(data.periodStart()).isNull();
+    }
 }

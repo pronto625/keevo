@@ -77,6 +77,8 @@ class AbstractReportGeneratorTest {
     @BeforeEach
     void setUp() {
         com.keevo.shared.capability.notification.WhatsAppSenderMocks.forwardNotifications(whatsAppSender);
+        // P05 (K18): a real WhatsApp provider is configured (without one, reports stay IN_APP_ONLY)
+        org.mockito.Mockito.lenient().when(whatsAppSender.isConfigured()).thenReturn(true);
         var data = new EndOfDayReportData(
                 "Boutique Test", LocalDate.now(), LocalTime.of(20, 0), false,
                 false,
@@ -194,5 +196,29 @@ class AbstractReportGeneratorTest {
 
         // Then — should default to WhatsApp delivery
         verify(whatsAppSender, times(1)).sendReport(eq("+243999000000"), anyString());
+    }
+
+    // ── P05 (K18): « Envoyé » only after a real attempt; no real provider → kept in the app ──
+
+    @Test
+    void p05_successfulSend_countsTheAttempt() {
+        ArgumentCaptor<EndOfDayReport> captor = ArgumentCaptor.forClass(EndOfDayReport.class);
+        generator.generateReport(command);
+        verify(reportRepository, atLeast(2)).save(captor.capture());
+        EndOfDayReport last = captor.getAllValues().get(captor.getAllValues().size() - 1);
+        assertThat(last.getDeliveryStatus()).isEqualTo(DeliveryStatus.SENT);
+        assertThat(last.getDeliveryAttempts()).isEqualTo(1);
+    }
+
+    @Test
+    void p05_whatsAppNotConfigured_marksInAppOnly_andSendsNothing() {
+        when(whatsAppSender.isConfigured()).thenReturn(false);
+        when(whatsAppSender.canSendCodes()).thenReturn(false);
+        ArgumentCaptor<EndOfDayReport> captor = ArgumentCaptor.forClass(EndOfDayReport.class);
+        generator.generateReport(command);
+        verify(reportRepository, atLeast(2)).save(captor.capture());
+        EndOfDayReport last = captor.getAllValues().get(captor.getAllValues().size() - 1);
+        assertThat(last.getDeliveryStatus()).isEqualTo(DeliveryStatus.IN_APP_ONLY);
+        verify(whatsAppSender, never()).sendNotification(anyString(), any());
     }
 }

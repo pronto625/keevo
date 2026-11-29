@@ -108,7 +108,7 @@ public class EndOfDayReportBuilder {
                 storeName, date, closeTime, isAutomatic, false,
                 totalSales, totalRevenue, cashAmount, momoAmount, avgBasket,
                 topProducts, employees, lowStockCount, pendingSalesCount, pendingSalesTotal, null
-        );
+        ).withPeriodStart(earliestCountedDay(sid, null, w)); // P05 (K18)
     }
 
     /**
@@ -153,7 +153,7 @@ public class EndOfDayReportBuilder {
                 storeName, date, closeTime, isAutomatic, true,
                 totalSales, totalRevenue, cashAmount, momoAmount, avgBasket,
                 topProducts, List.of(), lowStockCount, pendingSalesCount, pendingSalesTotal, employeeName
-        );
+        ).withPeriodStart(earliestCountedDay(sid, eid, w)); // P05 (K18)
     }
 
     /**
@@ -226,6 +226,28 @@ public class EndOfDayReportBuilder {
                 .setParameter("lateFrom", w.lateFrom())
                 .setParameter("until", w.until())
                 .getSingleResult());
+    }
+
+    /**
+     * P05 (K18) — the day (Africa/Douala) of the earliest sale the window counts (completed or pending, of one employee
+     * when {@code empId} is set), {@code null} when none. One aggregate on {@code (store_id, occurred_at)}.
+     */
+    @SuppressWarnings("unchecked")
+    private LocalDate earliestCountedDay(String storeId, String empId, Window w) {
+        Query q = entityManager.createNativeQuery(
+                "SELECT MIN(occurred_at) FROM sales WHERE store_id = CAST(:sid AS UUID) "
+                + (empId != null ? "AND employee_id = CAST(:eid AS UUID) " : "")
+                + "AND status <> 'CANCELLED' AND " + WINDOW);
+        q.setParameter("sid", storeId);
+        if (empId != null) {
+            q.setParameter("eid", empId);
+        }
+        List<Object> rows = w.bind(q).getResultList();
+        Object first = rows == null || rows.isEmpty() ? null : rows.get(0);
+        Instant at = first instanceof Timestamp ts ? ts.toInstant()
+                : first instanceof Instant i ? i
+                : first instanceof java.time.OffsetDateTime odt ? odt.toInstant() : null;
+        return at == null ? null : at.atZone(java.time.ZoneId.of("Africa/Douala")).toLocalDate();
     }
 
     private int countPendingSales(String storeId, Window w) {

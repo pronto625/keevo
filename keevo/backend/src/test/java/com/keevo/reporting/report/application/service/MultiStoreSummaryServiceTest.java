@@ -55,6 +55,8 @@ class MultiStoreSummaryServiceTest {
     @BeforeEach
     void setUp() {
         com.keevo.shared.capability.notification.WhatsAppSenderMocks.forwardNotifications(whatsAppSender);
+        // P05 (K18): a real WhatsApp provider is configured (without one, reports stay IN_APP_ONLY)
+        org.mockito.Mockito.lenient().when(whatsAppSender.isConfigured()).thenReturn(true);
         service = new MultiStoreSummaryService(reportRepository, StoreApiTestSupport.queryPort(storeRepository),
                 whatsAppSender, formatter, ownerRecipientResolver);
         command = new GenerateReportCommand(UUID.randomUUID(), UUID.randomUUID(),
@@ -147,5 +149,42 @@ class MultiStoreSummaryServiceTest {
         // Verify the combined report was saved twice (once before delivery, once after failure)
         verify(reportRepository, times(2)).save(argThat(r ->
                 r.getReportType() == ReportType.DAILY_COMBINED));
+    }
+
+    // ── P05 (K18): the combined report is « Envoyé » only after a real attempt ──
+
+    private void allClosedWithOwnerPhone() {
+        when(storeRepository.countActive()).thenReturn(2);
+        when(reportRepository.allStoresClosedForDate(anyString(), any(), eq(2))).thenReturn(true);
+        when(reportRepository.findByDateAndTenant(any(), anyString(), eq(ReportType.DAILY_COMBINED)))
+                .thenReturn(List.of());
+        when(reportRepository.findByDateAndTenant(any(), anyString(), eq(ReportType.DAILY)))
+                .thenReturn(List.of(stubReport(UUID.randomUUID(), "A", 50000, 3)));
+        when(formatter.formatCombinedSummary(anyString(), any(), anyInt(), anyInt())).thenReturn("Résumé");
+        lenient().when(ownerRecipientResolver.resolveOwnerWhatsAppPhone(anyString()))
+                .thenReturn(Optional.of("+237600000999"));
+    }
+
+    @Test
+    void p05_combinedSent_countsTheAttempt() {
+        allClosedWithOwnerPhone();
+
+        service.checkAndGenerateCombinedSummary(command);
+
+        verify(reportRepository, atLeast(1)).save(argThat(r -> r.getReportType() == ReportType.DAILY_COMBINED
+                && r.getDeliveryStatus() == com.keevo.reporting.report.domain.model.DeliveryStatus.SENT
+                && r.getDeliveryAttempts() == 1));
+    }
+
+    @Test
+    void p05_whatsAppNotConfigured_combinedStaysInApp() {
+        allClosedWithOwnerPhone();
+        when(whatsAppSender.isConfigured()).thenReturn(false);
+
+        service.checkAndGenerateCombinedSummary(command);
+
+        verify(reportRepository, atLeast(1)).save(argThat(r -> r.getReportType() == ReportType.DAILY_COMBINED
+                && r.getDeliveryStatus() == com.keevo.reporting.report.domain.model.DeliveryStatus.IN_APP_ONLY));
+        verify(whatsAppSender, never()).sendNotification(anyString(), any());
     }
 }

@@ -102,6 +102,14 @@ public class MultiStoreSummaryService {
         );
         reportRepository.save(combined);
 
+        // P05 (K18) — the tenant's « app only » channel, or no real WhatsApp provider: kept in the app, never « Envoyé »
+        if (command.deliveryChannel() == com.keevo.identity.api.ReportChannel.IN_APP_ONLY
+                || !ReportWhatsAppMessages.canSend(whatsAppSender)) {
+            combined.markInAppOnly();
+            reportRepository.save(combined);
+            return;
+        }
+
         // Deliver combined summary — skip if owner phone not found to avoid sending to an unknown recipient.
         ownerRecipientResolver.resolveOwnerWhatsAppPhone(command.tenantId())
                 .ifPresentOrElse(
@@ -109,9 +117,11 @@ public class MultiStoreSummaryService {
                             try {
                                 whatsAppSender.sendNotification(ownerPhone,
                                         PlatformWhatsAppMessage.detail(PlatformMessageKind.MULTI_STORE_REPORT, combinedContent));
+                                combined.incrementAttempt(); // P05 (K18): counted on success too
                                 combined.markSent();
                             } catch (Exception e) {
                                 log.warn("Multi-store summary WhatsApp delivery failed: {}", e.getMessage());
+                                combined.incrementAttempt();
                                 combined.markFailed();
                             }
                             reportRepository.save(combined);
