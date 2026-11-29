@@ -326,8 +326,10 @@ class DayClosureControllerTest {
                 new DayClosureSummary(39, 155750, null, null, 0, 155750, 0, 0, 0), true, "kv_test");
         when(dayClosureRepository.findByStoreIdAndDate(storeId, LocalDate.of(2026, 11, 28)))
                 .thenReturn(List.of(closure));
-        when(periods.periodOf(closure)).thenReturn(new com.keevo.commerce.sale.application.service.ClosurePeriodService
-                .ClosurePeriod(Instant.parse("2026-11-23T08:10:00Z"), closedAt));
+        when(periods.detailsOf(closure)).thenReturn(new com.keevo.commerce.sale.application.service.ClosurePeriodService
+                .ClosureDetails(new com.keevo.commerce.sale.application.service.ClosurePeriodService.ClosurePeriod(
+                        Instant.parse("2026-11-23T08:10:00Z"), closedAt),
+                        List.of(new DayClosureSummary.TopProduct("Huile Mayor 1L", 6, 9000))));
 
         mvc.perform(get("/api/v1/day-closures")
                         .header("Authorization", "Bearer fake-token")
@@ -335,7 +337,11 @@ class DayClosureControllerTest {
                         .param("date", "2026-11-28"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.periodStart").value("2026-11-23T08:10:00Z"))
-                .andExpect(jsonPath("$.data.periodEnd").value("2026-11-28T22:59:00Z"));
+                .andExpect(jsonPath("$.data.periodEnd").value("2026-11-28T22:59:00Z"))
+                // P07 (C-10) — a closure without a stored list: the read-time best sellers
+                .andExpect(jsonPath("$.data.summary.topProducts[0].productName").value("Huile Mayor 1L"))
+                .andExpect(jsonPath("$.data.summary.topProducts[0].quantity").value(6))
+                .andExpect(jsonPath("$.data.summary.topProducts[0].revenue").value(9000));
     }
 
     @Test
@@ -348,7 +354,7 @@ class DayClosureControllerTest {
         DayClosure closure = new DayClosure(UUID.randomUUID(), storeId, actorId, Instant.now(),
                 new DayClosureSummary(1, 500, null, null, 0, 500, 0, 0, 0), false, "kv_test");
         when(closeDayUseCase.closeDay(any())).thenReturn(closure);
-        when(periods.periodOf(closure)).thenThrow(new IllegalStateException("db"));
+        when(periods.detailsOf(closure)).thenThrow(new IllegalStateException("db"));
 
         mvc.perform(post("/api/v1/day-closures")
                         .header("Authorization", "Bearer fake-token")
@@ -357,5 +363,27 @@ class DayClosureControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.summary.totalSales").value(1))
                 .andExpect(jsonPath("$.data.periodStart").doesNotExist());
+    }
+
+    @Test
+    void POST_dayClosures_returnsTheStoredBestSellers() throws Exception {
+        var controller = new DayClosureController(closeDayUseCase, dayClosureRepository, jwtTokenProvider);
+        var mvc = MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(new GlobalExceptionHandler()).build();
+        mockJwt("OWNER");
+        DayClosure closure = new DayClosure(UUID.randomUUID(), storeId, actorId, Instant.now(),
+                new DayClosureSummary(3, 34000, null, null, 0, 34000, 0, 0, 0,
+                        List.of(new DayClosureSummary.TopProduct("Riz 5 kg", 5, 25000),
+                                new DayClosureSummary.TopProduct("Huile Mayor 1L", 2, 9000))), false, "kv_test");
+        when(closeDayUseCase.closeDay(any())).thenReturn(closure);
+
+        mvc.perform(post("/api/v1/day-closures")
+                        .header("Authorization", "Bearer fake-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"storeId\":\"" + storeId + "\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.summary.topProducts[0].productName").value("Riz 5 kg"))
+                .andExpect(jsonPath("$.data.summary.topProducts[0].quantity").value(5))
+                .andExpect(jsonPath("$.data.summary.topProducts[0].revenue").value(25000))
+                .andExpect(jsonPath("$.data.summary.topProducts[1].productName").value("Huile Mayor 1L"));
     }
 }

@@ -70,6 +70,13 @@ public class DayClosureJpaEntity {
     @Column(name = "received_at")
     private Instant receivedAt;
 
+    /** P07 (C-10) — the best sellers frozen at closure time, JSON text (pos V8); null before P07. */
+    @Column(name = "top_products", columnDefinition = "TEXT")
+    private String topProducts;
+
+    public String getTopProducts() { return topProducts; }
+    public void setTopProducts(String topProducts) { this.topProducts = topProducts; }
+
     public DayClosureJpaEntity() {}
 
     // ── Getters & Setters ─────────────────────────────────────────────────────

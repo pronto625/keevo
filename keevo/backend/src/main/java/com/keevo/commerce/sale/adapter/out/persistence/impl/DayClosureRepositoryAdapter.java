@@ -94,6 +94,7 @@ public class DayClosureRepositoryAdapter implements DayClosureRepository {
         entity.setMomoAmount(summary.momoAmount());
         entity.setPendingSalesCount(summary.pendingSalesCount());
         entity.setPendingSalesTotal(summary.pendingSalesTotal());
+        entity.setTopProducts(writeTop(summary.topProducts()));
 
         return entity;
     }
@@ -108,7 +109,8 @@ public class DayClosureRepositoryAdapter implements DayClosureRepository {
                 entity.getCashAmount(),
                 entity.getMomoAmount(),
                 entity.getPendingSalesCount(),
-                entity.getPendingSalesTotal()
+                entity.getPendingSalesTotal(),
+                readTop(entity.getTopProducts())
         );
 
         return new DayClosure(
@@ -121,5 +123,30 @@ public class DayClosureRepositoryAdapter implements DayClosureRepository {
                 entity.getTenantId(),
                 entity.getReceivedAt()
         );
+    }
+
+    private static final com.fasterxml.jackson.databind.ObjectMapper TOP_JSON =
+            new com.fasterxml.jackson.databind.ObjectMapper();
+    private static final com.fasterxml.jackson.core.type.TypeReference<java.util.List<DayClosureSummary.TopProduct>>
+            TOP_TYPE = new com.fasterxml.jackson.core.type.TypeReference<>() { };
+
+    /** P07 (C-10) — the top list as JSON text; null when absent. */
+    static String writeTop(java.util.List<DayClosureSummary.TopProduct> top) {
+        if (top == null) return null;
+        try {
+            return TOP_JSON.writeValueAsString(top);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            return null;
+        }
+    }
+
+    /** P07 (C-10) — null for a closure made before P07 (or unreadable text): the read path computes it then. */
+    static java.util.List<DayClosureSummary.TopProduct> readTop(String json) {
+        if (json == null || json.isBlank()) return null;
+        try {
+            return TOP_JSON.readValue(json, TOP_TYPE);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            return null;
+        }
     }
 }

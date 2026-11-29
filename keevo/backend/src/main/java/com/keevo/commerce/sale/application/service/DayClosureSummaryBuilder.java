@@ -40,6 +40,12 @@ public class DayClosureSummaryBuilder {
         }
     }
 
+    /** P07 (C-10) — how many best sellers the summary keeps. */
+    public static final int TOP_PRODUCTS = 3;
+
+    // P07 (C-10) — productId → revenue of its COMPLETED lines (with productQuantities: the top list)
+    private final Map<String, Long> productRevenue = new HashMap<>();
+
     /**
      * Add a single sale to the summary computation.
      * @return this builder for fluent chaining
@@ -57,7 +63,9 @@ public class DayClosureSummaryBuilder {
 
             // Aggregate product quantities for top product calculation
             for (SaleItem item : sale.getItems()) {
+                if (item.getProductId() == null) continue; // P07 review: a line without product is never ranked
                 String productId = item.getProductId().toString();
+                productRevenue.merge(productId, (long) item.getSubtotal(), Long::sum);
                 productQuantities.merge(productId,
                         new ProductTally(item.getProductName(), item.getQuantity()),
                         (old, add) -> old.add(add.quantity()));
@@ -107,7 +115,22 @@ public class DayClosureSummaryBuilder {
                 cashAmount,
                 momoAmount,
                 pendingSalesCount,
-                pendingSalesTotal
+                pendingSalesTotal,
+                topProducts()
         );
+    }
+
+    /** P07 (C-10) — the {@value #TOP_PRODUCTS} best sellers: most units, then revenue, then product id (stable). */
+    private java.util.List<DayClosureSummary.TopProduct> topProducts() {
+        return productQuantities.entrySet().stream()
+                .sorted(java.util.Comparator
+                        .comparing((Map.Entry<String, ProductTally> e) -> e.getValue().quantity()).reversed()
+                        .thenComparing(e -> productRevenue.getOrDefault(e.getKey(), 0L),
+                                java.util.Comparator.reverseOrder())
+                        .thenComparing(Map.Entry::getKey))
+                .limit(TOP_PRODUCTS)
+                .map(e -> new DayClosureSummary.TopProduct(e.getValue().name(), e.getValue().quantity(),
+                        productRevenue.getOrDefault(e.getKey(), 0L)))
+                .toList();
     }
 }

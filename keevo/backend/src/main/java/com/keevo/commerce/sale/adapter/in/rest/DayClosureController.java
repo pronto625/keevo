@@ -90,17 +90,7 @@ public class DayClosureController {
         var summary = closure.getSummary();
 
         // Build a response DTO from the closure
-        DayClosureSummaryDto summaryDto = new DayClosureSummaryDto(
-                summary.totalSales(),
-                summary.totalRevenue(),
-                summary.topProductId(),
-                summary.topProductName(),
-                summary.topProductQty(),
-                summary.cashAmount(),
-                summary.momoAmount(),
-                summary.pendingSalesCount(),
-                summary.pendingSalesTotal()
-        );
+        DayClosureSummaryDto summaryDto = DayClosureSummaryDto.fromDomain(summary); // P07: with the top list
 
         DayClosureResponseDto response = withPeriod(closure, summaryDto);
 
@@ -161,21 +151,19 @@ public class DayClosureController {
         com.keevo.commerce.sale.application.service.ClosurePeriodService.ClosurePeriod period = null;
         if (closurePeriods != null) {
             try {
-                period = closurePeriods.periodOf(closure);
+                // P07 — period and best sellers, the previous closure read once (stored top list: no query)
+                var details = closurePeriods.detailsOf(closure);
+                period = details.period();
+                if (summary.topProducts() == null && details.topProducts() != null) {
+                    summary = summary.withTopProducts(details.topProducts().stream()
+                            .map(t -> new DayClosureSummaryDto.TopProductDto(t.productName(), t.quantity(),
+                                    t.revenue()))
+                            .toList());
+                }
             } catch (RuntimeException e) {
                 // the closure is saved (POST) or read (GET): never a 500 for the optional period
                 org.slf4j.LoggerFactory.getLogger(DayClosureController.class).warn(
                         "Day closure {}: period not computed ({})", closure.getId(), e.getClass().getSimpleName());
-            }
-        }
-        if (closurePeriods != null) {
-            try { // P07 (C-10) — the 3 best sellers of the closure (one aggregate); optional like the period
-                summary = summary.withTopProducts(closurePeriods.topProductsOf(closure).stream()
-                        .map(t -> new DayClosureSummaryDto.TopProductDto(t.productName(), t.quantity(), t.revenue()))
-                        .toList());
-            } catch (RuntimeException e) {
-                org.slf4j.LoggerFactory.getLogger(DayClosureController.class).warn(
-                        "Day closure {}: top products not computed ({})", closure.getId(), e.getClass().getSimpleName());
             }
         }
         return new DayClosureResponseDto(closure.getId(), closure.getStoreId(), closure.getActorId(),

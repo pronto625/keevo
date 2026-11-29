@@ -149,6 +149,26 @@ class DayClosureSummaryBuilderTest {
         assertThat(summary.totalRevenue()).isEqualTo(15000);
     }
 
+    @Test
+    void p07_topProducts_threeBestSellers_byUnitsThenRevenue_completedOnly() {
+        UUID rice = UUID.randomUUID();
+        UUID oil = UUID.randomUUID();
+        UUID soap = UUID.randomUUID();
+        UUID salt = UUID.randomUUID();
+        var summary = new DayClosureSummaryBuilder()
+                .addSale(createSaleWithProduct(rice, "Riz", 5))
+                .addSale(createSaleWithProduct(oil, "Huile", 2))
+                .addSale(createSaleWithProduct(soap, "Savon", 2))
+                .addSale(createSaleWithProduct(soap, "Savon", 1))
+                .addSale(createSaleWithProduct(salt, "Sel", 1))
+                .addSale(createSale(9000, PaymentMode.CASH, SaleStatus.CANCELLED))
+                .build();
+
+        assertThat(summary.topProducts()).extracting(t -> t.productName()).containsExactly("Riz", "Savon", "Huile");
+        assertThat(summary.topProducts().get(0).quantity()).isEqualTo(5);
+        assertThat(summary.topProducts().get(0).revenue()).isEqualTo(25000);
+    }
+
     // ── Helper methods ────────────────────────────────────────────────────────
 
     private Sale createSale(int totalAmount, PaymentMode paymentMode, SaleStatus status) {

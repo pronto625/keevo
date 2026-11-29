@@ -35,24 +35,37 @@ public class ClosurePeriodService {
     }
 
     /** P07 (C-10 / PIL-07) — how many best sellers a closure shows. */
-    public static final int TOP_PRODUCTS = 3;
+    public static final int TOP_PRODUCTS = DayClosureSummaryBuilder.TOP_PRODUCTS;
+
+    /** P07 — what a closure read shows beyond its stored summary: its real period and its best sellers. */
+    public record ClosureDetails(ClosurePeriod period,
+                                 java.util.List<com.keevo.shared.event.catalog.sale.DayClosureSummary.TopProduct> topProducts) {
+    }
 
     /**
-     * P07 (C-10 / PIL-07) — the closure's {@value #TOP_PRODUCTS} best sellers (completed sales of its window, as they
-     * are now), one aggregate after the previous-closure read.
+     * P07 — the period and the best sellers of a closure, the previous closure read once. The best sellers are those
+     * frozen in its summary (closures made since P07: no query); for an older closure, one aggregate over its window.
      */
     @Transactional(readOnly = true)
-    public java.util.List<com.keevo.commerce.sale.domain.port.out.SaleRepository.ClosureTopProduct> topProductsOf(
-            DayClosure closure) {
+    public ClosureDetails detailsOf(DayClosure closure) {
         var previous = dayClosureRepository.findPreviousForStore(closure.getStoreId(), closure.getClosedAt());
         ClosureWindow window = ClosureWindow.forClosure(closure.toView(), previous.map(DayClosure::toView));
-        return saleRepository.findTopProductsForClosure(closure.getStoreId(), window, TOP_PRODUCTS);
+        var stored = closure.getSummary() == null ? null : closure.getSummary().topProducts();
+        var top = stored != null ? stored
+                : saleRepository.findTopProductsForClosure(closure.getStoreId(), window, TOP_PRODUCTS).stream()
+                        .map(t -> new com.keevo.shared.event.catalog.sale.DayClosureSummary.TopProduct(
+                                t.productName(), t.quantity(), t.revenue()))
+                        .toList();
+        return new ClosureDetails(periodOf(closure, window), top);
     }
 
     @Transactional(readOnly = true)
     public ClosurePeriod periodOf(DayClosure closure) {
         var previous = dayClosureRepository.findPreviousForStore(closure.getStoreId(), closure.getClosedAt());
-        ClosureWindow window = ClosureWindow.forClosure(closure.toView(), previous.map(DayClosure::toView));
+        return periodOf(closure, ClosureWindow.forClosure(closure.toView(), previous.map(DayClosure::toView)));
+    }
+
+    private ClosurePeriod periodOf(DayClosure closure, ClosureWindow window) {
         Instant dayStart = closure.getClosedAt().atZone(WAT).toLocalDate().atStartOfDay(WAT).toInstant();
         Instant start = saleRepository.findEarliestCountedForClosure(closure.getStoreId(), window)
                 .orElse(window.start().isAfter(dayStart) ? window.start() : dayStart);

@@ -50,16 +50,28 @@ class ClosurePeriodServiceTest {
     }
 
     @Test
-    void p07_topProducts_areTheThreeBestSellersOfTheClosureWindow() {
+    void p07_details_storedTopList_noQuery_olderClosure_oneAggregate() {
         Instant previousAt = Instant.parse("2026-11-27T19:00:00Z");
         Instant closedAt = Instant.parse("2026-11-28T19:00:00Z");
         when(closures.findPreviousForStore(STORE, closedAt)).thenReturn(Optional.of(closure(previousAt)));
-        var top = java.util.List.of(new SaleRepository.ClosureTopProduct("Huile Mayor 1L", 6, 9000),
-                new SaleRepository.ClosureTopProduct("Riz 5 kg", 2, 9000));
-        when(sales.findTopProductsForClosure(eq(STORE), argThat((ClosureWindow w) ->
-                w.start().isAfter(previousAt) && w.end().equals(closedAt)), eq(3))).thenReturn(top);
+        when(sales.findEarliestCountedForClosure(eq(STORE), any())).thenReturn(Optional.empty());
 
-        assertThat(service.topProductsOf(closure(closedAt))).isEqualTo(top);
+        // a closure made before P07: no stored list → one aggregate over its window
+        when(sales.findTopProductsForClosure(eq(STORE), argThat((ClosureWindow w) ->
+                w.start().isAfter(previousAt) && w.end().equals(closedAt)), eq(3)))
+                .thenReturn(java.util.List.of(new SaleRepository.ClosureTopProduct("Huile Mayor 1L", 6, 9000)));
+        var older = service.detailsOf(closure(closedAt));
+        assertThat(older.topProducts()).extracting(t -> t.productName()).containsExactly("Huile Mayor 1L");
+        assertThat(older.period().end()).isEqualTo(closedAt);
+
+        // a closure made since P07: its stored list, no query
+        var stored = java.util.List.of(new DayClosureSummary.TopProduct("Riz", 2, 9000));
+        var withTop = new DayClosure(UUID.randomUUID(), STORE, null, closedAt,
+                new DayClosureSummary(0, 0, null, null, 0, 0, 0, 0, 0, stored), true, "kv_test", closedAt);
+        assertThat(service.detailsOf(withTop).topProducts()).isEqualTo(stored);
+        org.mockito.Mockito.verify(sales, org.mockito.Mockito.times(1)).findTopProductsForClosure(any(), any(),
+                org.mockito.ArgumentMatchers.anyInt());
+        org.mockito.Mockito.verify(closures, org.mockito.Mockito.times(2)).findPreviousForStore(STORE, closedAt);
     }
 
     @Test

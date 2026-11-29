@@ -68,13 +68,20 @@ public interface SaleSpringRepository extends JpaRepository<SaleJpaEntity, UUID>
                                        @Param("receivedUntil") Instant receivedUntil);
 
     /**
-     * P07 (C-10 / PIL-07) — best sellers of a closure: its COMPLETED sales (same window as {@link #findForClosure}),
-     * items aggregated per product (units, revenue), most units first. Rows: product name, units, revenue.
+     * P07 (C-10 / PIL-07) — best sellers of a closure made before P07 (newer ones store theirs): its COMPLETED sales
+     * (same window as {@link #findForClosure}, as the UNION of its two bounded arms — window on occurred_at, late
+     * sales on created_at — instead of an OR that cannot bound the scan), items with a product aggregated per product
+     * (units, revenue), most units first. Name = the catalogue name, else the latest line name.
      */
-    @Query(value = "SELECT MAX(si.product_name) AS name, CAST(SUM(si.quantity) AS integer) AS units, "
-            + "CAST(SUM(si.subtotal) AS bigint) AS revenue FROM sales s JOIN sale_items si ON si.sale_id = s.id "
-            + "WHERE s.store_id = :storeId AND s.status = 'COMPLETED' AND s.occurred_at <= :end "
-            + "AND s.created_at <= :receivedUntil AND (s.occurred_at >= :start OR s.created_at > :lateFrom) "
+    @Query(value = "WITH covered AS ("
+            + "SELECT s.id FROM sales s WHERE s.store_id = :storeId AND s.status = 'COMPLETED' "
+            + "AND s.occurred_at >= :start AND s.occurred_at <= :end AND s.created_at <= :receivedUntil "
+            + "UNION SELECT s.id FROM sales s WHERE s.store_id = :storeId AND s.status = 'COMPLETED' "
+            + "AND s.created_at > :lateFrom AND s.created_at <= :receivedUntil AND s.occurred_at <= :end) "
+            + "SELECT COALESCE(MAX(p.name), (ARRAY_AGG(si.product_name ORDER BY si.created_at DESC))[1]) AS name, "
+            + "CAST(SUM(si.quantity) AS integer) AS units, CAST(SUM(si.subtotal) AS bigint) AS revenue "
+            + "FROM covered c JOIN sale_items si ON si.sale_id = c.id LEFT JOIN products p ON p.id = si.product_id "
+            + "WHERE si.product_id IS NOT NULL "
             + "GROUP BY si.product_id ORDER BY units DESC, revenue DESC, si.product_id LIMIT :limit",
             nativeQuery = true)
     List<Object[]> findTopProductsForClosure(@Param("storeId") UUID storeId,

@@ -104,6 +104,47 @@ class NativeSqlPostgresIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("P07 — closure best sellers: completed sales of both window arms, products only, ordered, capped")
+    void topProductsForClosure() {
+        UUID store = UUID.randomUUID();
+        Instant previousClosedAt = NOW.minusSeconds(24 * 3600);
+        var window = new ClosureWindow(previousClosedAt.plusNanos(1000), NOW, previousClosedAt.plusSeconds(10), NOW);
+        UUID rice = UUID.randomUUID();
+        UUID oil = UUID.randomUUID();
+        UUID soap = UUID.randomUUID();
+        UUID salt = UUID.randomUUID();
+        UUID inWindow = insertSale(store, NOW.minusSeconds(3600), NOW.minusSeconds(3600), "COMPLETED");
+        item(inWindow, rice, "Riz", 5, 1000);
+        item(inWindow, oil, "Huile", 2, 1500);
+        UUID late = insertSale(store, previousClosedAt.minusSeconds(3600), NOW.minusSeconds(600), "COMPLETED");
+        item(late, soap, "Savon", 3, 300);
+        item(late, salt, "Sel", 1, 100);
+        UUID cancelled = insertSale(store, NOW.minusSeconds(1800), NOW.minusSeconds(1800), "CANCELLED");
+        item(cancelled, salt, "Sel", 50, 100);
+
+        var rows = sales.findTopProductsForClosure(store, window.start(), window.end(), window.lateFrom(),
+                window.receivedUntil(), 3);
+
+        assertThat(rows).extracting(r -> (String) r[0]).containsExactly("Riz", "Savon", "Huile");
+        assertThat(((Number) rows.get(0)[1]).intValue()).isEqualTo(5);
+        assertThat(((Number) rows.get(0)[2]).longValue()).isEqualTo(5000);
+    }
+
+    private UUID insertSale(UUID store, Instant occurredAt, Instant createdAt, String status) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("INSERT INTO sales (id, created_at, employee_id, occurred_at, payment_mode, status, store_id, "
+                        + "total_amount, discount_amount) VALUES (?, ?, ?, ?, 'CASH', ?, ?, 1000, 0)",
+                id, Timestamp.from(createdAt), UUID.randomUUID(), Timestamp.from(occurredAt), status, store);
+        return id;
+    }
+
+    private void item(UUID sale, UUID product, String name, int quantity, int unitPrice) {
+        jdbc.update("INSERT INTO sale_items (id, applied_unit_price, created_at, product_id, product_name, quantity, "
+                        + "subtotal, sale_id, catalogue_unit_price) VALUES (?, ?, now(), ?, ?, ?, ?, ?, ?)",
+                UUID.randomUUID(), unitPrice, product, name, quantity, quantity * unitPrice, sale, unitPrice);
+    }
+
+    @Test
     @DisplayName("V9: day_closures.received_at exists, without default")
     void receivedAtColumn() {
         assertThat(jdbc.queryForObject(

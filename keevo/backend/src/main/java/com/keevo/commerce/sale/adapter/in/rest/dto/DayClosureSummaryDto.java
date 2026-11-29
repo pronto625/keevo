@@ -50,7 +50,9 @@ public record DayClosureSummaryDto(
                 summary.cashAmount(),
                 summary.momoAmount(),
                 summary.pendingSalesCount(),
-                summary.pendingSalesTotal()
+                summary.pendingSalesTotal(),
+                summary.topProducts() == null ? null : summary.topProducts().stream()
+                        .map(t -> new TopProductDto(t.productName(), t.quantity(), t.revenue())).toList()
         );
     }
 }

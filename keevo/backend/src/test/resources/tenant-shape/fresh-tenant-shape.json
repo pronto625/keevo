@@ -55,6 +55,7 @@
     "day_closures.top_product_id #10 character varying udt=varchar len=64 nullable=YES",
     "day_closures.top_product_name #11 character varying udt=varchar len=255 nullable=YES",
     "day_closures.top_product_qty #12 integer udt=int4 prec=32,0 nullable=NO default=0",
+    "day_closures.top_products #18 text udt=text nullable=YES",
     "day_closures.total_revenue #9 integer udt=int4 prec=32,0 nullable=NO default=0",
     "day_closures.total_sales #8 integer udt=int4 prec=32,0 nullable=NO default=0",
     "device_tokens.created_at #7 timestamp without time zone udt=timestamp dtprec=6 nullable=NO default=now()",
