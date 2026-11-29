@@ -15,7 +15,8 @@ import java.util.UUID;
  * Story v1s-18-6 — additive enrichment fields (null on entries written before V14, except
  * {@code actorName}, resolved at read time). {@code metadata} is emitted as a JSON object
  * (raw jsonb text), not as a string. Story 22.19 (D16) — additive {@code actionLabel}: the French title of the
- * action ({@link AuditLabels#ACTIONS}, an unknown code humanized, never raw).
+ * action ({@link AuditLabels#ACTIONS}, an unknown code humanized, never raw). P07 — additive {@code actorRole}: the actor's
+ * membership role in this company ({@code OWNER}, {@code MANAGER}, {@code EMPLOYEE}, {@code VIEWER}, {@code SUPER_ADMIN}) or null.
  */
 public record AuditEntryResponse(
         UUID      id,
@@ -34,7 +35,8 @@ public record AuditEntryResponse(
         String    source,
         @JsonRawValue String metadata,
         String    actorName,
-        String    actionLabel
+        String    actionLabel,
+        String    actorRole
 ) {
 
     /**
@@ -58,7 +60,8 @@ public record AuditEntryResponse(
                 r.source(),
                 r.metadata(),
                 r.actorName(),
-                ExportValues.frLabel(AuditLabels.ACTIONS, r.action())
+                ExportValues.frLabel(AuditLabels.ACTIONS, r.action()),
+                r.actorRole()
         );
     }
 }

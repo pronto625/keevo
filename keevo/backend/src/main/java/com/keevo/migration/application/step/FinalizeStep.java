@@ -42,6 +42,51 @@ class FinalizeStep implements ImportStep {
     static final String ENTITY_LABEL = "Import depuis Bref Point";
     static final String MODULES_PROVISIONED = "modulesProvisioned";
 
+    /**
+     * P07 (AUD-5) — each import counter written again as its own metadata key (labelled in
+     * {@code AuditLabels.CONTEXT}, one « Contexte » line per count: « Clients importés : 12 »); {@code counts} stays
+     * for compatibility (hidden). A counter missing here is not flattened (it stays in {@code counts} only).
+     */
+    static final Map<String, String> FLAT_COUNT_KEYS = Map.ofEntries(
+            Map.entry(ImportRun.TENANTS_CREATED, "entreprisesCreees"),
+            Map.entry(ImportRun.USERS_CREATED, "comptesCrees"),
+            Map.entry(ImportRun.MEMBERSHIPS_CREATED, "accesCrees"),
+            Map.entry(ImportRun.STORES_CREATED, "boutiquesImportees"),
+            Map.entry(ImportRun.LOGOS_IMPORTED, "logosImportes"),
+            Map.entry(ImportRun.EMPLOYEES_CREATED, "employesImportes"),
+            Map.entry(ImportRun.ALREADY_IMPORTED, "elementsDejaImportes"),
+            Map.entry(ImportRun.MEMBERS_SKIPPED_DELETED, "membresSupprimesIgnores"),
+            Map.entry(ImportRun.ACCOUNTS_LINKED, "comptesRelies"),
+            Map.entry(ImportRun.MEMBERS_INVITED, "membresInvites"),
+            Map.entry(ImportRun.AUTHENTICATORS_IMPORTED, "connexionsImportees"),
+            Map.entry(ImportRun.CATEGORIES_CREATED, "categoriesImportees"),
+            Map.entry(ImportRun.PRODUCTS_CREATED, "produitsImportes"),
+            Map.entry(ImportRun.PRODUCTS_MERGED, "produitsFusionnes"),
+            Map.entry(ImportRun.CLIENTS_CREATED, "clientsImportes"),
+            Map.entry("quotesCreated", "devisImportes"),
+            Map.entry("invoicesCreated", "facturesImportees"),
+            Map.entry("invoiceLinesCreated", "lignesDeFactureImportees"),
+            Map.entry("paymentsCreated", "paiementsImportes"),
+            Map.entry("expensesCreated", "depensesImportees"),
+            Map.entry("portalInvoicesIndexed", "facturesDuPortailIndexees"),
+            Map.entry("whatsappAccountsImported", "comptesWhatsappImportes"),
+            Map.entry("whatsappTemplatesImported", "modelesWhatsappImportes"),
+            Map.entry("whatsappCampaignsImported", "campagnesWhatsappImportees"),
+            Map.entry("whatsappRecipientsImported", "destinatairesWhatsappImportes"),
+            Map.entry("whatsappMessagesImported", "messagesWhatsappImportes"),
+            Map.entry("aiConversationsImported", "conversationsIaImportees"),
+            Map.entry("notificationsImported", "notificationsImportees"),
+            Map.entry("webPushSubscriptionsImported", "abonnementsWebPushImportes"),
+            Map.entry("plansApplied", "forfaitsAppliques"),
+            Map.entry("paymentRequestsImported", "demandesDePaiementImportees"),
+            Map.entry("paymentsRecorded", "paiementsEnregistres"),
+            Map.entry("appStoreSubscriptionsImported", "abonnementsStoreImportes"),
+            Map.entry("appStoreEventsImported", "evenementsStoreImportes"),
+            Map.entry("creditImportedXaf", "creditImporteFcfa"),
+            Map.entry("smsPackUnitsImported", "unitesSmsImportees"),
+            Map.entry("usageCountersImported", "compteursImportes"),
+            Map.entry(MODULES_PROVISIONED, "modulesInstalles"));
+
     private final ModuleProvisioner provisioner;
     private final AuditPort audit;
     private final MigrationRecordStore records;
@@ -94,11 +139,19 @@ class FinalizeStep implements ImportStep {
         run.remember(List.of(record));
     }
 
-    /** {@code {"source": "bref", "counts": {…}}} — counters sorted by name (a stable text). */
+    /**
+     * {@code {"source": "bref", "counts": {…}, "clientsImportes": 12, …}} — counters sorted by name (a stable text),
+     * then each known counter flattened under its French key (P07, AUD-5), in the same order.
+     */
     String metadata(Map<String, Integer> counts) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("source", "bref");
-        m.put("counts", new TreeMap<>(counts));
+        TreeMap<String, Integer> sorted = new TreeMap<>(counts);
+        m.put("counts", sorted);
+        sorted.forEach((key, value) -> {
+            String flat = FLAT_COUNT_KEYS.get(key);
+            if (flat != null && value != null) m.put(flat, value);
+        });
         try {
             return json.writeValueAsString(m);
         } catch (JsonProcessingException e) {

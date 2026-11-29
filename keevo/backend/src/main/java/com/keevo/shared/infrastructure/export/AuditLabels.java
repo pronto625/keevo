@@ -276,11 +276,14 @@ public final class AuditLabels {
             entry("finAbonnement", "Fin de l'abonnement"),
             entry("entreprise", "Entreprise"),
             entry("donnees", "Données"),
+            entry("pack", "Pack"),                                         // P07 (AUD-5) — pack applied (16.4)
+            entry("modulesActives", "Modules activés"),                    // P07 (AUD-5)
             // Invoicing (Story 14.1)
             entry("invoiceNumber", "Numéro de facture"),
             entry("quoteReference", "Référence du devis"),
             entry("clientName", "Client"),
             entry("paymentMethod", "Mode de paiement"),
+            entry("dueDate", "Échéance"),                                  // P07 (AUD-5) — instalment change
             // Invoice sending, company identity (Story 14.2)
             entry("sentTo", "Envoyée au"),
             entry("channel", "Canal d'envoi"),             // Story 20.8 — WhatsApp, SMS or e-mail
@@ -344,7 +347,33 @@ public final class AuditLabels {
             entry("WHATSAPP", "WhatsApp"),
             entry("SMS", "SMS"),
             entry("EMAIL", "E-mail"),
-            entry("bref", "Bref Point"));                                              // Story 24.6: import source
+            entry("bref", "Bref Point"),                                               // Story 24.6: import source
+            // P07 (AUD-5) — metadata kind of an admin module change (ModuleLifecycleService)
+            entry("BUNDLE", "Pack appliqué"),
+            entry("FORCED", "Désactivation forcée"),
+            // P07 (AUD-4) — payment method codes sent by the apps (lower case), written in French since P07
+            entry("cash", "Espèces"),
+            entry("mobile_money", "Mobile Money"),
+            entry("card", "Carte bancaire"),
+            entry("bank_transfer", "Virement bancaire"),
+            entry("cheque", "Chèque"),
+            entry("credit", "Crédit"),
+            entry("other", "Autre"));
+
+    /**
+     * P07 (AUD-4) — French name of a payment method code (lower or upper case: {@code cash}, {@code MOBILE_MONEY}…);
+     * a text that is not a known code (already French, free text) is returned unchanged, null stays null.
+     */
+    public static String paymentMethodLabel(String method) {
+        if (method == null || method.isBlank()) {
+            return method;
+        }
+        String code = method.strip().toLowerCase(java.util.Locale.ROOT);
+        return switch (code) {
+            case "cash", "mobile_money", "card", "bank_transfer", "cheque", "credit", "other" -> VALUES.get(code);
+            default -> method;
+        };
+    }
 
     /** French label of each context key (metadata, or the context keys of legacy value_after). */
     public static final Map<String, String> CONTEXT = Map.ofEntries(
@@ -356,9 +385,51 @@ public final class AuditLabels {
             entry("scope", "Périmètre"),
             entry("isAutomatic", "Déclenchement"),
             entry("forcedProducts", "Produits forcés"),
+            entry("forcedProductNames", "Produits forcés à zéro"),         // P07 (AUD-6) — names, next to the ids
+            entry("kind", "Type"),                                         // P07 (AUD-5) — Pack appliqué / Désactivation forcée
+            entry("source", "Provenance"),                                 // Story 24.6 — TENANT_IMPORTED {source: bref}
             // v1s-16-23: other store of a transfer
             entry("destinationStoreName", "Vers"),
             entry("sourceStoreName", "Depuis"),
+            // P07 (AUD-5) — TENANT_IMPORTED counters, one line each (FinalizeStep.FLAT_COUNT_KEYS)
+            entry("entreprisesCreees", "Entreprises créées"),
+            entry("comptesCrees", "Comptes créés"),
+            entry("accesCrees", "Accès créés"),
+            entry("boutiquesImportees", "Boutiques importées"),
+            entry("logosImportes", "Logos importés"),
+            entry("employesImportes", "Employés importés"),
+            entry("elementsDejaImportes", "Éléments déjà importés"),
+            entry("membresSupprimesIgnores", "Membres supprimés non repris"),
+            entry("comptesRelies", "Comptes reliés"),
+            entry("membresInvites", "Membres invités"),
+            entry("connexionsImportees", "Moyens de connexion importés"),
+            entry("categoriesImportees", "Catégories importées"),
+            entry("produitsImportes", "Produits importés"),
+            entry("produitsFusionnes", "Produits fusionnés"),
+            entry("clientsImportes", "Clients importés"),
+            entry("devisImportes", "Devis importés"),
+            entry("facturesImportees", "Factures importées"),
+            entry("lignesDeFactureImportees", "Lignes de facture importées"),
+            entry("paiementsImportes", "Paiements importés"),
+            entry("depensesImportees", "Dépenses importées"),
+            entry("facturesDuPortailIndexees", "Factures du portail client"),
+            entry("comptesWhatsappImportes", "Comptes WhatsApp importés"),
+            entry("modelesWhatsappImportes", "Modèles WhatsApp importés"),
+            entry("campagnesWhatsappImportees", "Campagnes WhatsApp importées"),
+            entry("destinatairesWhatsappImportes", "Destinataires WhatsApp importés"),
+            entry("messagesWhatsappImportes", "Messages WhatsApp importés"),
+            entry("conversationsIaImportees", "Conversations avec l'assistant importées"),
+            entry("notificationsImportees", "Notifications importées"),
+            entry("abonnementsWebPushImportes", "Abonnements aux notifications web importés"),
+            entry("forfaitsAppliques", "Forfaits appliqués"),
+            entry("demandesDePaiementImportees", "Demandes de paiement importées"),
+            entry("paiementsEnregistres", "Paiements enregistrés"),
+            entry("abonnementsStoreImportes", "Abonnements des magasins d'applications importés"),
+            entry("evenementsStoreImportes", "Événements des magasins d'applications importés"),
+            entry("creditImporteFcfa", "Crédit importé (FCFA)"),
+            entry("unitesSmsImportees", "Unités SMS importées"),
+            entry("compteursImportes", "Compteurs d'utilisation importés"),
+            entry("modulesInstalles", "Modules installés"),
             // Story 14.7: the invoice a credit note is issued on (« sur la facture FAC-… »)
             entry("detail", "Détail"));
 
@@ -374,10 +445,11 @@ public final class AuditLabels {
             "ip",
             "tenantId",
             "datasets",
-            "criteria");
+            "criteria",
+            "counts");                                                         // P07 — flattened into labelled keys
 
     /** Keys whose string values are codes (translated through {@link #VALUES}, else humanized). */
     public static final Set<String> CODE_KEYS = Set.of(
             "status", "type", "movementType", "role", "scope", "source", "previousRole", "newRole",
-            "storeType", "sectorType", "mode", "channel");
+            "storeType", "sectorType", "mode", "channel", "kind");
 }

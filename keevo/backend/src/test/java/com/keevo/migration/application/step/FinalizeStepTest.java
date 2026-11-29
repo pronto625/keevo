@@ -71,7 +71,9 @@ class FinalizeStepTest {
         assertThat(entry.getValue().entityId()).isEqualTo(tenant);
         assertThat(entry.getValue().source()).isEqualTo("SYSTEM");
         assertThat(entry.getValue().metadataJson()).contains("\"source\":\"bref\"")
-                .contains("\"whatsappMessagesImported\":4");
+                .contains("\"whatsappMessagesImported\":4")
+                // P07 (AUD-5) — each counter flattened under its labelled French key, counts kept
+                .contains("\"messagesWhatsappImportes\":4").contains("\"modulesInstalles\":1");
         verify(records).insert(any(), eq(owner), anyList());
         assertThat(run.imported("user", owner, "tenant_imported")).isTrue();
 

@@ -70,6 +70,7 @@ import com.keevo.shared.event.catalog.employee.EmployeeUpdatedEvent;
 import com.keevo.shared.event.catalog.employee.EmployeeRoleChangedEvent;
 import com.keevo.shared.event.catalog.employee.EmployeePasswordSetByOwnerEvent;
 import com.keevo.shared.application.port.AuditPort;
+import com.keevo.shared.infrastructure.export.AuditLabels;
 import com.keevo.shared.infrastructure.persistence.TenantContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -158,21 +159,36 @@ public class AuditEventListener {
     private final ObjectMapper objectMapper;
     private final UserQueryPort userQuery;
     private final AuditWriteContextResolver contextResolver;
+    private final AuditSubjectNames names;
 
     @Autowired
     public AuditEventListener(AuditPort auditPort, ObjectMapper objectMapper,
                               UserQueryPort userQuery,
-                              AuditWriteContextResolver contextResolver) {
+                              AuditWriteContextResolver contextResolver,
+                              AuditSubjectNames names) {
         this.auditPort       = auditPort;
         this.objectMapper    = objectMapper;
         this.userQuery       = userQuery;
         this.contextResolver = contextResolver;
+        this.names           = names != null ? names : AuditSubjectNames.NONE;
+    }
+
+    public AuditEventListener(AuditPort auditPort, ObjectMapper objectMapper,
+                              UserQueryPort userQuery,
+                              AuditWriteContextResolver contextResolver) {
+        this(auditPort, objectMapper, userQuery, contextResolver, AuditSubjectNames.NONE);
     }
 
     /** Convenience for unit tests — uses a stateless resolver. */
     public AuditEventListener(AuditPort auditPort, ObjectMapper objectMapper,
                               UserQueryPort userQuery) {
         this(auditPort, objectMapper, userQuery, new AuditWriteContextResolver());
+    }
+
+    /** P07 (AUD-6) — the schema the names are read from: the bound tenant, else the event's. */
+    private static String schema(String eventTenant) {
+        String bound = TenantContext.getCurrentTenant();
+        return bound != null ? bound : eventTenant;
     }
 
     // ── Identity ──────────────────────────────────────────────────────────────
@@ -214,7 +230,7 @@ public class AuditEventListener {
             write(event.userId(), event.tenantId(), "USER_AUTHENTICATED", "User", event.userId(),
                     null,
                     map("role", event.role()),
-                    null, null,
+                    null, names.userName(event.tenantId(), event.userId()), // P07 (AUD-6)
                     map("ip", event.ipAddress() != null ? event.ipAddress() : "unknown"),
                     null);
             log.info("AUDIT: user_authenticated userId={} schema={}", event.userId(), event.tenantId());
@@ -575,7 +591,8 @@ public class AuditEventListener {
     @EventListener
     public void on(EmployeeUpdatedEvent event) {
         write(event.actorId(), event.tenantId(), "EMPLOYEE_UPDATED", "Employee", event.employeeId(),
-                null, map("fieldsChanged", event.fieldsChanged()), null, null, null, null);
+                null, map("fieldsChanged", event.fieldsChanged()), null,
+                names.employeeName(schema(event.tenantId()), event.employeeId()), null, null); // P07 (AUD-6)
         log.info("AUDIT: employee_updated employeeId={} fieldsChanged={} tenantId={} actorId={}",
                 event.employeeId(), event.fieldsChanged(), event.tenantId(), event.actorId());
     }
@@ -595,7 +612,8 @@ public class AuditEventListener {
     public void on(EmployeePasswordSetByOwnerEvent event) {
         write(event.actorId(), event.tenantId(), "EMPLOYEE_PASSWORD_SET_BY_OWNER", "Employee",
                 event.employeeId(),
-                null, map("forcedReset", true), null, null, null, null);
+                null, map("forcedReset", true), null,
+                names.employeeName(schema(event.tenantId()), event.employeeId()), null, null); // P07 (AUD-6)
         log.info("AUDIT: employee_password_set_by_owner employeeId={} tenantId={} actorId={}",
                 event.employeeId(), event.tenantId(), event.actorId());
     }
@@ -823,7 +841,7 @@ public class AuditEventListener {
     public void on(ProductActivatedEvent event) {
         write(event.actorId(), event.tenantId(), "PRODUCT_ACTIVATED", "Product", event.productId(),
                 map("status", "DRAFT"), map("status", "ACTIVE"),
-                null, null, null, null);
+                null, names.productName(schema(event.tenantId()), event.productId()), null, null); // P07 (AUD-6)
         log.info("AUDIT: product_activated productId={} tenantId={} actorId={}",
                 event.productId(), event.tenantId(), event.actorId());
     }
@@ -859,7 +877,9 @@ public class AuditEventListener {
                 map("status", "PENDING_VALIDATION"), map("status", "COMPLETED"),
                 event.storeId(), LABEL_SALE,
                 map("justification", event.justification(),
-                        "forcedProducts", event.forcedProducts().stream().map(UUID::toString).toList()),
+                        "forcedProducts", event.forcedProducts().stream().map(UUID::toString).toList(),
+                        // P07 (AUD-6) — the names next to the ids (one query), null when none is known
+                        "forcedProductNames", forcedNames(event.tenantId(), event.forcedProducts())),
                 null);
         log.info("AUDIT: sale_manually_validated saleId={} forcedProducts={} tenantId={}",
                 event.saleId(), event.forcedProducts().size(), event.tenantId());
@@ -895,7 +915,7 @@ public class AuditEventListener {
                 null,
                 map("requestedQuantity", event.requestedQuantity(),
                         "availableQuantity", event.availableQuantity()),
-                event.storeId(), null,
+                event.storeId(), names.productName(schema(event.tenantId()), event.productId()), // P07 (AUD-6)
                 map("storeId", str(event.storeId())),
                 null);
         log.info("AUDIT: stock_forced_zero productId={} storeId={} requested={} available={}",
@@ -960,7 +980,7 @@ public class AuditEventListener {
                         "theoretical", event.theoretical(),
                         "physical", event.physical(),
                         "ecart", event.ecart()),
-                event.storeId(), LABEL_INVENTORY_COUNT, // Story 22.19 (D16) — object label, never empty
+                event.storeId(), inventoryCountLabel(event), // P07 (AUD-6) — the store, else « Comptage d'inventaire »
                 map("sessionId", str(event.sessionId()), "occurredAt", str(event.occurredAt())),
                 null);
         log.info("AUDIT: inventory_count_saved countId={} sessionId={} productId={} ecart={} tenantId={}",
@@ -1046,7 +1066,8 @@ public class AuditEventListener {
     public void on(InvoicePaidEvent event) {
         write(event.actorId(), event.tenantId(), "INVOICE_PAID", "Invoice", event.invoiceId(),
                 null, map("invoiceNumber", event.number(), "clientName", event.clientName(),
-                        "totalAmount", event.totalTtc(), "paymentMethod", event.paymentMethod()),
+                        "totalAmount", event.totalTtc(),
+                        "paymentMethod", AuditLabels.paymentMethodLabel(event.paymentMethod())), // P07 (AUD-4)
                 null, event.number(), map("detail", paidDetail(event.paidAt())), null);
         log.info("AUDIT: invoice_paid number={} tenantId={} actorId={}", event.number(), event.tenantId(),
                 event.actorId());
@@ -1089,12 +1110,26 @@ public class AuditEventListener {
                 : null;
         write(event.actorId(), event.tenantId(), action, "Invoice", event.invoiceId(),
                 before, map("invoiceNumber", event.number(), "clientName", event.clientName(),
-                        "amount", event.amount(), "paymentMethod", event.method()),
+                        "amount", event.amount(),
+                        "paymentMethod", AuditLabels.paymentMethodLabel(event.method())), // P07 (AUD-4)
                 null, event.number() != null ? event.number()
                         : event.clientName() != null ? "brouillon de " + event.clientName() : "brouillon de facture",
                 map("detail", detail), null);
         log.info("AUDIT: {} number={} tenantId={} actorId={}", action.toLowerCase(java.util.Locale.ROOT),
                 event.number(), event.tenantId(), event.actorId());
+    }
+
+    /** P07 (AUD-6) — names of the products forced to zero (one query), null when none is known. */
+    private List<String> forcedNames(String tenantId, List<UUID> ids) {
+        if (ids == null || ids.isEmpty()) return null;
+        List<String> found = names.productNames(schema(tenantId), ids);
+        return found.isEmpty() ? null : found;
+    }
+
+    /** P07 (AUD-6) — the counted store's name, or « Comptage d'inventaire » when it is unknown. */
+    private String inventoryCountLabel(InventoryCountSavedEvent event) {
+        String store = names.storeName(schema(event.tenantId()), event.storeId());
+        return store == null ? LABEL_INVENTORY_COUNT : store;
     }
 
     private static String day(java.time.Instant at) {

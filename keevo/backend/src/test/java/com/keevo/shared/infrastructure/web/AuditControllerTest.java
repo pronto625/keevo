@@ -305,7 +305,7 @@ class AuditControllerTest {
                 id, "Category", UUID.randomUUID(), "CATEGORY_CREATED",
                 null, "{\"name\":\"Pagnes\"}", UUID.randomUUID(), "+237690000001", at,
                 UUID.fromString("11111111-1111-1111-1111-111111111111"), "Boutique Centre", "Pagnes",
-                "device-D", "SYNC", "{\"actorLabel\":\"Awa\"}", "Awa Diallo");
+                "device-D", "SYNC", "{\"actorLabel\":\"Awa\"}", "Awa Diallo", "EMPLOYEE");
     }
 
     @Nested
@@ -358,6 +358,7 @@ class AuditControllerTest {
                     .andExpect(jsonPath("$.data.entries[0].source").value("SYNC"))
                     .andExpect(jsonPath("$.data.entries[0].deviceId").value("device-D"))
                     .andExpect(jsonPath("$.data.entries[0].actorName").value("Awa Diallo"))
+                    .andExpect(jsonPath("$.data.entries[0].actorRole").value("EMPLOYEE")) // P07
                     .andExpect(jsonPath("$.data.entries[0].metadata.actorLabel").value("Awa"));
         }
 
@@ -467,7 +468,8 @@ class AuditControllerTest {
                     .andExpect(jsonPath("$.data.deviceId").value("device-D"))
                     .andExpect(jsonPath("$.data.source").value("SYNC"))
                     .andExpect(jsonPath("$.data.metadata.actorLabel").value("Awa"))
-                    .andExpect(jsonPath("$.data.actorName").value("Awa Diallo"));
+                    .andExpect(jsonPath("$.data.actorName").value("Awa Diallo"))
+                    .andExpect(jsonPath("$.data.actorRole").value("EMPLOYEE")); // P07
         }
 
         @Test
