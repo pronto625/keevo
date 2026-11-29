@@ -719,6 +719,22 @@ class AuditEventListenerTest {
         }
 
         @Test
+        @DisplayName("P05 K19: SaleCompleted → objet « Vente de 4 500 FCFA » (pas « Vente · Vente »)")
+        void saleCompleted_labelCarriesTheAmount() {
+            listener.on(new SaleCompletedEvent(UUID.randomUUID(), actorId, "kv_abc123", STORE,
+                    4500, 0, "[]", Instant.now(), null, "CASH", java.util.List.of()));
+            assertThat(captureEntry().entityLabel()).isEqualTo("Vente de 4 500 FCFA");
+        }
+
+        @Test
+        @DisplayName("P05 K19: libellé de vente — séparateur des milliers, montant nul → « Vente »")
+        void saleLabel_frenchGrouping() {
+            assertThat(AuditEventListener.saleLabel(500)).isEqualTo("Vente de 500 FCFA");
+            assertThat(AuditEventListener.saleLabel(1234567)).isEqualTo("Vente de 1 234 567 FCFA");
+            assertThat(AuditEventListener.saleLabel(0)).isEqualTo("Vente");
+        }
+
+        @Test
         @DisplayName("InventorySessionCreated → store column = session store")
         void inventorySessionCreated_store() {
             listener.on(new InventorySessionCreatedEvent(UUID.randomUUID(), STORE, InventoryScopeKind.FULL,

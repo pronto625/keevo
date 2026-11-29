@@ -131,6 +131,25 @@ public class AuditEventListener {
     private static final Logger log = LoggerFactory.getLogger(AuditEventListener.class);
 
     static final String LABEL_SALE = "Vente";
+
+    /**
+     * P05 (K19) — the object of a sale entry when its amount is known: « Vente de 4 500 FCFA » (French thousands
+     * separator, a plain space), built from the event — no read; « Vente » otherwise.
+     */
+    static String saleLabel(long amount) {
+        if (amount <= 0) {
+            return LABEL_SALE;
+        }
+        String digits = Long.toString(amount);
+        StringBuilder grouped = new StringBuilder(digits.length() + digits.length() / 3);
+        for (int i = 0; i < digits.length(); i++) {
+            if (i > 0 && (digits.length() - i) % 3 == 0) {
+                grouped.append(' ');
+            }
+            grouped.append(digits.charAt(i));
+        }
+        return LABEL_SALE + " de " + grouped + " FCFA";
+    }
     static final String LABEL_DAY_CLOSURE = "Clôture de journée";
     static final String LABEL_INVENTORY = "Inventaire";
     static final String LABEL_INVENTORY_COUNT = "Comptage d'inventaire";
@@ -792,7 +811,7 @@ public class AuditEventListener {
                 map("totalAmount", event.getTotalAmount(),
                         "discountAmount", event.getDiscountAmount(),
                         "itemsSnapshot", event.getItemsSnapshot()),
-                event.getStoreId(), LABEL_SALE,
+                event.getStoreId(), saleLabel(event.getTotalAmount()), // P05 (K19)
                 map("storeId", str(event.getStoreId()), "occurredAt", str(event.getOccurredAt())),
                 null);
         log.info("AUDIT: sale_completed saleId={} storeId={} total={} discount={} tenantId={} actorId={}",
@@ -816,7 +835,7 @@ public class AuditEventListener {
                 map("status", "PENDING_VALIDATION",
                         "draftProductIds", event.draftProductIds().stream().map(UUID::toString).toList(),
                         "totalAmount", event.totalAmount()),
-                event.storeId(), LABEL_SALE,
+                event.storeId(), saleLabel(event.totalAmount()), // P05 (K19)
                 map("storeId", str(event.storeId())),
                 null);
         log.info("AUDIT: sale_pending_validation saleId={} tenantId={} actorId={}",
