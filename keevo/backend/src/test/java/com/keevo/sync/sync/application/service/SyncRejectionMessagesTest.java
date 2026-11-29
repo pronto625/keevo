@@ -32,6 +32,11 @@ class SyncRejectionMessagesTest {
                 .containsEntry("message", "Données invalides");
         assertThat(SyncRejectionMessages.messageOf("SOMETHING_NEW")).isEqualTo(SyncRejectionMessages.DEFAULT);
         assertThat(SyncRejectionMessages.messageOf("Boutique désactivée")).isEqualTo("Boutique désactivée");
+        // review: accent-free French is kept, English is recognised by its wording
+        assertThat(SyncRejectionMessages.messageOf("Stock insuffisant")).isEqualTo("Stock insuffisant");
+        assertThat(SyncRejectionMessages.messageOf("Missing required field: type")).isEqualTo("Données invalides");
+        assertThat(SyncRejectionMessages.messageOf("Invalid requestedStatus: FOO")).isEqualTo("Données invalides");
+        assertThat(SyncRejectionMessages.messageOf("Product not found: 12")).isEqualTo("Données invalides");
     }
 
     @Test
@@ -43,5 +48,14 @@ class SyncRejectionMessagesTest {
         assertThat(limit.conflictData()).containsEntry("limit", 1).containsKey("message");
         var applied = new SyncOperationResult("op", SyncOperationStatus.APPLIED, null, null, null);
         assertThat(SyncRejectionMessages.withFrenchMessage(applied)).isSameAs(applied);
+    }
+
+    @Test
+    @DisplayName("review — catalogue placeholders are filled from conflictData, else the default text")
+    void placeholders() {
+        assertThat(SyncRejectionMessages.messageOf("APP_VERSION_INVALID", Map.of("reason", "trop ancienne")))
+                .isEqualTo("Version d'application non enregistrée : trop ancienne");
+        assertThat(SyncRejectionMessages.messageOf("APP_VERSION_INVALID", null))
+                .isEqualTo(SyncRejectionMessages.DEFAULT);
     }
 }
