@@ -167,3 +167,28 @@ Les écarts ont été corrigés en 5 stories, dans `_bmad-output/planning-artifa
 - Un employé peut toujours créer, modifier et archiver un produit, et changer un prix dans sa boutique, comme en V1. Le propriétaire est prévenu. C'est à décider.
 - La gestion des fournisseurs suit le rôle (propriétaire et gérant), pas un droit qu'on peut attribuer : le serveur n'a pas de droit « fournisseurs ».
 - Le gérant ne voit plus que ses propres appareils dans `/sync/devices`. Les appareils de son équipe restent visibles depuis la fiche de chaque membre.
+
+## P10 — Logo en filigrane des documents (30/11/2026)
+
+**Demande.** Le logo de l'entreprise, en grand et très pâle (environ 8 %), au centre des factures, devis et avoirs A4,
+derrière le contenu. C'est une option du propriétaire, coupée par défaut.
+
+**Fait.**
+- **API** (`068c57b7`, ajouts seulement, compatible V1 2.0.1) :
+  - `GET/PUT /api/v1/invoicing/settings/documents` renvoie maintenant `logoWatermark`. Dans un PUT, un champ absent ne change rien et `null` remet la valeur à faux. Seul le propriétaire peut la changer : un autre membre reçoit un 403 avec un message en français. Migration `V21` du module de facturation.
+  - Le moteur PDF ne gère pas l'opacité. Le logo est donc pâli une fois (alpha × 0,08, 1200 px au plus), puis gardé en cache par son contenu. Il est posé centré sur chaque page, derrière le contenu, sur les modèles Keevo, Classique, Moderne et Minimal et sur l'avoir. Il ne va jamais sur un ticket.
+  - Le lien public et l'envoi servent le même PDF. Sans logo, ou avec un logo illisible, le PDF ne change pas.
+- **App** (`088c31a`, `11683c0`, versionCode 14) :
+  - Paramètres › Documents (propriétaire, facturation active) : un interrupteur et un aperçu en miniature. Sans logo, l'interrupteur est grisé et un bandeau mène à « Profil de l'entreprise ».
+  - « Profil de l'entreprise » a maintenant un bloc Logo : choisir, remplacer, retirer.
+  - Les modèles A4 imprimés ou partagés par l'app reçoivent le même filigrane. Les tickets ne le reçoivent jamais.
+
+**Vérifié.**
+- **Tests backend** : rendu de chaque modèle A4 et de l'avoir avec et sans l'option, sans logo, avec un logo illisible et sur tous les tickets. Le filigrane apparaît une fois par page et les textes restent identiques. Aussi testés : le pâlissement, le cache, la règle du propriétaire et l'API complète. Les tests sont lancés paquet par paquet.
+- **Tests app** : 572 (566 avant), tsc 42 et lint 5, comme avant.
+- **PDF de l'API** et **Redmi** : voir `screens/P10/P10.md`. Les données de test ont été remises en place.
+- **Suivi P09 c-03** : la relance hors ligne n'applique que les droits par défaut (OK). Un défaut a été trouvé puis corrigé : au retour du réseau, la tuile « Dépenses » ne revenait qu'au redémarrage (`screens/P09/P09.md`).
+
+**Points pour le propriétaire du produit.**
+- Sur le modèle Moderne, les cartes blanches (tableau, références) cachent le filigrane, qui reste visible sur le fond gris.
+- Le logo de test a été déposé par l'API et non par le sélecteur de photos du Redmi, pour ne pas ouvrir la galerie personnelle.

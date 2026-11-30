@@ -244,3 +244,20 @@ stories:
     \ (plain employee, custom role carrying each right, manager), release APK versionCode 13 on the Redmi (screens/P09/):\
     \ plain employee, test custom role on Akwa, role removal, owner non-regression; test data restored afterwards; RAPPORT.md\
     \ section P09.\n"
+- id: P10
+  key: mp10-filigrane-logo
+  title: Filigrane logo documents (optional company logo watermark on A4 invoice, quote and credit-note PDFs)
+  description: "Product owner, 2026-11-30: optional « Logo en filigrane » on PDF documents. The company logo (already\
+    \ managed: CompanyIdentity.Logo, « Profil de l'entreprise ») drawn in the centre of the page, large and very pale\
+    \ (about 8 % opacity), behind the content, without hurting reading or printing. One company-wide setting, off by\
+    \ default, changed by the owner only. A4 formats only (Keevo standard `invoice` + Bref Classique, Moderne, Minimal);\
+    \ never on receipt/ticket formats (RECEIPT, TICKET_*). Invoices, quotes and credit notes (InvoicePdfRenderer,\
+    \ BrefLayoutView, CreditNoteDocumentRenderer, templates pdf/templates/*), and the public link when it serves the same\
+    \ PDF. No logo: the option is greyed out in the app with « Ajoutez d'abord un logo » (link to Profil de\
+    \ l'entreprise) and the PDF does not change. No PAYÉ/ANNULÉ/BROUILLON stamps (out of scope). Backend: additive field\
+    \ in document preferences (GET/PUT /api/v1/invoicing/settings/documents) + Flyway migration (default false), PUT\
+    \ owner only, V1 2.0.1 compatible (absent field = unchanged); background layer in A4 templates (opacity supported by\
+    \ the HTML→PDF engine, else pre-lightened image). App: « Logo en filigrane » switch with preview in the invoicing\
+    \ document settings screen, Bref style, owner only. Verification: PDF renders with/without watermark for every A4\
+    \ model, quote, credit note and a ticket (never watermarked); Redmi captures (with logo / without logo / employee no\
+    \ access) in screens/P10/; plus P09 follow-up: replay case c-03 on versionCode 14; RAPPORT.md section P10.\n"
