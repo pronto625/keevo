@@ -356,6 +356,78 @@ class InvoiceTemplatesLinksFullContextTest extends FullContextIntegrationTest {
                 "VALIDATION_ERROR");
     }
 
+    @Test
+    @DisplayName("P10 logo watermark: false by default, owner turns it on, V1 body keeps it, null clears it; the A4 "
+            + "PDF (API and public link) gets one more image per page, a ticket none; employee / viewer 403")
+    void logoWatermark() throws Exception {
+        JsonNode initial = data(owner(HttpMethod.GET, "/api/v1/invoicing/settings/documents", null), 200);
+        assertThat(initial.has("logoWatermark")).isTrue();
+        assertThat(initial.path("logoWatermark").asBoolean()).isFalse();
+        String id = issued();
+        // company logo
+        assertThat(mockMvc.perform(MockMvcRequestBuilders.multipart(HttpMethod.PUT, "/api/v1/account/company/logo")
+                        .file(new MockMultipartFile("file", "logo.png", "image/png", png()))
+                        .header("Authorization", "Bearer " + ownerToken)).andReturn().getResponse().getStatus())
+                .isEqualTo(200);
+        byte[] before = owner(HttpMethod.GET, "/api/v1/invoices/" + id + "/pdf", null).getResponse()
+                .getContentAsByteArray();
+
+        assertThat(data(owner(HttpMethod.PUT, "/api/v1/invoicing/settings/documents",
+                Map.of("logoWatermark", true)), 200).path("logoWatermark").asBoolean()).isTrue();
+        assertThat(data(owner(HttpMethod.PUT, "/api/v1/invoicing/settings/documents",
+                Map.of("invoiceTemplate", "CLASSIC")), 200).path("logoWatermark").asBoolean())
+                .as("V1 2.0.1 body without the field: unchanged").isTrue();
+        data(owner(HttpMethod.PUT, "/api/v1/invoicing/settings/documents", Map.of("invoiceTemplate", "MINIMAL")), 200);
+        Map<String, Object> keevoLayout = new LinkedHashMap<>();
+        keevoLayout.put("invoiceTemplate", null);
+        data(owner(HttpMethod.PUT, "/api/v1/invoicing/settings/documents", keevoLayout), 200);
+
+        byte[] after = owner(HttpMethod.GET, "/api/v1/invoices/" + id + "/pdf", null).getResponse()
+                .getContentAsByteArray();
+        assertThat(images(after)).isEqualTo(images(before) + pages(after));
+        JsonNode link = data(owner(HttpMethod.POST, "/api/v1/invoices/" + id + "/public-link", null), 200);
+        MvcResult shared = call(null, HttpMethod.GET, path(link.path("url").asText()), null);
+        assertThat(shared.getResponse().getStatus()).isEqualTo(200);
+        assertThat(images(shared.getResponse().getContentAsByteArray())).isEqualTo(images(after));
+        MvcResult ticket = owner(HttpMethod.GET, "/api/v1/invoices/" + id + "/pdf?template=TICKET_CLASSIC", null);
+        assertThat(ticket.getResponse().getStatus()).isEqualTo(200);
+        assertThat(images(ticket.getResponse().getContentAsByteArray())).as("never on a ticket")
+                .isLessThanOrEqualTo(1);
+
+        assertThat(call(employeeToken, HttpMethod.PUT, "/api/v1/invoicing/settings/documents",
+                Map.of("logoWatermark", false)).getResponse().getStatus()).isEqualTo(403);
+        assertThat(data(call(viewerToken, HttpMethod.GET, "/api/v1/invoicing/settings/documents", null), 200)
+                .path("logoWatermark").asBoolean()).isTrue();
+        assertThat(jdbc.queryForList("SELECT metadata::text FROM \"" + schema + "\".audit_log WHERE action = "
+                + "'INVOICE_DOCUMENT_SETTINGS_UPDATED'", String.class)).anySatisfy(m ->
+                assertThat(m).contains("logo en filigrane"));
+
+        Map<String, Object> clear = new LinkedHashMap<>();
+        clear.put("logoWatermark", null);
+        assertThat(data(owner(HttpMethod.PUT, "/api/v1/invoicing/settings/documents", clear), 200)
+                .path("logoWatermark").asBoolean()).isFalse();
+        assertThat(images(owner(HttpMethod.GET, "/api/v1/invoices/" + id + "/pdf", null).getResponse()
+                .getContentAsByteArray())).isEqualTo(images(before));
+    }
+
+    private static int images(byte[] pdf) throws Exception {
+        int n = 0;
+        try (PDDocument doc = Loader.loadPDF(pdf)) {
+            for (var page : doc.getPages()) {
+                for (var name : page.getResources().getXObjectNames()) {
+                    if (page.getResources().isImageXObject(name)) n++;
+                }
+            }
+        }
+        return n;
+    }
+
+    private static int pages(byte[] pdf) throws Exception {
+        try (PDDocument doc = Loader.loadPDF(pdf)) {
+            return doc.getNumberOfPages();
+        }
+    }
+
     // ── signatures ───────────────────────────────────────────────────────────────────────────────────────
 
     @Test
@@ -663,13 +735,13 @@ class InvoiceTemplatesLinksFullContextTest extends FullContextIntegrationTest {
         instalment.put("dueDate", java.time.LocalDate.now(java.time.ZoneId.of("Africa/Douala")).plusDays(30).toString());
         data(owner(HttpMethod.POST, "/api/v1/invoices/" + id + "/payments", instalment), 201);
         String standard = pdfText(owner(HttpMethod.GET, "/api/v1/invoices/" + id + "/pdf", null));
-        assertThat(standard).contains("Montant payé", "10 000 XAF", "Reste à payer", "13 850 XAF", "Échéance");
+        assertThat(standard).contains("Montant payé", "10 000 FCFA", "Reste à payer", "13 850 FCFA", "Échéance");
 
         JsonNode link = data(owner(HttpMethod.POST, "/api/v1/invoices/" + id + "/public-link", null), 200);
         data(owner(HttpMethod.PUT, "/api/v1/invoices/" + id + "/layout", Map.of("invoiceTemplate", "CLASSIC")), 200);
         String classic = pdfText(call(null, HttpMethod.GET, path(link.path("url").asText()), null));
         assertThat(classic.toLowerCase(java.util.Locale.FRENCH)).contains("montant payé", "reste à payer",
-                "13 850 xaf");
+                "13 850 fcfa");
     }
 
     @Test

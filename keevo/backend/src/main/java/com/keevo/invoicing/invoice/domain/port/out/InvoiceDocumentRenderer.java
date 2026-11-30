@@ -24,10 +24,21 @@ public interface InvoiceDocumentRenderer {
      * @param sellerSignature  {@code data:} URI of the seller's signature, {@code null} = unsigned
      * @param legacyReference  the Bref reference ({@code BRF-XXXXXXXX}) of an imported invoice, printed next to the
      *                         number; {@code null} otherwise
+     * @param logoWatermark    P10 — the company logo drawn pale behind the content of an A4 layout (never on a
+     *                         ticket); no effect without {@code logo}
      */
     record RenderRequest(Invoice invoice, SellerSnapshot seller, Logo logo, InvoiceTemplate template,
                          TicketWidth ticketWidth, PaymentStateCalculator.Collection collection,
-                         String clientSignature, String sellerSignature, String legacyReference) {
+                         String clientSignature, String sellerSignature, String legacyReference,
+                         boolean logoWatermark) {
+
+        /** Without the watermark (the shape before P10). */
+        public RenderRequest(Invoice invoice, SellerSnapshot seller, Logo logo, InvoiceTemplate template,
+                             TicketWidth ticketWidth, PaymentStateCalculator.Collection collection,
+                             String clientSignature, String sellerSignature, String legacyReference) {
+            this(invoice, seller, logo, template, ticketWidth, collection, clientSignature, sellerSignature,
+                    legacyReference, false);
+        }
 
         /** The 14.2 shape: Keevo layout, no payment block, unsigned. */
         public static RenderRequest standard(Invoice invoice, SellerSnapshot seller, Logo logo) {

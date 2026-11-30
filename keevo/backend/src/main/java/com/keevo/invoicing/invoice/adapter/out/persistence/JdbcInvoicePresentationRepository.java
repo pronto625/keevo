@@ -118,23 +118,27 @@ public class JdbcInvoicePresentationRepository implements InvoicePresentationRep
 
     @Override
     public DocumentPreferences preferences() {
-        List<DocumentPreferences> rows = jdbc.query("SELECT invoice_template, ticket_width, public_link_days FROM "
+        List<DocumentPreferences> rows = jdbc.query("SELECT invoice_template, ticket_width, public_link_days, "
+                        + "logo_watermark FROM "
                         + InvoicingTables.qualified(PREFERENCES) + " WHERE id = 1",
                 (rs, n) -> new DocumentPreferences(InvoiceTemplate.fromStored(rs.getString("invoice_template")),
                         TicketWidth.fromCode(rs.getString("ticket_width")),
-                        (Integer) rs.getObject("public_link_days")));
+                        (Integer) rs.getObject("public_link_days"), rs.getBoolean("logo_watermark")));
         return rows.isEmpty() ? DocumentPreferences.DEFAULTS : rows.get(0);
     }
 
     @Override
     public void savePreferences(DocumentPreferences p, UUID updatedBy, Instant now) {
         jdbc.update("INSERT INTO " + InvoicingTables.qualified(PREFERENCES) + " (id, invoice_template, ticket_width, "
-                        + "public_link_days, updated_by, updated_at) VALUES (1, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE "
+                        + "public_link_days, logo_watermark, updated_by, updated_at) VALUES (1, ?, ?, ?, ?, ?, ?) "
+                        + "ON CONFLICT (id) DO UPDATE "
                         + "SET invoice_template = EXCLUDED.invoice_template, ticket_width = EXCLUDED.ticket_width, "
-                        + "public_link_days = EXCLUDED.public_link_days, updated_by = EXCLUDED.updated_by, "
+                        + "public_link_days = EXCLUDED.public_link_days, logo_watermark = EXCLUDED.logo_watermark, "
+                        + "updated_by = EXCLUDED.updated_by, "
                         + "updated_at = EXCLUDED.updated_at",
                 p.template() == null ? null : p.template().name(),
-                p.ticketWidth() == null ? null : p.ticketWidth().code(), p.publicLinkDays(), updatedBy, ts(now));
+                p.ticketWidth() == null ? null : p.ticketWidth().code(), p.publicLinkDays(), p.logoWatermark(),
+                updatedBy, ts(now));
     }
 
     private static Timestamp ts(Instant i) {

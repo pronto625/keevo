@@ -84,11 +84,14 @@ public class InvoicePdfRenderer implements InvoiceDocumentRenderer {
     public byte[] render(RenderRequest request) {
         InvoiceTemplate template = request.template();
         if (template == null) {
-            return documents.render(TEMPLATE, variables(request));
+            Map<String, Object> v = variables(request);
+            v.put(LogoWatermark.VARIABLE, watermark(request));
+            return documents.render(TEMPLATE, v);
         }
         Map<String, Object> v = BrefLayoutView.variables(request);
         String file = LAYOUTS.get(template);
         if (!template.narrow()) {
+            v.put(LogoWatermark.VARIABLE, watermark(request));
             return documents.render(file, v);
         }
         TicketWidth width = request.ticketWidth() == null ? TicketWidth.DEFAULT : request.ticketWidth();
@@ -101,6 +104,11 @@ public class InvoicePdfRenderer implements InvoiceDocumentRenderer {
         }
         v.put("pageWidthMm", width.contentWidthMm());
         return documents.renderFitted(file, v, PAGE_HEIGHT, MIN_TICKET_HEIGHT_MM, MAX_TICKET_HEIGHT_MM);
+    }
+
+    /** P10 — the faded logo of an A4 layout when the option is on, else {@code null} (the template draws nothing). */
+    static String watermark(RenderRequest r) {
+        return r.logoWatermark() ? LogoWatermark.dataUri(r.logo()) : null;
     }
 
     /** Story 20.7 — the Keevo layout plus the payment block, the signatures and the Bref reference. */

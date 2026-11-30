@@ -221,8 +221,8 @@ class InvoiceTermsFullContextTest extends FullContextIntegrationTest {
         assertThat(issued.path("dueDate").asText()).isEqualTo(today.plusDays(30).toString());
 
         String pdf = pdfText(call(HttpMethod.GET, "/api/v1/invoices/" + id + "/pdf", null));
-        assertThat(pdf).contains("Sous-total HT", "317 700 XAF", "Remise", "-2 500 XAF", "Livraison", "2 000 XAF",
-                "Total TVA", "60 676 XAF", "Total TTC", "377 876 XAF", "Échéance : ", "RCCM : RC/DLA/2021/A/77",
+        assertThat(pdf).contains("Sous-total HT", "317 700 FCFA", "Remise", "-2 500 FCFA", "Livraison", "2 000 FCFA",
+                "Total TVA", "60 676 FCFA", "Total TTC", "377 876 FCFA", "Échéance : ", "RCCM : RC/DLA/2021/A/77",
                 "Contact : M. Ndolo", "Email : compta@ndolo.cm", "Site web : ndolo.cm", "Réf. : RIZ-25");
     }
 

@@ -70,7 +70,7 @@ class CreditNotePdfRendererTest {
                 "Avoir sur la facture FAC-2026-000005 du 30/10/2026", "Motif : Retour de marchandise",
                 "Tech Centre SARL", "NIU : M012345678901A", "RCCM : RC/DLA/2020/B/1234", "Société Ndolo",
                 "Sac de riz 25 kg", "Livraison", "Exonérée", "19,25 %",
-                "Total HT", "−25 000 XAF", "Total TVA", "−3 850 XAF", "Total TTC", "−28 850 XAF",
+                "Total HT", "−25 000 FCFA", "Total TVA", "−3 850 FCFA", "Total TTC", "−28 850 FCFA",
                 "−23 850", "−5 000");
         assertThat(text).doesNotContain("PAYÉE", "FACTURE N°");
         assertThat(UUID_PATTERN.matcher(text).find()).as("no UUID in the PDF").isFalse();
@@ -87,7 +87,7 @@ class CreditNotePdfRendererTest {
 
         String text = text(renderer.render(note, invoice, null));
 
-        assertThat(text).contains("AVOIR N° AV-2026-000002", "Sac de riz 25 kg", "−11 925 XAF")
+        assertThat(text).contains("AVOIR N° AV-2026-000002", "Sac de riz 25 kg", "−11 925 FCFA")
                 .doesNotContain("Livraison");
     }
 
@@ -108,8 +108,8 @@ class CreditNotePdfRendererTest {
 
         String text = text(renderer.render(note, invoice, null));
 
-        assertThat(text).contains("Sous-total HT", "−317 700 XAF", "Remise", "2 500 XAF", "Total HT",
-                "−315 200 XAF", "Total TVA", "−60 676 XAF", "Livraison", "−2 000 XAF", "Total TTC", "−377 876 XAF");
+        assertThat(text).contains("Sous-total HT", "−317 700 FCFA", "Remise", "2 500 FCFA", "Total HT",
+                "−315 200 FCFA", "Total TVA", "−60 676 FCFA", "Livraison", "−2 000 FCFA", "Total TTC", "−377 876 FCFA");
     }
 
     @Test

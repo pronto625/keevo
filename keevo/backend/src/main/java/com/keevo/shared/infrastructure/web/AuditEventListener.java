@@ -1328,7 +1328,8 @@ public class AuditEventListener {
         write(event.actorId(), event.tenantId(), "INVOICE_DOCUMENT_SETTINGS_UPDATED", "InvoicingSettings",
                 InvoicingSettingsUpdatedEvent.SETTINGS_ENTITY_ID, null, null, null, "Modèles et liens des documents",
                 map("detail", event.templateLabel() + " — " + event.ticketWidth() + " — lien valable "
-                        + event.publicLinkDays() + " jours"), null);
+                        + event.publicLinkDays() + " jours"
+                        + (Boolean.TRUE.equals(event.logoWatermark()) ? " — logo en filigrane" : "")), null);
         log.info("AUDIT: invoice_document_settings_updated tenantId={} actorId={}", event.tenantId(),
                 event.actorId());
     }

@@ -549,7 +549,7 @@ class InvoiceSyncFullContextTest extends FullContextIntegrationTest {
                     + "idx_invoices_counted_issued_at, " + q + "idx_invoices_client"); // 20.14 V16
             jdbc.execute("ALTER TABLE " + q + "invoices DROP COLUMN store_id");
             jdbc.update("DELETE FROM " + q + "flyway_history_invoicing WHERE version IN ('6', '7', '8', '9', '10', "
-                    + "'11', '12', '13', '14', '15', '16', '17', '18', '19', '20')"); // 20.13: V17, 20.8: V18, 24.4: V19, V20
+                    + "'11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21')"); // 20.13: V17, 20.8: V18, 24.4: V19, V20, P10: V21
             UUID issued = UUID.randomUUID();
             jdbc.update("INSERT INTO " + q + "invoices (id, number, status, issue_date, client_name, "
                     + "seller_legal_name, vat_registered, vat_rate, prices_include_vat, total_ht, total_vat, total_ttc, "
@@ -567,7 +567,7 @@ class InvoiceSyncFullContextTest extends FullContextIntegrationTest {
             assertThat(rows).filteredOn(n -> n.path("id").asText().equals(issued.toString()))
                     .singleElement().satisfies(n -> assertThat(n.path("number").asText()).isEqualTo("FAC-2026-000042"));
             assertThat(jdbc.queryForObject("SELECT MAX(version::int) FROM " + q + "flyway_history_invoicing "
-                    + "WHERE success", Integer.class)).isEqualTo(20); // 20.7: V15, 20.14: V16, 20.13: V17, 20.8: V18, 24.4: V19, V20
+                    + "WHERE success", Integer.class)).isEqualTo(21); // 20.7: V15, 20.14: V16, 20.13: V17, 20.8: V18, 24.4: V19, V20, P10: V21
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = ? "
                     + "AND table_name = 'invoices' AND column_name = 'deleted_at'", Integer.class, old)).isEqualTo(1);
         } finally {

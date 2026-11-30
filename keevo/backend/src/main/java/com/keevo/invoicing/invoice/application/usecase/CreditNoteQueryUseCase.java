@@ -3,6 +3,7 @@ package com.keevo.invoicing.invoice.application.usecase;
 import com.keevo.invoicing.invoice.domain.model.CreditNote;
 import com.keevo.invoicing.invoice.domain.model.Invoice;
 import com.keevo.invoicing.invoice.domain.port.out.CreditNoteDocumentRenderer;
+import com.keevo.invoicing.invoice.domain.port.out.InvoicePresentationRepository;
 import com.keevo.invoicing.invoice.domain.port.out.CreditNoteRepository;
 import com.keevo.invoicing.invoice.domain.port.out.InvoiceRepository;
 import com.keevo.shared.capability.business.CompanyIdentity;
@@ -29,13 +30,16 @@ public class CreditNoteQueryUseCase {
     private final InvoiceRepository invoices;
     private final CreditNoteDocumentRenderer renderer;
     private final CompanyIdentity companyIdentity;
+    private final InvoicePresentationRepository presentations;
 
     public CreditNoteQueryUseCase(CreditNoteRepository creditNotes, InvoiceRepository invoices,
-                                  CreditNoteDocumentRenderer renderer, CompanyIdentity companyIdentity) {
+                                  CreditNoteDocumentRenderer renderer, CompanyIdentity companyIdentity,
+                                  InvoicePresentationRepository presentations) {
         this.creditNotes = creditNotes;
         this.invoices = invoices;
         this.renderer = renderer;
         this.companyIdentity = companyIdentity;
+        this.presentations = presentations;
     }
 
     /** @throws DomainException {@code CREDIT_NOTE_NOT_FOUND} */
@@ -49,8 +53,10 @@ public class CreditNoteQueryUseCase {
     public InvoiceDocumentUseCase.InvoiceDocument pdf(UUID id, String tenantSchema) {
         CreditNote note = get(id);
         Invoice invoice = invoices.findById(note.invoiceId()).orElseThrow(CreditNoteQueryUseCase::notFound);
-        return new InvoiceDocumentUseCase.InvoiceDocument(renderer.render(note, invoice, currentLogo(tenantSchema)),
-                note.number().concat(".pdf"));
+        // P10 — one read of the document defaults: the logo watermark of the A4 documents
+        boolean watermark = presentations.preferences().logoWatermark();
+        return new InvoiceDocumentUseCase.InvoiceDocument(renderer.render(note, invoice, currentLogo(tenantSchema),
+                watermark), note.number().concat(".pdf"));
     }
 
     private Logo currentLogo(String tenantSchema) {

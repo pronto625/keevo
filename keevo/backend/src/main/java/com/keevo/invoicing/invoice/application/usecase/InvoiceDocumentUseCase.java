@@ -113,7 +113,8 @@ public class InvoiceDocumentUseCase {
         RenderRequest request = new RenderRequest(invoice, seller(invoice, tenantSchema), currentLogo(tenantSchema),
                 layout, paper, collection(invoice),
                 signature(tenantSchema, presentation, SignatureRole.CLIENT),
-                signature(tenantSchema, presentation, SignatureRole.SELLER), presentation.legacyReference());
+                signature(tenantSchema, presentation, SignatureRole.SELLER), presentation.legacyReference(),
+                preferences.logoWatermark());
         return new InvoiceDocument(renderer.render(request), filename(invoice, presentation.legacyReference()));
     }
 

@@ -237,7 +237,7 @@ class InvoiceSendingFullContextTest extends FullContextIntegrationTest {
         String number = "FAC-" + year + "-000001";
         assertThat(r.getResponse().getHeader("Content-Disposition")).contains("filename=\"" + number + ".pdf\"");
         String text = pdfText(r);
-        assertThat(text).contains("FACTURE N° " + number, "Boutique Awa SARL", "Société Ndolo", "28 850 XAF",
+        assertThat(text).contains("FACTURE N° " + number, "Boutique Awa SARL", "Société Ndolo", "28 850 FCFA",
                 "NIU : M012345678901A").doesNotContain("BROUILLON", draft);
         assertThat(text).doesNotContainPattern("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-");
 
@@ -337,7 +337,7 @@ class InvoiceSendingFullContextTest extends FullContextIntegrationTest {
         // the client opens the link: no JWT
         MvcResult pdf = call(null, HttpMethod.GET, linkPath(message), null);
         assertThat(pdf.getResponse().getStatus()).as(body(pdf)).isEqualTo(200);
-        assertThat(pdfText(pdf)).contains("FACTURE N° " + number, "28 850 XAF");
+        assertThat(pdfText(pdf)).contains("FACTURE N° " + number, "28 850 FCFA");
 
         // Story 20.14 — the owner's invoice is unknown to an employee (it sends only its own documents)
         assertThat(call(employeeToken, HttpMethod.POST, "/api/v1/invoices/" + id + "/send",
@@ -474,7 +474,7 @@ class InvoiceSendingFullContextTest extends FullContextIntegrationTest {
         jdbc.execute("ALTER TABLE " + q + "invoices DROP COLUMN store_id");
         jdbc.execute("DROP INDEX IF EXISTS " + q + "idx_invoices_sync_keyset");
         jdbc.update("DELETE FROM " + q + "flyway_history_invoicing WHERE version IN ('2', '3', '4', '5', '6', '7', '8', '9', '10', "
-                + "'11', '12', '13', '14', '15', '16', '17', '18', '19', '20')"); // 20.13: V17, 20.8: V18, 24.4: V19, V20
+                + "'11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21')"); // 20.13: V17, 20.8: V18, 24.4: V19, V20, P10: V21
         UUID id = UUID.randomUUID();
         jdbc.update("INSERT INTO " + q + "invoices (id, number, status, issue_date, client_name, seller_legal_name, "
                 + "vat_registered, vat_rate, prices_include_vat, total_ht, total_vat, total_ttc, issued_at) VALUES "
@@ -491,6 +491,6 @@ class InvoiceSendingFullContextTest extends FullContextIntegrationTest {
         assertThat(invoice.path("creditNotes")).isEmpty();
         assertThat(invoice.path("creditedTtc").asLong()).isZero();
         assertThat(pdfText(owner(HttpMethod.GET, "/api/v1/invoices/" + id + "/pdf", null)))
-                .contains("FAC-2026-000042", "Boutique V1", "5 000 XAF");
+                .contains("FAC-2026-000042", "Boutique V1", "5 000 FCFA");
     }
 }

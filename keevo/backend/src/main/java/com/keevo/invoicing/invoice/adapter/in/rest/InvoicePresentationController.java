@@ -170,7 +170,7 @@ public class InvoicePresentationController {
         return ResponseEntity.ok(ApiResponseWrapper.ok(DocumentPreferencesDto.from(presentation.updatePreferences(
                 InvoiceLayoutParams.templateChange(request.invoiceTemplate()),
                 InvoiceLayoutParams.widthChange(request.ticketWidth()), request.publicLinkDays(),
-                CurrentActor.actorId(), TenantContext.getCurrentTenant()))));
+                request.logoWatermark(), CurrentActor.actorId(), TenantContext.getCurrentTenant()))));
     }
 
     /** {@code client} / {@code seller}; anything else → 400 French. */

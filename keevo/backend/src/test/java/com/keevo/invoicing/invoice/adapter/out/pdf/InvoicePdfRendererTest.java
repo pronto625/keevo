@@ -79,7 +79,7 @@ class InvoicePdfRendererTest {
     }
 
     @Test
-    @DisplayName("issued: number, date, seller identity, client, lines, totals « 28 850 XAF », escaped text, no UUID")
+    @DisplayName("issued: number, date, seller identity, client, lines, totals « 28 850 FCFA », escaped text, no UUID")
     void issuedInvoice() throws IOException {
         Invoice invoice = issued();
         String text = text(render(invoice, null));
@@ -87,7 +87,7 @@ class InvoicePdfRendererTest {
                 "Tech Centre SARL", "Rue Joss, Akwa, Douala", "NIU : M012345678901A", "RCCM : RC/DLA/2020/B/1234",
                 "FACTURÉ À", "Société Ndolo", "NIU : P098765432109Z", "Bonapriso, Douala",
                 "Sac de riz 25 kg", "Livraison <b>express</b>", "Exonérée", "19,25 %",
-                "Total HT", "25 000 XAF", "Total TVA", "3 850 XAF", "Total TTC", "28 850 XAF",
+                "Total HT", "25 000 FCFA", "Total TVA", "3 850 FCFA", "Total TTC", "28 850 FCFA",
                 "Montants en francs CFA (XAF)", "MTN MoMo 690000000", "Merci de votre confiance");
         assertThat(text).doesNotContain("BROUILLON", "ANNULÉE", "PAYÉE", "TVA non applicable");
         assertThat(UUID_PATTERN.matcher(text).find()).as("no UUID in the PDF").isFalse();
@@ -113,7 +113,7 @@ class InvoicePdfRendererTest {
         Invoice quote = Invoice.quote(id, CLIENT, LINES, SELLER, UUID.randomUUID(), T0);
         String text = text(render(quote, null));
         assertThat(text).contains("DEVIS DV-AB12CD34", "Devis — en attente de validation", "Date : 30/10/2026",
-                "Société Ndolo", "Total TTC", "28 850 XAF");
+                "Société Ndolo", "Total TTC", "28 850 FCFA");
         assertThat(text).doesNotContain("FACTURE", "FAC-", "BROUILLON", "Non émise");
         assertThat(UUID_PATTERN.matcher(text).find()).as("no UUID in the PDF").isFalse();
         assertThat(text(render(quote.converted(UUID.randomUUID(), T1), null))).contains("DEVIS CONVERTI EN FACTURE");
@@ -140,7 +140,7 @@ class InvoicePdfRendererTest {
         Invoice invoice = Invoice.draft(UUID.randomUUID(), CLIENT, LINES, notRegistered, null, T0)
                 .issue("FAC-2026-000002", LocalDate.of(2026, 10, 30), notRegistered, T1);
         String text = text(renderer.render(invoice, invoice.seller(), null));
-        assertThat(text).contains("TVA non applicable", "Boutique Awa", "0 %", "28 850 XAF")
+        assertThat(text).contains("TVA non applicable", "Boutique Awa", "0 %", "28 850 FCFA")
                 .doesNotContain("NIU : M0", "RCCM");
     }
 
@@ -158,14 +158,14 @@ class InvoicePdfRendererTest {
     @DisplayName("Story 20.5 — a plain TTC invoice prints as before 20.5: no Sous-total, « Total TVA » kept, line VAT/TTC")
     void plainInvoiceUnchanged() throws IOException {
         String text = text(render(issued(), null));
-        assertThat(text).contains("Total HT", "25 000 XAF", "Total TVA", "3 850 XAF", "Total TTC", "28 850 XAF",
+        assertThat(text).contains("Total HT", "25 000 FCFA", "Total TVA", "3 850 FCFA", "Total TTC", "28 850 FCFA",
                 "Montant TTC", "23 850");
         assertThat(text).doesNotContain("Sous-total", "Remise", "Échéance");
         InvoicingSettings notRegistered = new InvoicingSettings("Boutique Awa", null, null, null, null, false,
                 null, true, null, null);
         Invoice zeroVat = Invoice.draft(UUID.randomUUID(), CLIENT, LINES, notRegistered, null, T0)
                 .issue("FAC-2026-000002", LocalDate.of(2026, 10, 30), notRegistered, T1);
-        assertThat(text(renderer.render(zeroVat, zeroVat.seller(), null))).contains("Total TVA", "0 XAF");
+        assertThat(text(renderer.render(zeroVat, zeroVat.seller(), null))).contains("Total TVA", "0 FCFA");
     }
 
     @Test
@@ -184,8 +184,8 @@ class InvoicePdfRendererTest {
                                 LocalDate.of(2026, 11, 30)), ht, null, T0)
                 .issue("FAC-2026-000003", LocalDate.of(2026, 10, 30), ht, T1);
         String text = text(renderer.render(invoice, invoice.seller(), null));
-        assertThat(text).contains("Sous-total HT", "317 700 XAF", "Remise", "-2 500 XAF", "Total HT", "315 200 XAF",
-                "Total TVA", "60 676 XAF", "Livraison", "2 000 XAF", "Total TTC", "377 876 XAF",
+        assertThat(text).contains("Sous-total HT", "317 700 FCFA", "Remise", "-2 500 FCFA", "Total HT", "315 200 FCFA",
+                "Total TVA", "60 676 FCFA", "Livraison", "2 000 FCFA", "Total TTC", "377 876 FCFA",
                 "Échéance : 30/11/2026", "RCCM : RC/DLA/2021/A/77", "Contact : M. Ndolo", "Email : compta@ndolo.cm",
                 "Site web : ndolo.cm", "Réf. : RIZ-25", "Montant HT");
         assertThat(text).doesNotContain("Montant TTC");

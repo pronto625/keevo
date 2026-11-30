@@ -18,6 +18,7 @@ import com.keevo.shared.domain.exception.ErrorCode;
 import com.keevo.shared.event.catalog.invoicing.DocumentPreferencesUpdatedEvent;
 import com.keevo.shared.event.catalog.invoicing.InvoiceLayoutChangedEvent;
 import com.keevo.shared.event.catalog.invoicing.InvoiceSignatureChangedEvent;
+import com.keevo.shared.infrastructure.security.CurrentActor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -199,21 +200,30 @@ public class InvoicePresentationUseCase {
         return presentations.preferences();
     }
 
-    /** The tenant defaults; each argument {@code null} = unchanged, empty = back to the default. */
+    /**
+     * The tenant defaults; each argument {@code null} = unchanged, empty = back to the default. P10 — changing the
+     * logo watermark is owner-only (a full-object PUT carrying the current value is accepted).
+     */
     @Transactional
     public DocumentPreferences updatePreferences(Optional<InvoiceTemplate> template, Optional<TicketWidth> width,
-                                                 Optional<Integer> linkDays, UUID actorId, String tenantSchema) {
+                                                 Optional<Integer> linkDays, Optional<Boolean> watermark,
+                                                 UUID actorId, String tenantSchema) {
         DocumentPreferences current = presentations.preferences();
+        boolean logoWatermark = watermark == null ? current.logoWatermark() : watermark.orElse(false);
+        if (logoWatermark != current.logoWatermark() && !CurrentActor.isOwner()) {
+            throw DomainException.userFacing(ErrorCode.FORBIDDEN,
+                    "Seul le propriétaire peut changer le logo en filigrane");
+        }
         DocumentPreferences wanted = new DocumentPreferences(
                 template == null ? current.template() : template.orElse(null),
                 width == null ? current.ticketWidth() : width.orElse(null),
-                linkDays == null ? current.publicLinkDays() : linkDays.orElse(null));
+                linkDays == null ? current.publicLinkDays() : linkDays.orElse(null), logoWatermark);
         Instant now = clock.instant();
         presentations.savePreferences(wanted, actorId, now);
         events.publishEvent(new DocumentPreferencesUpdatedEvent(
                 wanted.template() == null ? "Modèle Keevo" : wanted.template().label(),
                 widthLabel(wanted.ticketWidth() == null ? TicketWidth.DEFAULT : wanted.ticketWidth()),
-                wanted.linkDays(), actorId, tenantSchema, now));
+                wanted.linkDays(), wanted.logoWatermark(), actorId, tenantSchema, now));
         return presentations.preferences();
     }
 

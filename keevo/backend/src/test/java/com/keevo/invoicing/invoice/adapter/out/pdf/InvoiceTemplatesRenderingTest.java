@@ -97,7 +97,7 @@ class InvoiceTemplatesRenderingTest {
         RenderRequest r = new RenderRequest(issued, SellerSnapshot.of(TTC_SELLER), logo(), null, null, collection,
                 signature(Color.BLUE), signature(Color.BLACK), null);
         return new Sample("partiellement-payee", r, List.of("FAC-2026-000042", "Société Ndolo", "Sac de riz 25 kg",
-                "51 350 XAF", "Montant payé", "30 000 XAF", "Reste à payer", "21 350 XAF", "Partiellement payée"));
+                "51 350 FCFA", "Montant payé", "30 000 FCFA", "Reste à payer", "21 350 FCFA", "Partiellement payée"));
     }
 
     static Sample brefImported() {
@@ -127,7 +127,7 @@ class InvoiceTemplatesRenderingTest {
         Invoice q = Invoice.quote(UUID.randomUUID(), client, lines, TTC_SELLER, UUID.randomUUID(), T0);
         RenderRequest r = new RenderRequest(q, SellerSnapshot.of(TTC_SELLER), null, null, null, null, null, null,
                 null);
-        return new Sample("devis", r, List.of(q.quoteReference(), "Mme Ekane", "Prestation 4", "150 000 XAF",
+        return new Sample("devis", r, List.of(q.quoteReference(), "Mme Ekane", "Prestation 4", "150 000 FCFA",
                 "En attente de validation"));
     }
 
@@ -220,7 +220,7 @@ class InvoiceTemplatesRenderingTest {
                         .isCloseTo(80f, org.assertj.core.data.Offset.offset(1f));
             }
             assertThat(squash(new PDFTextStripper().getText(doc))).contains(squash("Article numéro 400"),
-                    squash("400 000 XAF"));
+                    squash("400 000 FCFA"));
         }
     }
 
@@ -231,7 +231,7 @@ class InvoiceTemplatesRenderingTest {
         byte[] pdf = RENDERER.render(paid.request());
         preview("standard-" + paid.name(), pdf);
         String text = text(pdf);
-        assertThat(text).containsIgnoringCase("Signature client").contains("FACTURE N° FAC-2026-000042", "Montant payé", "Reste à payer", "21 350 XAF",
+        assertThat(text).containsIgnoringCase("Signature client").contains("FACTURE N° FAC-2026-000042", "Montant payé", "Reste à payer", "21 350 FCFA",
                 "Échéance 15/12/2026", "Versement du 02/11/2026");
         Sample imported = brefImported();
         byte[] brf = RENDERER.render(imported.request());

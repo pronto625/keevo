@@ -38,8 +38,10 @@ public class CreditNotePdfRenderer implements CreditNoteDocumentRenderer {
     }
 
     @Override
-    public byte[] render(CreditNote creditNote, Invoice invoice, Logo logo) {
-        return documents.render(TEMPLATE, variables(creditNote, invoice, logo));
+    public byte[] render(CreditNote creditNote, Invoice invoice, Logo logo, boolean logoWatermark) {
+        Map<String, Object> v = variables(creditNote, invoice, logo);
+        v.put(LogoWatermark.VARIABLE, logoWatermark ? LogoWatermark.dataUri(logo) : null);
+        return documents.render(TEMPLATE, v);
     }
 
     static Map<String, Object> variables(CreditNote note, Invoice invoice, Logo logo) {

@@ -48,9 +48,15 @@ img.logo { max-height: 22mm; max-width: 45mm; margin-bottom: 2mm; }
 .block .label { font-weight: bold; color: #0f766e; }
 .footer { margin-top: 8mm; font-size: 8.5pt; color: #555555; text-align: center; }
 .note { font-size: 8pt; color: #555555; margin-top: 1.5mm; }
+/* P10 — the company logo, pale, centred on every page, behind the content (pre-faded image: no CSS opacity here) */
+.watermark { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; }
+.watermark table { width: 100%; height: 100%; border-collapse: collapse; }
+.watermark td { text-align: center; vertical-align: middle; padding: 0; border: 0; }
+.watermark img { max-width: 120mm; max-height: 120mm; }
 </style>
 </head>
 <body>
+<div class="watermark" th:if="${watermark != null}"><table><tr><td><img th:src="${watermark}" alt=""/></td></tr></table></div>
 
 <table class="top">
   <tr>

@@ -107,7 +107,7 @@ class RegistryEventSerializationTest {
                         TENANT, T0));
         f.put(com.keevo.shared.event.catalog.invoicing.DocumentPreferencesUpdatedEvent.class,
                 new com.keevo.shared.event.catalog.invoicing.DocumentPreferencesUpdatedEvent("Ticket moderne", "80 mm",
-                        90, B, TENANT, T0));
+                        90, true, B, TENANT, T0));
         f.put(ProductCreatedEvent.class, new ProductCreatedEvent(A, "Riz 5kg", "RIZ-5", TENANT, B,
                 "EMPLOYEE", "Awa", "Akwa", T0));
         f.put(SaleManuallyValidatedEvent.class, new SaleManuallyValidatedEvent(A, B, "client fidèle",

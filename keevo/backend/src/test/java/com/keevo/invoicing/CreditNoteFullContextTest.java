@@ -331,7 +331,7 @@ class CreditNoteFullContextTest extends FullContextIntegrationTest {
             text = new PDFTextStripper().getText(doc).replace('\u00a0', ' ');
         }
         assertThat(text).contains("AVOIR N° AV-" + year + "-000001", "Avoir sur la facture FAC-" + year + "-000001",
-                "Motif : Retour de la marchandise", "Boutique Awa SARL", "Société Ndolo", "−8 000 XAF");
+                "Motif : Retour de la marchandise", "Boutique Awa SARL", "Société Ndolo", "−8 000 FCFA");
         assertThat(UUID_PATTERN.matcher(text).find()).isFalse();
     }
 }

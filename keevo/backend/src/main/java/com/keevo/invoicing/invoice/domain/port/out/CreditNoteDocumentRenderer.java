@@ -13,5 +13,13 @@ public interface CreditNoteDocumentRenderer {
      * @param logo       the company logo, {@code null} for none
      * @return the PDF bytes
      */
-    byte[] render(CreditNote creditNote, Invoice invoice, Logo logo);
+    default byte[] render(CreditNote creditNote, Invoice invoice, Logo logo) {
+        return render(creditNote, invoice, logo, false);
+    }
+
+    /**
+     * @param logoWatermark P10 — the company logo drawn pale behind the content; no effect without {@code logo}
+     * @return the PDF bytes
+     */
+    byte[] render(CreditNote creditNote, Invoice invoice, Logo logo, boolean logoWatermark);
 }
