@@ -26,6 +26,12 @@ import java.util.UUID;
 @PreAuthorize("hasAnyRole('OWNER','MANAGER','EMPLOYEE','VIEWER')")
 public class SupplierController {
 
+    /**
+     * P09 — supplier writes for OWNER and MANAGER only (V1: owner-only screen; Bref: the manager manages suppliers).
+     * Reads stay open to every member.
+     */
+    static final String SUPPLIER_WRITERS = "hasAnyRole('OWNER','MANAGER')";
+
     private final CreateSupplierUseCase createSupplierUseCase;
     private final GetSuppliersUseCase getSuppliersUseCase;
     private final GetSupplierProfileUseCase getSupplierProfileUseCase;
@@ -45,6 +51,7 @@ public class SupplierController {
     }
 
     /** POST /api/v1/suppliers */
+    @PreAuthorize(SUPPLIER_WRITERS)
     @RequiresEntitlement("crm")
     @PostMapping
     public ResponseEntity<ApiResponseWrapper<SupplierResponseDto>> createSupplier(
@@ -91,6 +98,7 @@ public class SupplierController {
     }
 
     /** PATCH /api/v1/suppliers/{id} */
+    @PreAuthorize(SUPPLIER_WRITERS)
     @RequiresEntitlement("crm")
     @PatchMapping("/{id}")
     public ResponseEntity<ApiResponseWrapper<SupplierResponseDto>> updateSupplier(
@@ -106,6 +114,7 @@ public class SupplierController {
     }
 
     /** DELETE /api/v1/suppliers/{id} (soft delete) */
+    @PreAuthorize(SUPPLIER_WRITERS)
     @RequiresEntitlement("crm")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> archiveSupplier(@PathVariable UUID id) {

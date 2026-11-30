@@ -116,4 +116,17 @@ class UserSyncStateRepositoryAdapterTest {
 
         assertThat(result).isEmpty();
     }
+
+    // ── findAllByTenantIdAndUserId (P09) ─────────────────────────────────────
+
+    @Test
+    void findAllByTenantIdAndUserId_filtersInSqlByTenantAndUser() {
+        UserSyncState own = new UserSyncState("device-own", USER_ID, TENANT_ID, Instant.now(), null, Instant.now());
+        when(jdbcTemplate.query(contains("WHERE tenant_id = ? AND user_id = ?"), any(RowMapper.class),
+                eq(TENANT_ID), eq(USER_ID))).thenReturn(List.of(own));
+
+        List<UserSyncState> result = adapter.findAllByTenantIdAndUserId(TENANT_ID, USER_ID);
+
+        assertThat(result).extracting(UserSyncState::deviceId).containsExactly("device-own");
+    }
 }

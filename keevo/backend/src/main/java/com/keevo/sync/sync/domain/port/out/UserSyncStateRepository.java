@@ -65,4 +65,10 @@ public interface UserSyncStateRepository {
      * Story 5.5 — AC4.
      */
     java.util.List<UserSyncState> findAllByTenantId(String tenantId);
+
+    /**
+     * P09 — the device sync states of one user in the tenant (a non-owner only sees its own devices).
+     * One indexed query ({@code idx_user_sync_state_user}).
+     */
+    java.util.List<UserSyncState> findAllByTenantIdAndUserId(String tenantId, UUID userId);
 }

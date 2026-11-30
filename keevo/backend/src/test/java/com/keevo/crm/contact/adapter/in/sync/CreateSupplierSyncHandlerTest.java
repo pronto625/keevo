@@ -47,9 +47,24 @@ class CreateSupplierSyncHandlerTest {
     private static final UUID ACTOR_ID = UUID.randomUUID();
     private static final String TENANT_ID = "kv_test";
 
+
+    // P09 — supplier writes are OWNER / MANAGER only: tests act as the owner unless they say otherwise.
+    private static void actAs(String role) {
+        org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
+                new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
+                        ACTOR_ID, null, java.util.List.of(
+                        new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_" + role))));
+    }
+
+    @org.junit.jupiter.api.AfterEach
+    void clearSecurityP09() {
+        org.springframework.security.core.context.SecurityContextHolder.clearContext();
+    }
+
     @BeforeEach
     void setUp() {
         handler = new CreateSupplierSyncHandler(supplierQuery, supplierCommand);
+        actAs("OWNER");
     }
 
     private SupplierView sampleSupplier(UUID id) {
@@ -159,5 +174,34 @@ class CreateSupplierSyncHandlerTest {
 
         assertThat(result.status()).isEqualTo(SyncOperationStatus.REJECTED);
         verifyNoInteractions(supplierQuery, supplierCommand);
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"EMPLOYEE", "VIEWER"})
+    void handle_storeMemberWithoutManagerRole_isRejectedForbidden_beforeAnyRead(String role) {
+        actAs(role);
+        var op = new SyncOperation("op-p09", "CREATE_SUPPLIER", null,
+                Map.of("id", UUID.randomUUID().toString(), "name", "Grossiste", "phone", "+237690000099"),
+                Instant.now());
+
+        var result = handler.handle(op, ACTOR_ID, TENANT_ID);
+
+        assertThat(result.status()).isEqualTo(SyncOperationStatus.REJECTED);
+        assertThat(result.reason()).isEqualTo("FORBIDDEN");
+        verifyNoInteractions(supplierQuery, supplierCommand);
+    }
+
+    @Test
+    void handle_manager_createsSupplier() {
+        actAs("MANAGER");
+        var id = UUID.randomUUID();
+        when(supplierQuery.existsById(TENANT_ID, id)).thenReturn(false);
+        when(supplierCommand.createWithId(eq(TENANT_ID), any())).thenReturn(sampleSupplier(id));
+        var op = new SyncOperation("op-p09m", "CREATE_SUPPLIER", null,
+                Map.of("id", id.toString(), "name", "Grossiste", "phone", "+237690000099"), Instant.now());
+
+        var result = handler.handle(op, ACTOR_ID, TENANT_ID);
+
+        assertThat(result.status()).isEqualTo(SyncOperationStatus.APPLIED);
     }
 }

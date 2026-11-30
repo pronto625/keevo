@@ -318,7 +318,7 @@ public class SyncController {
     @GetMapping("/devices")
     @PreAuthorize("hasAnyRole('OWNER','MANAGER','EMPLOYEE','VIEWER')")
     @Operation(summary = "List active devices for current tenant",
-            description = "Returns all devices that have pushed sync data for this tenant.")
+            description = "Returns the devices that have synced for this tenant (the caller's own devices for a non-owner).")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Device list returned"),
             @ApiResponse(responseCode = "401", description = "Missing or invalid authentication")
@@ -331,7 +331,11 @@ public class SyncController {
         // the raw list counted 18 « appareils actifs » for one phone. Only the devices
         // seen in the last ACTIVE_DEVICE_WINDOW are listed (and labelled so in the app).
         Instant since = Instant.now().minus(ACTIVE_DEVICE_WINDOW);
-        List<UserSyncState> devices = userSyncStateRepository.findAllByTenantId(tenantId).stream()
+        // P09: a member (manager, employee, viewer) only sees its own devices — filtered in SQL.
+        List<UserSyncState> scoped = CurrentActor.isOwner()
+                ? userSyncStateRepository.findAllByTenantId(tenantId)
+                : userSyncStateRepository.findAllByTenantIdAndUserId(tenantId, CurrentActor.actorId());
+        List<UserSyncState> devices = scoped.stream()
                 .filter(d -> lastSeen(d).isAfter(since))
                 .toList();
         List<Map<String, Object>> dtos = devices.stream().map(d -> Map.<String, Object>of(

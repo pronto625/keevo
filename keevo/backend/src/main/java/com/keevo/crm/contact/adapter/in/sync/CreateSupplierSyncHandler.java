@@ -67,6 +67,7 @@ public class CreateSupplierSyncHandler extends AbstractSyncOperationHandler {
 
     @Override
     protected SyncOperationResult apply(SyncOperation operation, UUID actorId, String tenantId) {
+        SupplierWriteAccess.require(); // P09 — before the idempotency read
         Map<String, Object> p = operation.payload();
         UUID supplierId = UUID.fromString((String) p.get("id"));
 

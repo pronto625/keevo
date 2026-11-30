@@ -129,4 +129,38 @@ class SyncControllerDevicesTest {
         mockMvc.perform(get("/api/v1/sync/devices"))
                 .andExpect(status().is5xxServerError());
     }
+
+    // P09: a member only sees its own devices (SQL filter on user_id); the owner keeps the whole company.
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"EMPLOYEE", "MANAGER", "VIEWER"})
+    void getDevices_member_listsOnlyOwnDevices(String role) throws Exception {
+        mockJwt(role);
+        var own = new UserSyncState("device-own", actorId, "kv_abc123", null, null, Instant.now());
+        when(userSyncStateRepository.findAllByTenantIdAndUserId("kv_abc123", actorId)).thenReturn(List.of(own));
+
+        mockMvc.perform(get("/api/v1/sync/devices")
+                        .header("Authorization", "Bearer fake-token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].deviceId").value("device-own"))
+                .andExpect(jsonPath("$.data[0].userId").value(actorId.toString()));
+
+        org.mockito.Mockito.verify(userSyncStateRepository, org.mockito.Mockito.never()).findAllByTenantId(anyString());
+    }
+
+    @Test
+    void getDevices_owner_listsEveryDeviceOfTheCompany() throws Exception {
+        mockJwt("OWNER");
+        var mine = new UserSyncState("device-owner", actorId, "kv_abc123", null, null, Instant.now());
+        var employee = new UserSyncState("device-emp", UUID.randomUUID(), "kv_abc123", null, null, Instant.now());
+        when(userSyncStateRepository.findAllByTenantId("kv_abc123")).thenReturn(List.of(mine, employee));
+
+        mockMvc.perform(get("/api/v1/sync/devices")
+                        .header("Authorization", "Bearer fake-token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(2));
+
+        org.mockito.Mockito.verify(userSyncStateRepository, org.mockito.Mockito.never())
+                .findAllByTenantIdAndUserId(anyString(), any());
+    }
 }

@@ -41,6 +41,7 @@ public class SupplierSyncHandler extends AbstractSyncOperationHandler {
 
     @Override
     protected SyncOperationResult apply(SyncOperation operation, UUID actorId, String tenantId) {
+        SupplierWriteAccess.require(); // P09
         Map<String, Object> p = operation.payload();
         UUID supplierId = UUID.fromString((String) p.get("supplierId"));
 
@@ -62,7 +63,7 @@ public class SupplierSyncHandler extends AbstractSyncOperationHandler {
                         supplierId.toString(), null);
             }
             case "UNARCHIVE_SUPPLIER" -> {
-                // Same access rules as ARCHIVE_SUPPLIER (no role restriction).
+                // Same access rules as ARCHIVE_SUPPLIER (OWNER / MANAGER, P09).
                 supplierCommand.unarchive(tenantId, supplierId, actorId);
                 yield new SyncOperationResult(operation.operationId(), SyncOperationStatus.APPLIED,
                         supplierId.toString(), null);

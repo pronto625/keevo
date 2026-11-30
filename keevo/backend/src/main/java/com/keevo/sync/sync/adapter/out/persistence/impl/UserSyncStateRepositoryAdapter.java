@@ -56,6 +56,12 @@ public class UserSyncStateRepositoryAdapter implements UserSyncStateRepository {
                     + "last_scope_restricted, last_scope_store_id, last_scope_known, last_scope_client_stores, "
                     + "last_scope_visibility FROM public.user_sync_state WHERE tenant_id = ? ORDER BY updated_at DESC";
 
+    private static final String FIND_ALL_BY_TENANT_AND_USER =
+            "SELECT device_id, user_id, tenant_id, last_push_at, last_pull_at, updated_at, "
+                    + "last_scope_restricted, last_scope_store_id, last_scope_known, last_scope_client_stores, "
+                    + "last_scope_visibility FROM public.user_sync_state WHERE tenant_id = ? AND user_id = ? "
+                    + "ORDER BY updated_at DESC";
+
     private static final String REMEMBER_PULL_SCOPE =
             "UPDATE public.user_sync_state SET last_scope_restricted = ?, last_scope_store_id = ?, "
                     + "last_scope_known = TRUE, last_scope_client_stores = ? "
@@ -106,6 +112,11 @@ public class UserSyncStateRepositoryAdapter implements UserSyncStateRepository {
     @Override
     public List<UserSyncState> findAllByTenantId(String tenantId) {
         return jdbcTemplate.query(FIND_ALL_BY_TENANT, rowMapper(), tenantId);
+    }
+
+    @Override
+    public List<UserSyncState> findAllByTenantIdAndUserId(String tenantId, UUID userId) {
+        return jdbcTemplate.query(FIND_ALL_BY_TENANT_AND_USER, rowMapper(), tenantId, userId);
     }
 
     private RowMapper<UserSyncState> rowMapper() {

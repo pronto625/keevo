@@ -42,9 +42,24 @@ class SupplierSyncHandlerTest {
     private static final UUID ACTOR_ID = UUID.randomUUID();
     private static final String TENANT_ID = "kv_abc123";
 
+
+    // P09 — supplier writes are OWNER / MANAGER only: tests act as the owner unless they say otherwise.
+    private static void actAs(String role) {
+        org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
+                new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
+                        ACTOR_ID, null, java.util.List.of(
+                        new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_" + role))));
+    }
+
+    @org.junit.jupiter.api.AfterEach
+    void clearSecurityP09() {
+        org.springframework.security.core.context.SecurityContextHolder.clearContext();
+    }
+
     @BeforeEach
     void setUp() {
         handler = new SupplierSyncHandler(supplierCommand);
+        actAs("OWNER");
     }
 
     @Test
@@ -121,5 +136,35 @@ class SupplierSyncHandlerTest {
 
         assertThat(result.status()).isEqualTo(SyncOperationStatus.REJECTED);
         assertThat(result.reason()).isEqualTo("SUPPLIER_NOT_FOUND");
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({
+            "EMPLOYEE,UPDATE_SUPPLIER", "EMPLOYEE,ARCHIVE_SUPPLIER", "EMPLOYEE,UNARCHIVE_SUPPLIER",
+            "VIEWER,UPDATE_SUPPLIER", "VIEWER,ARCHIVE_SUPPLIER", "VIEWER,UNARCHIVE_SUPPLIER"})
+    void handle_storeMemberWithoutManagerRole_isRejectedForbidden_beforeAnyCall(String role, String type) {
+        actAs(role);
+        var supplierId = UUID.randomUUID();
+        var op = new SyncOperation("op-p09", type, supplierId.toString(),
+                Map.of("supplierId", supplierId.toString(), "name", "X", "phone", "+237600000001"), Instant.now());
+
+        var result = handler.handle(op, ACTOR_ID, TENANT_ID);
+
+        assertThat(result.status()).isEqualTo(SyncOperationStatus.REJECTED);
+        assertThat(result.reason()).isEqualTo("FORBIDDEN");
+        verifyNoInteractions(supplierCommand);
+    }
+
+    @Test
+    void handle_manager_archivesSupplier() {
+        actAs("MANAGER");
+        var supplierId = UUID.randomUUID();
+        var op = new SyncOperation("op-p09m", "ARCHIVE_SUPPLIER", supplierId.toString(),
+                Map.of("supplierId", supplierId.toString()), Instant.now());
+
+        var result = handler.handle(op, ACTOR_ID, TENANT_ID);
+
+        assertThat(result.status()).isEqualTo(SyncOperationStatus.APPLIED);
+        verify(supplierCommand).archive(eq(TENANT_ID), eq(supplierId), any());
     }
 }
