@@ -2,7 +2,7 @@
 
 Ces tutoriels montrent, en vidéo et en étapes, les actions clés de la nouvelle app **Bref Point** à un propriétaire, un gérant ou un vendeur qui vient de **Keevo V1**.
 
-- Tournage : 30/11/2026, émulateur Android, app `feat/parite-keevo-v1` `5ddec4d` (versionCode 10), thème **Keevo clair**, langue **français**, touchers visibles.
+- Tournage : 30/11/2026, émulateur Android, app `feat/parite-keevo-v1` `5ddec4d` (versionCode 10), thème **Keevo clair**, langue **français**, touchers visibles. Clips 08, 09, 33 et 34 refaits le même jour après les correctifs D1 à D4 (app `0fdd480`, versionCode 11).
 - Données de démonstration : entreprise « Alimentation Mbarga » (propriétaire Jean-Pierre Mbarga, vendeuse Awa Ngono, Boutique Akwa).
 - Les vidéos (`NN-<action>.mp4`) sont à côté de ce fichier. Elles ne sont pas versionnées dans git : demandez-les à l'équipe si le dossier n'en contient pas.
 - Rôles : **P** = propriétaire, **G** = gérant, **V** = vendeur. Un rôle personnalisé peut ajouter ou retirer des droits (voir 08).
@@ -133,26 +133,27 @@ Qui : **P** · Vidéo : [07-fiche-d-une-boutique.mp4](07-fiche-d-une-boutique.mp
 3. Plus bas : **Rapports de la boutique**, **Ventes de la boutique (filtrer par employé)**, produits à racheter, plus vendus, ventes récentes.
 
 ### 08 — Créer un rôle personnalisé
-Qui : **P** · Vidéo : [08-creer-un-role-personnalise.mp4](08-creer-un-role-personnalise.mp4) (1:05)
+Qui : **P** · Vidéo : [08-creer-un-role-personnalise.mp4](08-creer-un-role-personnalise.mp4) (1:08)
 
 1. Modules › **Rôles et permissions** › **Nouveau rôle**.
 2. **Nom du rôle** (ex. « Caissier principal »).
-3. **Basé sur** : laissez le rôle proposé (**Employé**). Voir le défaut D1 avant de changer.
+3. **Basé sur** : **Gérant**, **Employé** (proposé) ou **Lecteur**. Les droits du rôle de base sont cochés d'emblée ; retoucher le rôle déjà choisi ne change rien.
 4. **Boutiques** : cochez celles où le rôle s'applique (aucune = toutes).
-5. **Droits** : cochez les droits en plus (ex. **Créer des ventes**, **Annuler une vente du jour**, **Voir les prix d'achat**), puis **Enregistrer**.
+5. **Droits** : **Créer des ventes** est déjà coché (droit de base d'Employé) ; cochez les droits en plus (ex. **Annuler une vente du jour**, **Voir les prix d'achat**), puis **Enregistrer**.
 
-Astuce : les rôles de base restent **Gérant** (11 droits), **Employé** (4 droits) et **Lecteur** (lecture seule).
+Astuce : les rôles de base restent **Gérant**, **Employé** et **Lecteur** (lecture seule) ; leur nombre de droits ne compte que les modules actifs de l'entreprise (ici, Facturation coupée : Gérant 7, Employé 1, Lecteur 1). Un droit d'un module coupé n'est jamais coché ni envoyé.
 
 ### 09 — Ajouter un employé et choisir son rôle
-Qui : **P** (et **G** pour sa boutique) · Vidéo : [09-ajouter-un-employe.mp4](09-ajouter-un-employe.mp4) (2:03)
+Qui : **P** (et **G** pour sa boutique) · Vidéo : [09-ajouter-un-employe.mp4](09-ajouter-un-employe.mp4) (2:08)
 
 1. Modules › **Équipe** › **Ajouter un membre**.
 2. **Prénom**, **Nom**, **Téléphone**, **Identifiant** (facultatif), **Mot de passe temporaire**.
 3. **Boutique assignée** : ouvrez le menu et choisissez la boutique.
 4. **Rôle** : **Gérant**, **Vendeur** ou **Lecteur** ; **Rôle personnalisé** : **Aucun** ou un rôle créé en 08.
 5. Touchez **Ajouter**. Le membre apparaît avec « Mot de passe non changé » jusqu'à sa première connexion.
+6. Sur sa fiche, la carte **Rôle personnalisé** montre son rôle (ex. « Caissier principal ») ; touchez-la pour en choisir un autre ou **Aucun**.
 
-Astuces : vous choisissez vous-même le mot de passe de départ ; l'employé le change à sa première connexion. La fiche du membre montre sa dernière activité et ses ventes du jour. Voir le défaut D2 sur la carte « Rôle personnalisé » de la fiche.
+Astuces : vous choisissez vous-même le mot de passe de départ ; l'employé le change à sa première connexion. La fiche du membre montre sa dernière activité et ses ventes du jour.
 
 ### 10 — Mes modules
 Qui : **P** · Vidéo : [10-mes-modules.mp4](10-mes-modules.mp4) (0:54)
@@ -345,17 +346,17 @@ Qui : **P**, **G**, **V** · Vidéo : [32-cloture-de-journee.mp4](32-cloture-de-
 Astuce : une journée non clôturée l'est automatiquement le soir ; une notification le signale.
 
 ### 33 — Opérations bloquées
-Qui : **P** (supprimer, rattacher) ; tous (voir, réessayer) · Vidéo : [33-operations-bloquees.mp4](33-operations-bloquees.mp4) (0:54)
+Qui : **P** (supprimer, rattacher) ; tous (voir, réessayer) · Vidéo : [33-operations-bloquees.mp4](33-operations-bloquees.mp4) (1:10)
 
 1. Le bandeau rouge « 1 opération bloquée » de l'accueil, ou Profil › **Opérations bloquées (N)**.
 2. Chaque carte dit le contenu (ex. « Nouveau produit — Riz parfume 25 kg »), la date et le **Motif** du refus.
-3. Corrigez la cause puis **Réessayer** ; sinon **Supprimer** › **Exporter d'abord** (copie texte) ou **Continuer sans exporter** › **Supprimer définitivement**.
-4. Une vente refusée parce que sa boutique ou un produit n'existe plus propose **Rattacher** : choisissez une autre boutique ou un autre produit, puis **Rattacher et renvoyer** (non filmé, voir plus bas).
+3. Corrigez la cause puis **Réessayer** ; sinon **Supprimer** › **Exporter d'abord** (copie texte) ou **Continuer sans exporter** › **Supprimer définitivement** (boutons l'un sous l'autre, en entier).
+4. Une vente refusée parce que sa boutique ou un produit n'existe plus propose **Rattacher** : choisissez une autre boutique ou un autre produit, puis **Rattacher et renvoyer** : « Opération rattachée et renvoyée. »
 
 ## Clients et fournisseurs
 
 ### 34 — Clients
-Qui : **P**, **G**, **V** (archiver : **P**) · Vidéo : [34-clients.mp4](34-clients.mp4) (2:52)
+Qui : **P**, **G**, **V** (archiver : **P**) · Vidéo : [34-clients.mp4](34-clients.mp4) (2:19)
 
 1. Modules › **Clients** › **Ajouter** (+).
 2. **Particulier** ou **Entreprise**, **Nom du client**, **Téléphone**, **Email**, **Date de naissance**, **Adresse**, **Note interne**, puis **Ajouter le client**.
@@ -465,18 +466,17 @@ Qui : **P** · Vidéo : [46-supprimer-le-compte-puis-annuler.mp4](46-supprimer-l
 
 ## Ce qui n'a pas été filmé
 
-- **Rattacher** une opération bloquée (33) : il faut qu'une boutique ou un produit soit supprimé côté serveur pendant qu'une vente attend. Le banc a donné une opération bloquée de type « produit » (Réessayer / Supprimer filmés) ; une vente dans une boutique désactivée a été acceptée par le serveur, donc pas de carte « Rattacher ». Étapes décrites en 33, vérifiées en P07 (R87).
 - **Créer un entrepôt** : l'entreprise en a déjà un (Magasin Logbaba) et il ne peut y en avoir qu'un ; le clip 06 montre le message.
 - **Facturation** (factures, devis) : module coupé par le propriétaire dans cette entreprise, laissé coupé.
 - Envoi réel d'un rapport, d'un export ou d'un ticket : la feuille de partage est fermée sans rien envoyer.
 
 ## Défauts vus pendant les tutoriels
 
-Les captures sont dans `defauts/` (non versionnées, à côté des vidéos).
+Les quatre défauts vus au premier tournage sont **corrigés** (app `768ef8b` et `0fdd480`, versionCode 11), vérifiés sur le Redmi (D1 à D3) et l'émulateur (D4), et les clips concernés refaits. Les captures d'origine restent dans `defauts/` (non versionnées, à côté des vidéos).
 
-| # | Écran | Constat | Gravité | Capture |
-|---|---|---|---|---|
-| D1 | Rôles et permissions › Nouveau rôle | Retoucher **Basé sur › Employé** (alors qu'il est déjà choisi) recharge les droits du rôle de base ; avec les droits cochés ensuite, **Enregistrer** échoue : « Un des droits choisis n'est pas disponible pour votre entreprise. » (droits de facturation du rôle de base, module Facturation coupé). Sans retoucher la pastille, le même rôle s'enregistre. | gênant | `defauts/role-base-employe-refuse.png` |
-| D2 | Équipe › fiche d'un membre | La carte **Rôle personnalisé** affiche toujours « Aucun (droits du rôle de base) » alors que le membre a bien un rôle (« Caissier principal » en base et dans la réponse `/employees`). La carte cherche le membre par identifiant d'employé, l'écran lui passe l'identifiant du compte (`user.id` = `userId`). | gênant | `defauts/role-personnalise-fiche-membre.png` |
-| D3 | Clients › Afficher les archivés | Le nom du client archivé est coupé (« Mme … ») et son numéro passe sur deux lignes : le bouton **Restaurer** prend presque toute la carte. | mineur | `defauts/client-archive-nom-coupe.png` |
-| D4 | Opérations bloquées › Supprimer | Boutons de la boîte de dialogue coupés : « Exporter d'a… », « Continuer sa… », puis « Supprimer définitive… » dans la confirmation. | mineur | `defauts/operation-bloquee-boutons-coupes.png`, `defauts/operation-bloquee-confirmation-coupee.png` |
+| # | Écran | Constat | État |
+|---|---|---|---|
+| D1 | Rôles et permissions › Nouveau rôle | Retoucher **Basé sur › Employé** cochait les droits de facturation du rôle de base (module coupé) et **Enregistrer** échouait : « Un des droits choisis n'est pas disponible pour votre entreprise. » | corrigé : seuls les droits des modules actifs sont cochés, comptés et envoyés ; retoucher le rôle déjà choisi ne change rien (clip 08) |
+| D2 | Équipe › fiche d'un membre | La carte **Rôle personnalisé** affichait toujours « Aucun » (elle cherchait le membre avec l'identifiant du compte). | corrigé : la carte montre le rôle du membre et le changement depuis la carte est enregistré (clip 09) |
+| D3 | Clients › Afficher les archivés | Nom du client archivé coupé (« Mme … »), numéro sur deux lignes : **Restaurer** prenait presque toute la carte. | corrigé : bouton **Restaurer** à la largeur de son libellé, nom et numéro en entier (clip 34) |
+| D4 | Opérations bloquées › Supprimer | Boutons coupés : « Exporter d'a… », « Continuer sa… », « Supprimer définitive… ». | corrigé : libellés longs = boutons l'un sous l'autre, pleine largeur ; libellés courts = paire côte à côte (clip 33) |
