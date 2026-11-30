@@ -1,0 +1,294 @@
+
+== Employée simple (Awa, Akwa) ==
+OK  employée               GET /expenses                                              attendu 403 → 403
+OK  employée               GET /expenses?storeId=autre                                attendu 403 → 403
+OK  employée               POST /expenses (Akwa)                                      attendu 403 → 403
+OK  employée               POST /expenses (autre boutique)                            attendu 403 → 403
+OK  employée               DELETE /expenses/{id} (Akwa)                               attendu 403 → 403
+OK  employée               GET /finance/summary                                       attendu 403 → 403
+OK  employée               GET /sales/history (Akwa)                                  attendu 200 → 200
+OK  employée                 ses ventes seulement                                     attendu les siennes → 1
+OK  employée               GET /sales/history (autre boutique)                        attendu 403 → 403
+OK  employée               CANCEL_SALE (synchro)                                      attendu REJECTED FORBIDDEN → REJECTED FORBIDDEN
+OK  employée               GET /employees                                             attendu 403 → 403
+OK  employée               GET /employees/{collègue Akwa}/sessions                    attendu 403 → 403
+OK  employée               GET /employees/{autre boutique}/sessions                   attendu 403/404 → 403
+OK  employée               PATCH /employees/{id}/role                                 attendu 403 → 403
+OK  employée               prix d'achat dans /products                                attendu masqué → masqué
+OK  employée               GET /suppliers (lecture inchangée)                         attendu 200 → 200
+KO  employée               POST /suppliers                                            attendu 403 → 201
+KO  employée               PATCH /suppliers/{id}                                      attendu 403 → 200
+KO  employée               DELETE /suppliers/{id}                                     attendu 403 → 204
+KO  employée               UPDATE_SUPPLIER (synchro)                                  attendu REJECTED FORBIDDEN → APPLIED LWW_SUPERSEDED
+KO  employée               ARCHIVE_SUPPLIER (synchro)                                 attendu REJECTED FORBIDDEN → APPLIED LWW_SUPERSEDED
+KO  employée               CREATE_SUPPLIER (synchro)                                  attendu REJECTED FORBIDDEN → APPLIED None
+KO  employée               GET /sync/devices = ses appareils                          attendu les siens → {'ceb9423f-824c-456d-b8fd-bdf6a1060fa9', '6df49981-dfc8-4e5d-a2c9-c17d95f2d4fa', '8968bd33-1412-4a54-a6b7-5ba30bc701d3', '0c044990-f29a-4af2-9788-3dc4e6b17607'}
+OK  employée               GET /roles                                                 attendu 403/404 → 403
+OK  employée               GET /roles/permissions                                     attendu 403/404 → 403
+OK  employée               GET /audit                                                 attendu 403/404 → 403
+OK  employée               GET /exports                                               attendu 403/404 → 403
+OK  employée               GET /stores                                                attendu 403/404 → 403
+KO  employée               GET /tenant/report-preferences                             attendu 403/404 → 405
+OK  employée               GET /profitability/products                                attendu 403/404 → 404
+OK  employée               GET /mcp/tokens                                            attendu 403/404 → 403
+OK  employée               GET /sync/conflicts                                        attendu 403/404 → 403
+
+== Rôle personnalisé Akwa : SALE_CREATE + EXPENSE_VIEW ==
+OK  rôle EXPENSE_VIEW      GET /expenses                                              attendu 200 → 200
+OK  rôle EXPENSE_VIEW        dépenses lues = Akwa seulement                           attendu {Akwa} → ∅
+OK  rôle EXPENSE_VIEW        ?storeId=autre boutique ignoré (Akwa seulement)          attendu {Akwa} → ∅
+OK  rôle EXPENSE_VIEW      POST /expenses (Akwa)                                      attendu 403 → 403
+OK  rôle EXPENSE_VIEW      POST /expenses (autre boutique)                            attendu 403 → 403
+OK  rôle EXPENSE_VIEW      DELETE /expenses/{id} (Akwa)                               attendu 403 → 403
+OK  rôle EXPENSE_VIEW      GET /finance/summary                                       attendu 403 → 403
+OK  rôle EXPENSE_VIEW      GET /sales/history (Akwa)                                  attendu 200 → 200
+OK  rôle EXPENSE_VIEW        ses ventes seulement                                     attendu les siennes → 1
+OK  rôle EXPENSE_VIEW      GET /sales/history (autre boutique)                        attendu 403 → 403
+OK  rôle EXPENSE_VIEW      CANCEL_SALE (synchro)                                      attendu REJECTED FORBIDDEN → REJECTED FORBIDDEN
+OK  rôle EXPENSE_VIEW      GET /employees                                             attendu 403 → 403
+OK  rôle EXPENSE_VIEW      GET /employees/{collègue Akwa}/sessions                    attendu 403 → 403
+OK  rôle EXPENSE_VIEW      GET /employees/{autre boutique}/sessions                   attendu 403/404 → 403
+OK  rôle EXPENSE_VIEW      PATCH /employees/{id}/role                                 attendu 403 → 403
+OK  rôle EXPENSE_VIEW      prix d'achat dans /products                                attendu masqué → masqué
+OK  rôle EXPENSE_VIEW      GET /suppliers (lecture inchangée)                         attendu 200 → 200
+KO  rôle EXPENSE_VIEW      POST /suppliers                                            attendu 403 → 201
+KO  rôle EXPENSE_VIEW      PATCH /suppliers/{id}                                      attendu 403 → 200
+KO  rôle EXPENSE_VIEW      DELETE /suppliers/{id}                                     attendu 403 → 204
+KO  rôle EXPENSE_VIEW      UPDATE_SUPPLIER (synchro)                                  attendu REJECTED FORBIDDEN → APPLIED LWW_SUPERSEDED
+KO  rôle EXPENSE_VIEW      ARCHIVE_SUPPLIER (synchro)                                 attendu REJECTED FORBIDDEN → APPLIED LWW_SUPERSEDED
+KO  rôle EXPENSE_VIEW      CREATE_SUPPLIER (synchro)                                  attendu REJECTED FORBIDDEN → APPLIED None
+KO  rôle EXPENSE_VIEW      GET /sync/devices = ses appareils                          attendu les siens → {'ceb9423f-824c-456d-b8fd-bdf6a1060fa9', '6df49981-dfc8-4e5d-a2c9-c17d95f2d4fa', '8968bd33-1412-4a54-a6b7-5ba30bc701d3', '0c044990-f29a-4af2-9788-3dc4e6b17607'}
+OK  rôle EXPENSE_VIEW      GET /roles                                                 attendu 403/404 → 403
+OK  rôle EXPENSE_VIEW      GET /roles/permissions                                     attendu 403/404 → 403
+OK  rôle EXPENSE_VIEW      GET /audit                                                 attendu 403/404 → 403
+OK  rôle EXPENSE_VIEW      GET /exports                                               attendu 403/404 → 403
+OK  rôle EXPENSE_VIEW      GET /stores                                                attendu 403/404 → 403
+KO  rôle EXPENSE_VIEW      GET /tenant/report-preferences                             attendu 403/404 → 405
+OK  rôle EXPENSE_VIEW      GET /profitability/products                                attendu 403/404 → 404
+OK  rôle EXPENSE_VIEW      GET /mcp/tokens                                            attendu 403/404 → 403
+OK  rôle EXPENSE_VIEW      GET /sync/conflicts                                        attendu 403/404 → 403
+
+== Rôle personnalisé Akwa : SALE_CREATE + EXPENSE_CREATE ==
+OK  rôle EXPENSE_CREATE+EX GET /expenses                                              attendu 200 → 200
+OK  rôle EXPENSE_CREATE+EX   dépenses lues = Akwa seulement                           attendu {Akwa} → ∅
+OK  rôle EXPENSE_CREATE+EX   ?storeId=autre boutique ignoré (Akwa seulement)          attendu {Akwa} → ∅
+OK  rôle EXPENSE_CREATE+EX POST /expenses (Akwa)                                      attendu 200/201 → 201
+OK  rôle EXPENSE_CREATE+EX POST /expenses (autre boutique)                            attendu 403 → 403
+OK  rôle EXPENSE_CREATE+EX DELETE /expenses/{id} (Akwa)                               attendu 403 → 403
+OK  rôle EXPENSE_CREATE+EX GET /finance/summary                                       attendu 403 → 403
+OK  rôle EXPENSE_CREATE+EX GET /sales/history (Akwa)                                  attendu 200 → 200
+OK  rôle EXPENSE_CREATE+EX   ses ventes seulement                                     attendu les siennes → 1
+OK  rôle EXPENSE_CREATE+EX GET /sales/history (autre boutique)                        attendu 403 → 403
+OK  rôle EXPENSE_CREATE+EX CANCEL_SALE (synchro)                                      attendu REJECTED FORBIDDEN → REJECTED FORBIDDEN
+OK  rôle EXPENSE_CREATE+EX GET /employees                                             attendu 403 → 403
+OK  rôle EXPENSE_CREATE+EX GET /employees/{collègue Akwa}/sessions                    attendu 403 → 403
+OK  rôle EXPENSE_CREATE+EX GET /employees/{autre boutique}/sessions                   attendu 403/404 → 403
+OK  rôle EXPENSE_CREATE+EX PATCH /employees/{id}/role                                 attendu 403 → 403
+OK  rôle EXPENSE_CREATE+EX prix d'achat dans /products                                attendu masqué → masqué
+OK  rôle EXPENSE_CREATE+EX GET /suppliers (lecture inchangée)                         attendu 200 → 200
+KO  rôle EXPENSE_CREATE+EX POST /suppliers                                            attendu 403 → 201
+KO  rôle EXPENSE_CREATE+EX PATCH /suppliers/{id}                                      attendu 403 → 200
+KO  rôle EXPENSE_CREATE+EX DELETE /suppliers/{id}                                     attendu 403 → 204
+KO  rôle EXPENSE_CREATE+EX UPDATE_SUPPLIER (synchro)                                  attendu REJECTED FORBIDDEN → APPLIED LWW_SUPERSEDED
+KO  rôle EXPENSE_CREATE+EX ARCHIVE_SUPPLIER (synchro)                                 attendu REJECTED FORBIDDEN → APPLIED LWW_SUPERSEDED
+KO  rôle EXPENSE_CREATE+EX CREATE_SUPPLIER (synchro)                                  attendu REJECTED FORBIDDEN → APPLIED None
+KO  rôle EXPENSE_CREATE+EX GET /sync/devices = ses appareils                          attendu les siens → {'ceb9423f-824c-456d-b8fd-bdf6a1060fa9', '6df49981-dfc8-4e5d-a2c9-c17d95f2d4fa', '8968bd33-1412-4a54-a6b7-5ba30bc701d3', '0c044990-f29a-4af2-9788-3dc4e6b17607'}
+OK  rôle EXPENSE_CREATE+EX GET /roles                                                 attendu 403/404 → 403
+OK  rôle EXPENSE_CREATE+EX GET /roles/permissions                                     attendu 403/404 → 403
+OK  rôle EXPENSE_CREATE+EX GET /audit                                                 attendu 403/404 → 403
+OK  rôle EXPENSE_CREATE+EX GET /exports                                               attendu 403/404 → 403
+OK  rôle EXPENSE_CREATE+EX GET /stores                                                attendu 403/404 → 403
+KO  rôle EXPENSE_CREATE+EX GET /tenant/report-preferences                             attendu 403/404 → 405
+OK  rôle EXPENSE_CREATE+EX GET /profitability/products                                attendu 403/404 → 404
+OK  rôle EXPENSE_CREATE+EX GET /mcp/tokens                                            attendu 403/404 → 403
+OK  rôle EXPENSE_CREATE+EX GET /sync/conflicts                                        attendu 403/404 → 403
+
+== Rôle personnalisé Akwa : SALE_CREATE + EXPENSE_DELETE ==
+OK  rôle EXPENSE_DELETE+EX GET /expenses                                              attendu 200 → 200
+OK  rôle EXPENSE_DELETE+EX   dépenses lues = Akwa seulement                           attendu {Akwa} → ∅
+OK  rôle EXPENSE_DELETE+EX   ?storeId=autre boutique ignoré (Akwa seulement)          attendu {Akwa} → ∅
+OK  rôle EXPENSE_DELETE+EX POST /expenses (Akwa)                                      attendu 403 → 403
+OK  rôle EXPENSE_DELETE+EX POST /expenses (autre boutique)                            attendu 403 → 403
+OK  rôle EXPENSE_DELETE+EX DELETE /expenses/{id} (Akwa)                               attendu 200/204 → 204
+OK  rôle EXPENSE_DELETE+EX GET /finance/summary                                       attendu 403 → 403
+OK  rôle EXPENSE_DELETE+EX GET /sales/history (Akwa)                                  attendu 200 → 200
+OK  rôle EXPENSE_DELETE+EX   ses ventes seulement                                     attendu les siennes → 1
+OK  rôle EXPENSE_DELETE+EX GET /sales/history (autre boutique)                        attendu 403 → 403
+OK  rôle EXPENSE_DELETE+EX CANCEL_SALE (synchro)                                      attendu REJECTED FORBIDDEN → REJECTED FORBIDDEN
+OK  rôle EXPENSE_DELETE+EX GET /employees                                             attendu 403 → 403
+OK  rôle EXPENSE_DELETE+EX GET /employees/{collègue Akwa}/sessions                    attendu 403 → 403
+OK  rôle EXPENSE_DELETE+EX GET /employees/{autre boutique}/sessions                   attendu 403/404 → 403
+OK  rôle EXPENSE_DELETE+EX PATCH /employees/{id}/role                                 attendu 403 → 403
+OK  rôle EXPENSE_DELETE+EX prix d'achat dans /products                                attendu masqué → masqué
+OK  rôle EXPENSE_DELETE+EX GET /suppliers (lecture inchangée)                         attendu 200 → 200
+KO  rôle EXPENSE_DELETE+EX POST /suppliers                                            attendu 403 → 201
+KO  rôle EXPENSE_DELETE+EX PATCH /suppliers/{id}                                      attendu 403 → 200
+KO  rôle EXPENSE_DELETE+EX DELETE /suppliers/{id}                                     attendu 403 → 204
+KO  rôle EXPENSE_DELETE+EX UPDATE_SUPPLIER (synchro)                                  attendu REJECTED FORBIDDEN → APPLIED LWW_SUPERSEDED
+KO  rôle EXPENSE_DELETE+EX ARCHIVE_SUPPLIER (synchro)                                 attendu REJECTED FORBIDDEN → APPLIED LWW_SUPERSEDED
+KO  rôle EXPENSE_DELETE+EX CREATE_SUPPLIER (synchro)                                  attendu REJECTED FORBIDDEN → APPLIED None
+KO  rôle EXPENSE_DELETE+EX GET /sync/devices = ses appareils                          attendu les siens → {'ceb9423f-824c-456d-b8fd-bdf6a1060fa9', '6df49981-dfc8-4e5d-a2c9-c17d95f2d4fa', '8968bd33-1412-4a54-a6b7-5ba30bc701d3', '0c044990-f29a-4af2-9788-3dc4e6b17607'}
+OK  rôle EXPENSE_DELETE+EX GET /roles                                                 attendu 403/404 → 403
+OK  rôle EXPENSE_DELETE+EX GET /roles/permissions                                     attendu 403/404 → 403
+OK  rôle EXPENSE_DELETE+EX GET /audit                                                 attendu 403/404 → 403
+OK  rôle EXPENSE_DELETE+EX GET /exports                                               attendu 403/404 → 403
+OK  rôle EXPENSE_DELETE+EX GET /stores                                                attendu 403/404 → 403
+KO  rôle EXPENSE_DELETE+EX GET /tenant/report-preferences                             attendu 403/404 → 405
+OK  rôle EXPENSE_DELETE+EX GET /profitability/products                                attendu 403/404 → 404
+OK  rôle EXPENSE_DELETE+EX GET /mcp/tokens                                            attendu 403/404 → 403
+OK  rôle EXPENSE_DELETE+EX GET /sync/conflicts                                        attendu 403/404 → 403
+
+== Rôle personnalisé Akwa : SALE_CREATE + FINANCE_VIEW ==
+OK  rôle FINANCE_VIEW      GET /expenses                                              attendu 403 → 403
+OK  rôle FINANCE_VIEW      GET /expenses?storeId=autre                                attendu 403 → 403
+OK  rôle FINANCE_VIEW      POST /expenses (Akwa)                                      attendu 403 → 403
+OK  rôle FINANCE_VIEW      POST /expenses (autre boutique)                            attendu 403 → 403
+OK  rôle FINANCE_VIEW      DELETE /expenses/{id} (Akwa)                               attendu 403 → 403
+OK  rôle FINANCE_VIEW      GET /finance/summary                                       attendu 200 → 200
+OK  rôle FINANCE_VIEW        finance sans détail par boutique                         attendu pas de byStore → []
+OK  rôle FINANCE_VIEW      GET /sales/history (Akwa)                                  attendu 200 → 200
+OK  rôle FINANCE_VIEW        ses ventes seulement                                     attendu les siennes → 1
+OK  rôle FINANCE_VIEW      GET /sales/history (autre boutique)                        attendu 403 → 403
+OK  rôle FINANCE_VIEW      CANCEL_SALE (synchro)                                      attendu REJECTED FORBIDDEN → REJECTED FORBIDDEN
+OK  rôle FINANCE_VIEW      GET /employees                                             attendu 403 → 403
+OK  rôle FINANCE_VIEW      GET /employees/{collègue Akwa}/sessions                    attendu 403 → 403
+OK  rôle FINANCE_VIEW      GET /employees/{autre boutique}/sessions                   attendu 403/404 → 403
+OK  rôle FINANCE_VIEW      PATCH /employees/{id}/role                                 attendu 403 → 403
+OK  rôle FINANCE_VIEW      prix d'achat dans /products                                attendu masqué → masqué
+OK  rôle FINANCE_VIEW      GET /suppliers (lecture inchangée)                         attendu 200 → 200
+KO  rôle FINANCE_VIEW      POST /suppliers                                            attendu 403 → 201
+KO  rôle FINANCE_VIEW      PATCH /suppliers/{id}                                      attendu 403 → 200
+KO  rôle FINANCE_VIEW      DELETE /suppliers/{id}                                     attendu 403 → 204
+KO  rôle FINANCE_VIEW      UPDATE_SUPPLIER (synchro)                                  attendu REJECTED FORBIDDEN → APPLIED LWW_SUPERSEDED
+KO  rôle FINANCE_VIEW      ARCHIVE_SUPPLIER (synchro)                                 attendu REJECTED FORBIDDEN → APPLIED LWW_SUPERSEDED
+KO  rôle FINANCE_VIEW      CREATE_SUPPLIER (synchro)                                  attendu REJECTED FORBIDDEN → APPLIED None
+KO  rôle FINANCE_VIEW      GET /sync/devices = ses appareils                          attendu les siens → {'ceb9423f-824c-456d-b8fd-bdf6a1060fa9', '6df49981-dfc8-4e5d-a2c9-c17d95f2d4fa', '8968bd33-1412-4a54-a6b7-5ba30bc701d3', '0c044990-f29a-4af2-9788-3dc4e6b17607'}
+OK  rôle FINANCE_VIEW      GET /roles                                                 attendu 403/404 → 403
+OK  rôle FINANCE_VIEW      GET /roles/permissions                                     attendu 403/404 → 403
+OK  rôle FINANCE_VIEW      GET /audit                                                 attendu 403/404 → 403
+OK  rôle FINANCE_VIEW      GET /exports                                               attendu 403/404 → 403
+OK  rôle FINANCE_VIEW      GET /stores                                                attendu 403/404 → 403
+KO  rôle FINANCE_VIEW      GET /tenant/report-preferences                             attendu 403/404 → 405
+OK  rôle FINANCE_VIEW      GET /profitability/products                                attendu 403/404 → 404
+OK  rôle FINANCE_VIEW      GET /mcp/tokens                                            attendu 403/404 → 403
+OK  rôle FINANCE_VIEW      GET /sync/conflicts                                        attendu 403/404 → 403
+
+== Rôle personnalisé Akwa : SALE_CREATE + SALE_CANCEL ==
+OK  rôle SALE_CANCEL       GET /expenses                                              attendu 403 → 403
+OK  rôle SALE_CANCEL       GET /expenses?storeId=autre                                attendu 403 → 403
+OK  rôle SALE_CANCEL       POST /expenses (Akwa)                                      attendu 403 → 403
+OK  rôle SALE_CANCEL       POST /expenses (autre boutique)                            attendu 403 → 403
+OK  rôle SALE_CANCEL       DELETE /expenses/{id} (Akwa)                               attendu 403 → 403
+OK  rôle SALE_CANCEL       GET /finance/summary                                       attendu 403 → 403
+OK  rôle SALE_CANCEL       GET /sales/history (Akwa)                                  attendu 200 → 200
+OK  rôle SALE_CANCEL         ses ventes seulement                                     attendu les siennes → 1
+OK  rôle SALE_CANCEL       GET /sales/history (autre boutique)                        attendu 403 → 403
+OK  rôle SALE_CANCEL       CANCEL_SALE (synchro)                                      attendu pas FORBIDDEN → REJECTED SALE_NOT_FOUND
+OK  rôle SALE_CANCEL       GET /employees                                             attendu 403 → 403
+OK  rôle SALE_CANCEL       GET /employees/{collègue Akwa}/sessions                    attendu 403 → 403
+OK  rôle SALE_CANCEL       GET /employees/{autre boutique}/sessions                   attendu 403/404 → 403
+OK  rôle SALE_CANCEL       PATCH /employees/{id}/role                                 attendu 403 → 403
+OK  rôle SALE_CANCEL       prix d'achat dans /products                                attendu masqué → masqué
+OK  rôle SALE_CANCEL       GET /suppliers (lecture inchangée)                         attendu 200 → 200
+KO  rôle SALE_CANCEL       POST /suppliers                                            attendu 403 → 201
+KO  rôle SALE_CANCEL       PATCH /suppliers/{id}                                      attendu 403 → 200
+KO  rôle SALE_CANCEL       DELETE /suppliers/{id}                                     attendu 403 → 204
+KO  rôle SALE_CANCEL       UPDATE_SUPPLIER (synchro)                                  attendu REJECTED FORBIDDEN → APPLIED None
+KO  rôle SALE_CANCEL       ARCHIVE_SUPPLIER (synchro)                                 attendu REJECTED FORBIDDEN → APPLIED LWW_SUPERSEDED
+KO  rôle SALE_CANCEL       CREATE_SUPPLIER (synchro)                                  attendu REJECTED FORBIDDEN → APPLIED None
+KO  rôle SALE_CANCEL       GET /sync/devices = ses appareils                          attendu les siens → {'ceb9423f-824c-456d-b8fd-bdf6a1060fa9', '6df49981-dfc8-4e5d-a2c9-c17d95f2d4fa', '8968bd33-1412-4a54-a6b7-5ba30bc701d3', '0c044990-f29a-4af2-9788-3dc4e6b17607'}
+OK  rôle SALE_CANCEL       GET /roles                                                 attendu 403/404 → 403
+OK  rôle SALE_CANCEL       GET /roles/permissions                                     attendu 403/404 → 403
+OK  rôle SALE_CANCEL       GET /audit                                                 attendu 403/404 → 403
+OK  rôle SALE_CANCEL       GET /exports                                               attendu 403/404 → 403
+OK  rôle SALE_CANCEL       GET /stores                                                attendu 403/404 → 403
+KO  rôle SALE_CANCEL       GET /tenant/report-preferences                             attendu 403/404 → 405
+OK  rôle SALE_CANCEL       GET /profitability/products                                attendu 403/404 → 404
+OK  rôle SALE_CANCEL       GET /mcp/tokens                                            attendu 403/404 → 403
+OK  rôle SALE_CANCEL       GET /sync/conflicts                                        attendu 403/404 → 403
+
+== Rôle personnalisé Akwa : SALE_CREATE + STORE_SALES_VIEW ==
+OK  rôle STORE_SALES_VIEW  GET /expenses                                              attendu 403 → 403
+OK  rôle STORE_SALES_VIEW  GET /expenses?storeId=autre                                attendu 403 → 403
+OK  rôle STORE_SALES_VIEW  POST /expenses (Akwa)                                      attendu 403 → 403
+OK  rôle STORE_SALES_VIEW  POST /expenses (autre boutique)                            attendu 403 → 403
+OK  rôle STORE_SALES_VIEW  DELETE /expenses/{id} (Akwa)                               attendu 403 → 403
+OK  rôle STORE_SALES_VIEW  GET /finance/summary                                       attendu 403 → 403
+OK  rôle STORE_SALES_VIEW  GET /sales/history (Akwa)                                  attendu 200 → 200
+OK  rôle STORE_SALES_VIEW    ventes de toute la boutique                              attendu ≥1 vendeur → 3
+OK  rôle STORE_SALES_VIEW  GET /sales/history (autre boutique)                        attendu 403 → 403
+OK  rôle STORE_SALES_VIEW  CANCEL_SALE (synchro)                                      attendu REJECTED FORBIDDEN → REJECTED FORBIDDEN
+OK  rôle STORE_SALES_VIEW  GET /employees                                             attendu 403 → 403
+OK  rôle STORE_SALES_VIEW  GET /employees/{collègue Akwa}/sessions                    attendu 403 → 403
+OK  rôle STORE_SALES_VIEW  GET /employees/{autre boutique}/sessions                   attendu 403/404 → 403
+OK  rôle STORE_SALES_VIEW  PATCH /employees/{id}/role                                 attendu 403 → 403
+OK  rôle STORE_SALES_VIEW  prix d'achat dans /products                                attendu masqué → masqué
+OK  rôle STORE_SALES_VIEW  GET /suppliers (lecture inchangée)                         attendu 200 → 200
+KO  rôle STORE_SALES_VIEW  POST /suppliers                                            attendu 403 → 201
+KO  rôle STORE_SALES_VIEW  PATCH /suppliers/{id}                                      attendu 403 → 200
+KO  rôle STORE_SALES_VIEW  DELETE /suppliers/{id}                                     attendu 403 → 204
+KO  rôle STORE_SALES_VIEW  UPDATE_SUPPLIER (synchro)                                  attendu REJECTED FORBIDDEN → APPLIED None
+KO  rôle STORE_SALES_VIEW  ARCHIVE_SUPPLIER (synchro)                                 attendu REJECTED FORBIDDEN → APPLIED LWW_SUPERSEDED
+KO  rôle STORE_SALES_VIEW  CREATE_SUPPLIER (synchro)                                  attendu REJECTED FORBIDDEN → APPLIED None
+KO  rôle STORE_SALES_VIEW  GET /sync/devices = ses appareils                          attendu les siens → {'ceb9423f-824c-456d-b8fd-bdf6a1060fa9', '6df49981-dfc8-4e5d-a2c9-c17d95f2d4fa', '8968bd33-1412-4a54-a6b7-5ba30bc701d3', '0c044990-f29a-4af2-9788-3dc4e6b17607'}
+OK  rôle STORE_SALES_VIEW  GET /roles                                                 attendu 403/404 → 403
+OK  rôle STORE_SALES_VIEW  GET /roles/permissions                                     attendu 403/404 → 403
+OK  rôle STORE_SALES_VIEW  GET /audit                                                 attendu 403/404 → 403
+OK  rôle STORE_SALES_VIEW  GET /exports                                               attendu 403/404 → 403
+OK  rôle STORE_SALES_VIEW  GET /stores                                                attendu 403/404 → 403
+KO  rôle STORE_SALES_VIEW  GET /tenant/report-preferences                             attendu 403/404 → 405
+OK  rôle STORE_SALES_VIEW  GET /profitability/products                                attendu 403/404 → 404
+OK  rôle STORE_SALES_VIEW  GET /mcp/tokens                                            attendu 403/404 → 403
+OK  rôle STORE_SALES_VIEW  GET /sync/conflicts                                        attendu 403/404 → 403
+
+== Rôle personnalisé Akwa : SALE_CREATE + TEAM_MANAGE ==
+OK  rôle TEAM_MANAGE       GET /expenses                                              attendu 403 → 403
+OK  rôle TEAM_MANAGE       GET /expenses?storeId=autre                                attendu 403 → 403
+OK  rôle TEAM_MANAGE       POST /expenses (Akwa)                                      attendu 403 → 403
+OK  rôle TEAM_MANAGE       POST /expenses (autre boutique)                            attendu 403 → 403
+OK  rôle TEAM_MANAGE       DELETE /expenses/{id} (Akwa)                               attendu 403 → 403
+OK  rôle TEAM_MANAGE       GET /finance/summary                                       attendu 403 → 403
+OK  rôle TEAM_MANAGE       GET /sales/history (Akwa)                                  attendu 200 → 200
+OK  rôle TEAM_MANAGE         ses ventes seulement                                     attendu les siennes → 1
+OK  rôle TEAM_MANAGE       GET /sales/history (autre boutique)                        attendu 403 → 403
+OK  rôle TEAM_MANAGE       CANCEL_SALE (synchro)                                      attendu REJECTED FORBIDDEN → REJECTED FORBIDDEN
+OK  rôle TEAM_MANAGE       GET /employees                                             attendu 200 → 200
+OK  rôle TEAM_MANAGE         équipe = Akwa seulement                                  attendu {Akwa} → {'b8cea057-47b2-4fc0-845c-ba9c143c94d1'}
+KO  rôle TEAM_MANAGE       GET /employees/{collègue Akwa}/sessions                    attendu 200 → 403
+OK  rôle TEAM_MANAGE       GET /employees/{autre boutique}/sessions                   attendu 403/404 → 403
+OK  rôle TEAM_MANAGE       PATCH /employees/{id}/role                                 attendu 403 → 403
+OK  rôle TEAM_MANAGE       prix d'achat dans /products                                attendu masqué → masqué
+OK  rôle TEAM_MANAGE       GET /suppliers (lecture inchangée)                         attendu 200 → 200
+KO  rôle TEAM_MANAGE       POST /suppliers                                            attendu 403 → 201
+KO  rôle TEAM_MANAGE       PATCH /suppliers/{id}                                      attendu 403 → 200
+KO  rôle TEAM_MANAGE       DELETE /suppliers/{id}                                     attendu 403 → 204
+KO  rôle TEAM_MANAGE       UPDATE_SUPPLIER (synchro)                                  attendu REJECTED FORBIDDEN → APPLIED LWW_SUPERSEDED
+KO  rôle TEAM_MANAGE       ARCHIVE_SUPPLIER (synchro)                                 attendu REJECTED FORBIDDEN → APPLIED None
+KO  rôle TEAM_MANAGE       CREATE_SUPPLIER (synchro)                                  attendu REJECTED FORBIDDEN → APPLIED None
+KO  rôle TEAM_MANAGE       GET /sync/devices = ses appareils                          attendu les siens → {'ceb9423f-824c-456d-b8fd-bdf6a1060fa9', '6df49981-dfc8-4e5d-a2c9-c17d95f2d4fa', '8968bd33-1412-4a54-a6b7-5ba30bc701d3', '0c044990-f29a-4af2-9788-3dc4e6b17607'}
+OK  rôle TEAM_MANAGE       GET /roles                                                 attendu 403/404 → 403
+OK  rôle TEAM_MANAGE       GET /roles/permissions                                     attendu 403/404 → 403
+OK  rôle TEAM_MANAGE       GET /audit                                                 attendu 403/404 → 403
+OK  rôle TEAM_MANAGE       GET /exports                                               attendu 403/404 → 403
+OK  rôle TEAM_MANAGE       GET /stores                                                attendu 403/404 → 403
+KO  rôle TEAM_MANAGE       GET /tenant/report-preferences                             attendu 403/404 → 405
+OK  rôle TEAM_MANAGE       GET /profitability/products                                attendu 403/404 → 404
+OK  rôle TEAM_MANAGE       GET /mcp/tokens                                            attendu 403/404 → 403
+OK  rôle TEAM_MANAGE       GET /sync/conflicts                                        attendu 403/404 → 403
+
+== Rôle personnalisé Akwa : SALE_CREATE + PURCHASE_PRICE_VIEW ==
+Traceback (most recent call last):
+  File "/home/toor/Project/FreeLance/AI/Keevo/_bmad-output/test-artifacts/parite-v1-bref-2026-11-28/roles-matrix/matrix.py", line 328, in <module>
+    main()
+    ~~~~^^
+  File "/home/toor/Project/FreeLance/AI/Keevo/_bmad-output/test-artifacts/parite-v1-bref-2026-11-28/roles-matrix/matrix.py", line 292, in main
+    with_custom_role(owner, f"P09 test {code}", perms,
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                     lambda p=perms: probe_member(f"rôle {'+'.join(sorted(p - {'SALE_CREATE'}))}"[:22],
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                                  emp, owner, p))
+                                                  ^^^^^^^^^^^^^^^
+  File "/home/toor/Project/FreeLance/AI/Keevo/_bmad-output/test-artifacts/parite-v1-bref-2026-11-28/roles-matrix/matrix.py", line 262, in with_custom_role
+    assert st in (200, 201), (st, b)
+           ^^^^^^^^^^^^^^^^
+AssertionError: (429, {'error': 'Trop de requêtes, veuillez patienter', 'domainCode': 'RATE_LIMIT_EXCEEDED', 'details': {'resetInSeconds': 60, 'limitPerMinute': 300}})
