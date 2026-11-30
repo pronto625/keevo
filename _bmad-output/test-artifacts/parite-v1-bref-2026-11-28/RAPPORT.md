@@ -192,3 +192,12 @@ derrière le contenu. C'est une option du propriétaire, coupée par défaut.
 **Points pour le propriétaire du produit.**
 - Sur le modèle Moderne, les cartes blanches (tableau, références) cachent le filigrane, qui reste visible sur le fond gris.
 - Le logo de test a été déposé par l'API et non par le sélecteur de photos du Redmi, pour ne pas ouvrir la galerie personnelle.
+- Les entreprises sans le module Facturation (toutes les entreprises venues de V1) ne voient pas l'option : leurs PDF ne changent pas.
+
+**Revue (5 couches, 43 constats).** Aucun constat haut ; 6 moyens et 7 bas corrigés (backend `739e5561`, `3ed1c35b` ; app `3145cbc`) :
+- le cache du logo pâli est borné en taille (8 Mo) et se remplit une seule fois par logo ; le logo est pâli à 600 px au plus ;
+- l'app relit le réglage et le logo toutes les 5 minutes (un logo changé ailleurs n'est plus imprimé pendant une heure) ;
+- le journal dit « logo en filigrane : oui » ou « non » ;
+- tests ajoutés : avoir téléchargé par l'API, filigrane visible sur Moderne (rendu en pixels), rôle personnalisé avec la gestion des factures (refusé), ticket comparé sans l'option, colonne V21, garde « A4 seulement » de l'app ;
+- trouvé en relisant les PDF : le mode de paiement s'imprimait en code (« mobile_money ») ; il s'imprime maintenant en français (« Mobile Money », « Espèces »…).
+Rien n'est reporté. Tests : app 573/573, tsc 42, lint 5 ; backend vert paquet par paquet.
