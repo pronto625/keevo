@@ -6,7 +6,7 @@ status: 'done'
 baseline_revision: 'e17ed232482832eae369fbeb14b2d2e01c0136f4'
 original_revision: '00daac21cd08b22d77bd53fc965e59758421a5c4'
 review_loop_iteration: 0
-followup_review_recommended: true
+followup_review_recommended: false
 context:
   - '{project-root}/_bmad-output/planning-artifacts/parite-keevo-v1-bref/SPEC.md'
   - '{project-root}/_bmad-output/planning-artifacts/parite-keevo-v1-bref/stories/design-bref-reference-P08.md'
@@ -98,6 +98,13 @@ Deviation inventory (mechanical scan of lines added since 00daac2: hand-made `Pr
 - Verification: `pnpm test` 516/516, `tsc` 42, lint 5 (baselines). Release APK versionCode 9 on both devices. Screens `screens/P08/suivi-*` (`P08.md` « Suivi du 30/11 »).
 - KEEP: the inline-menu look of the reference (no bottom sheet; VC6).
 
+### 2026-11-30 — Closing pass: review of the dropdown fix and one-line text sweep
+- Trigger: the dropdown fix (`8990a42`, `60488f6`) had not been through the build-auto review; the P05 « Stock : 177 » cut (label wrapped after « : » in a one-line pill on the Redmi, font 0.81, density 2) was fixed for the stock/margin badges only.
+- Amended (app `7bf79ec6e929a30f6a13896f005a202263f39331`, `5ddec4db0ac127d2eac68de653a4a44ec8d4e615`, pushed):
+  - `DropdownSelect`: status-bar offset moved to a pure tested rule (`pillTopInLayer`); placement bounded by the system bars (`useSafeAreaInsets`, the layer runs under the navigation bar); menu drawn only once the layer height is known; frame and layer height dropped when the window changes; keyboard closed before measuring; a touch on the menu itself no longer closes it; backdrop read « Fermer le menu »; dead `zIndex`/`elevation` wrappers removed on 6 screens; dead key `insights.profit.allStores` removed. Tests 4 → 8.
+  - One-line text sweep over every `.tsx` changed since 00daac2 (184 files): 36 pill/counter containers (37 labels) given `numberOfLines={1}`; no colour change. Design guard extended: in code added since 00daac2, the text of a pill (`borderRadius` + `paddingVertical` 0–4, or `rounded-…` + `py-0…1`) or of a fixed-height counter (`minWidth` + `height` ≤ 24) must carry `numberOfLines` (detector tested; proven to flag the unfixed screens).
+- KEEP: the Modal layer placed under the measured pill (scrolls everywhere, opens above at the bottom, closes on outside tap / back); the inline-menu look (VC6).
+
 
 ## Review Triage Log
 
@@ -167,6 +174,43 @@ Layers: blind hunter, edge-case hunter, verification gap, intent alignment, FUS-
   - `[low]` `[patch]` VC17 Profil grace-period box hand-made — Notice notice.
   - `[maybe-false]` `[defer]` DEV1 (device pass, orchestrator) product list « Stock : » without number for Huile Mayor 1L under « Toutes les boutiques » on the Redmi — server data correct (177), fresh emulator shows « Stock : 177 »; cause not found in the patch round (suspect: `patchCatalogCaches` spread writing `stockQuantity: undefined`); not caused by P08 (catalog stock cache, P05 K16); if true medium (unverified) — routed to stories/P05 « Deferred items routed 2026-11-29 », mp05 back to in-progress.
 
+### 2026-11-30 — Review pass (follow-up, scoped to app 8990a42 + 60488f6)
+Layers: blind hunter (BH), edge-case hunter (EC), verification gap (VG), intent alignment (IA), FUS-NFR11 (N). Diff e9be171..60488f6 (15 kB).
+- verdicts: 32 findings — high 0, medium 7, low 18, false 7, maybe-false 0
+- findings:
+  - `[false]` `[reject]` BH1 status-bar offset rests on one measurement; with `edgeToEdgeEnabled` another device could count twice — RN Android `measureInWindow` subtracts the window's visible display frame top (below the status bar) whatever the edge-to-edge mode, the app is edge-to-edge on every Android version (`app.json`), and both bench devices (Redmi and emulator, API 35) measured the same 34 offset; the offset is now a tested pure rule (VG1).
+  - `[medium]` `[patch]` BH2 placement ignores the navigation bar (layer is `navigationBarTranslucent`): last rows of a downward menu can sit under 3-button navigation — `dropdownPlacement(pill, h, insets)` subtracts `useSafeAreaInsets()` top/bottom; test « barre de navigation ».
+  - `[medium]` `[patch]` BH3 first open placed against `useWindowDimensions().height` before the layer's `onLayout`, then jumps — menu drawn only once `layerHeight` is known.
+  - `[low]` `[patch]` BH4 keyboard open (Exports search) → menu may open under it — keyboard dismissed first, pill measured on `keyboardDidHide`.
+  - `[low]` `[reject]` BH5 0-height menu / zero measure swallows touches — app is portrait-locked and the pill is on screen when tapped (≥ 160 px on one side); guarding needs extra branches for a case not met in use.
+  - `[low]` `[patch]` BH6 frame stale after rotation/resize while open — effect on window size closes the menu and forgets the layer height.
+  - `[low]` `[reject]` BH7 selected option not scrolled into view — lists are a few shops/actions; would need offset computation.
+  - `[low]` `[patch]` BH8 backdrop announced with the select's own name — labelled `common.closeMenu` « Fermer le menu »; option role/announcement parts rejected (rows keep the kit's `button` + `selected` convention used everywhere).
+  - `[low]` `[patch]` BH9 a touch on the menu border/padding reaches the backdrop and closes it — `onStartShouldSetResponder` on the menu view.
+  - `[medium]` `[patch]` BH10 tests miss the risky parts (offset, `above <= below`) — 4 tests added (see VG1, VG2); sub-claim « alias-hooks.mjs missing » false (`scripts/alias-hooks.mjs` exists, `pnpm test` runs `scripts/*.test.mjs`).
+  - `[low]` `[patch]` BH11a dead `zIndex`/`elevation` wrappers left by the old in-place menu — removed (leaderboard, profitability, transfers, audit, report history, stock movements).
+  - `[false]` `[reject]` BH11b expense-list and finance still use in-place menus « with the same bug » — they are 00daac2's own menus without an inner `ScrollView` or height cap: every row renders and the page scroll reaches it; the Transferts defect was the capped menu's own scroll being taken by the list.
+  - `[low]` `[patch]` BH12a dead key `insights.profit.allStores` — removed (fr, en).
+  - `[low]` `[patch]` BH12b trailing blank line at the end of `bref-kit.tsx` — removed.
+  - `[false]` `[reject]` BH12c option text without `numberOfLines` clips long names — rows have auto height, a long name wraps on two lines and stays readable (Bref 00daac2 rows do the same).
+  - `[false]` `[reject]` EC1 status bar counted twice on edge-to-edge devices — same as BH1.
+  - `[medium]` `[patch]` EC2 first open before `onLayout` — same fix as BH3.
+  - `[low]` `[patch]` EC3 rotation/keyboard while open leaves stale coordinates — same fix as BH6 (+ BH4 for the keyboard).
+  - `[false]` `[reject]` EC4 `measureInWindow` returns 0 size — the pill is laid out and visible when it receives the tap.
+  - `[false]` `[reject]` EC5 empty options open an empty box — every call site passes an « all » option first or is guarded by `length > 1` / `> 2`.
+  - `[low]` `[reject]` EC6 neither side has room — same as BH5.
+  - `[low]` `[patch]` EC7 unlabeled backdrop when no title/placeholder/value — same fix as BH8 (fixed label).
+  - `[medium]` `[patch]` VG1 status-bar offset untested — moved to `pillTopInLayer(y, platform, statusBarHeight)` in `dropdown-placement.ts`, tested with the Redmi numbers (114 + 34 = 148, nothing on iOS).
+  - `[medium]` `[patch]` VG2 `above > below` condition untested — test « peu de place dessous et encore moins au-dessus » (stays below, 140).
+  - `[low]` `[patch]` VG3 dead key `insights.profit.allStores` — same as BH12a.
+  - `[medium]` `[patch]` IA1 the « just under the pill » claim rests on the untested inline correction — same fix as VG1.
+  - `[false]` `[reject]` IA2 label edits not in the requester's summary — intended and stated in 8990a42 (« Toutes les boutiques »).
+  - `[low]` `[patch]` IA3 per-screen behaviour implied, not exercised — Transferts, Rentabilité and Exports en ligne opened on the Redmi after the fixes (screens/P08/fin-*).
+  - `[low]` `[patch]` N1 cached `layerHeight` never invalidated — reset with the window-size effect (BH6).
+  - `[low]` `[reject]` N2 closed `Modal` kept mounted — negligible cost; mounting on open would change the measurement lifecycle.
+  - `[low]` `[patch]` N3 leftover `zIndex`/`elevation` — same as BH11a.
+  - `[low]` `[reject]` N4 option arrays rebuilt inline — no effect, `DropdownSelect` is not memoised.
+
 ## Design Notes
 
 Pattern: **design-system extraction** — Bref's look lived in repeated inline styles; P08 promotes them to small presentational components (props in, no data access) so every screen shares one implementation (Single Source of Truth, composition over per-screen styling). Screens keep their containers/hooks; only JSX/style changes. Cost: rendering only; no new query, effect or subscription; `FilterChips` keeps a horizontal `ScrollView` (O(n) chips, n ≤ shops count); the warehouse check is one `Array.some` over the already observed local shops (no extra query); the blocked-flash hooks into the existing outbox transition (O(1) per transition).
@@ -197,4 +241,20 @@ Status: done
 **Verification.** `pnpm test` 504/504 (contrast P06 snapshot and design guard green); `pnpm exec tsc --noEmit` 42 errors (baseline); `pnpm lint` 5 problems (baseline). Release APK versionCode 7 installed on emulator-5554 and on the Redmi (in place). Screens: 30 before/after pairs + reference + Bref dark ×12 + Keevo light ×12 in `test-artifacts/parite-v1-bref-2026-11-28/screens/P08/` (`P08.md`: every screen « conforme oui »). Non-regression on the Redmi 15/15 OK with DB checks (sale online + change, offline sale → kill → online, Awa V1 login, theme switch, sale cancel, free reference product, stock entry + adjust, partial inventory, transfer + reception, day closure after midnight as Awa, audit list + detail, blocked operation, member edit, account deletion + cancel); forms on the emulator (category create/rename/deactivate, customer, shop, feedback, report hour, export with share) OK in DB.
 
 **Residual risks.** In Bref dark the outline buttons (« Déconnecter ») use the original `outline` #484641, locked by P06, so they are faint on the dark background — same as the original app's outline buttons in dark. Several new elements changed colour role when adopting a Bref pattern (blocked banner, account banner buttons, amber notices) — tokens unchanged.
+
+### 2026-11-30 — Follow-up review pass (dropdown fix) and one-line text sweep
+
+**Summary.** Build-auto review of app `8990a42` + `60488f6` (dropdown drawn in a layer under the pill), then a sweep of every `.tsx` changed since 00daac2 for the P05 « Stock : 177 » defect class (one-line text that can wrap and be clipped).
+
+**Commits (AI/bref `feat/parite-keevo-v1`, pushed to origin).** `7bf79ec6e929a30f6a13896f005a202263f39331` (review patches), `5ddec4db0ac127d2eac68de653a4a44ec8d4e615` (one-line texts + design guard).
+
+**Files.** components/ui/bref-kit.tsx (DropdownSelect: insets, layer height, keyboard, menu touch, backdrop label, window-size reset); components/ui/dropdown-placement.ts (`pillTopInLayer`, insets); scripts/dropdown-placement.test.mjs (4 → 8 tests); scripts/design-guard.test.mjs (one-line box rule + detector test); i18n fr/en (`common.closeMenu`, `insights.profit.allStores` removed); 6 dropdown screens (dead zIndex/elevation removed); 24 screen/component files (37 pill/counter labels `numberOfLines={1}`: dashboard, modules, sales list, notifications, POS, WhatsApp inbox, products, stock, plan gate, customer detail, coming soon, report detail, client portal invoice, profitability, inventory report, new invoice, invoice detail, profile, transfers, user card, current plan, plans, user detail, campaigns).
+
+**Review.** 5 layers, 32 rows: high 0, medium 7 (all patched), low 18 (12 patched, 6 rejected: BH5, BH7, EC6, N2, N4, and the role/announcement part of BH8), false 7 (BH1, BH11b, BH12c, EC1, EC4, EC5, IA2), maybe-false 0. Nothing deferred. Patched by verdict: medium 7, low 12.
+
+**Follow-up review recommended: false** — follow-up pass, no high patched.
+
+**Verification.** `pnpm test` 521/521 (516 + 5: placement ×4, guard detector ×1; contrast and design guard green; guard proven to flag the unfixed screens); `pnpm exec tsc --noEmit` 42 (baseline); `pnpm lint` 5 problems (baseline). Release APK versionCode 10 installed in place on the Redmi and on emulator-5554. Redmi (Bref light, font 0.81): 29 captures `screens/P08/fin-*` (`P08.md` « Fin d'epic du 30/11 »): Transferts, Rentabilité, Exports en ligne menus (opened only), plus every reachable touched screen — no clipped label.
+
+**Residual risks.** Pills not reachable on the bench (remaining-amount button, instalment / client-portal status, coming soon, locked module gate and locked « by store » tag, new invoice) were changed the same mechanical way and are covered by the guard only.
 
