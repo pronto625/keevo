@@ -371,6 +371,15 @@ class InvoiceTemplatesLinksFullContextTest extends FullContextIntegrationTest {
                 .isEqualTo(200);
         byte[] before = owner(HttpMethod.GET, "/api/v1/invoices/" + id + "/pdf", null).getResponse()
                 .getContentAsByteArray();
+        byte[] ticketBefore = owner(HttpMethod.GET, "/api/v1/invoices/" + id + "/pdf?template=TICKET_CLASSIC", null)
+                .getResponse().getContentAsByteArray();
+        // credit note (CreditNoteQueryUseCase reads the setting)
+        String paid = issued();
+        data(owner(HttpMethod.POST, "/api/v1/invoices/" + paid + "/pay", Map.of("paymentMethod", "Espèces")), 200);
+        String note = data(owner(HttpMethod.POST, "/api/v1/invoices/" + paid + "/credit-notes",
+                Map.of("reason", "Retour")), 201).path("id").asText();
+        byte[] noteBefore = owner(HttpMethod.GET, "/api/v1/credit-notes/" + note + "/pdf", null).getResponse()
+                .getContentAsByteArray();
 
         assertThat(data(owner(HttpMethod.PUT, "/api/v1/invoicing/settings/documents",
                 Map.of("logoWatermark", true)), 200).path("logoWatermark").asBoolean()).isTrue();
@@ -392,15 +401,38 @@ class InvoiceTemplatesLinksFullContextTest extends FullContextIntegrationTest {
         MvcResult ticket = owner(HttpMethod.GET, "/api/v1/invoices/" + id + "/pdf?template=TICKET_CLASSIC", null);
         assertThat(ticket.getResponse().getStatus()).isEqualTo(200);
         assertThat(images(ticket.getResponse().getContentAsByteArray())).as("never on a ticket")
-                .isLessThanOrEqualTo(1);
+                .isEqualTo(images(ticketBefore));
+        byte[] noteAfter = owner(HttpMethod.GET, "/api/v1/credit-notes/" + note + "/pdf", null).getResponse()
+                .getContentAsByteArray();
+        assertThat(images(noteAfter)).as("credit note").isEqualTo(images(noteBefore) + pages(noteAfter));
 
         assertThat(call(employeeToken, HttpMethod.PUT, "/api/v1/invoicing/settings/documents",
                 Map.of("logoWatermark", false)).getResponse().getStatus()).isEqualTo(403);
+        // a member whose custom role holds INVOICE_MANAGE passes the permission check, then the owner rule
+        String manageToken = member("EMPLOYEE");
+        UUID manageUser = UUID.fromString(jwtTokenProvider.parseToken(manageToken).getSubject());
+        UUID role = UUID.randomUUID();
+        jdbc.update("INSERT INTO public.tenant_roles (id, tenant_id, name, base_role, permissions) VALUES (?, ?, "
+                + "'Facturation', 'EMPLOYEE', ARRAY['INVOICE_VIEW','INVOICE_MANAGE'])", role, tenantId);
+        jdbc.update("UPDATE public.user_tenant_memberships SET custom_role_id = ? WHERE tenant_id = ? AND user_id = ?",
+                role, tenantId, manageUser);
+        try {
+            JsonNode refused = error(call(manageToken, HttpMethod.PUT, "/api/v1/invoicing/settings/documents",
+                    Map.of("logoWatermark", false)), 403, "FORBIDDEN");
+            assertThat(refused.path("error").asText()).isEqualTo("Seul le propriétaire peut changer le logo en filigrane");
+            assertThat(data(call(manageToken, HttpMethod.PUT, "/api/v1/invoicing/settings/documents",
+                    Map.of("logoWatermark", true, "publicLinkDays", 40)), 200).path("publicLinkDays").asInt())
+                    .as("current value resent: accepted").isEqualTo(40);
+        } finally {
+            jdbc.update("UPDATE public.user_tenant_memberships SET custom_role_id = NULL WHERE tenant_id = ?",
+                    tenantId);
+            jdbc.update("DELETE FROM public.tenant_roles WHERE tenant_id = ?", tenantId);
+        }
         assertThat(data(call(viewerToken, HttpMethod.GET, "/api/v1/invoicing/settings/documents", null), 200)
                 .path("logoWatermark").asBoolean()).isTrue();
         assertThat(jdbc.queryForList("SELECT metadata::text FROM \"" + schema + "\".audit_log WHERE action = "
                 + "'INVOICE_DOCUMENT_SETTINGS_UPDATED'", String.class)).anySatisfy(m ->
-                assertThat(m).contains("logo en filigrane"));
+                assertThat(m).contains("logo en filigrane : oui"));
 
         Map<String, Object> clear = new LinkedHashMap<>();
         clear.put("logoWatermark", null);
@@ -408,6 +440,9 @@ class InvoiceTemplatesLinksFullContextTest extends FullContextIntegrationTest {
                 .path("logoWatermark").asBoolean()).isFalse();
         assertThat(images(owner(HttpMethod.GET, "/api/v1/invoices/" + id + "/pdf", null).getResponse()
                 .getContentAsByteArray())).isEqualTo(images(before));
+        assertThat(jdbc.queryForList("SELECT metadata::text FROM \"" + schema + "\".audit_log WHERE action = "
+                + "'INVOICE_DOCUMENT_SETTINGS_UPDATED'", String.class)).as("turning it off is audited too")
+                .anySatisfy(m -> assertThat(m).contains("logo en filigrane : non"));
     }
 
     private static int images(byte[] pdf) throws Exception {

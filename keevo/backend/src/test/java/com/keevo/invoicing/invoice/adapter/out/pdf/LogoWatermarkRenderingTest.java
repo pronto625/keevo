@@ -162,6 +162,39 @@ class LogoWatermarkRenderingTest {
                 .isEqualTo(images(CREDIT_NOTES.render(note, invoice, null, false)));
     }
 
+    @Test
+    @DisplayName("Moderne: the watermark is visible on the grey page (its sheet background never covers it)")
+    void modernVisible() throws IOException {
+        // a square logo: 120 mm tall, it reaches above and below the white table card of the short quote
+        BufferedImage square = new BufferedImage(400, 400, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = square.createGraphics();
+        g.setColor(new Color(15, 118, 110));
+        g.fillOval(0, 0, 400, 400);
+        g.dispose();
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ImageIO.write(square, "png", out);
+        Logo logo = new Logo(out.toByteArray(), "image/png");
+        Invoice invoice = quote();
+        BufferedImage off = page1(RENDERER.render(request(invoice, logo, InvoiceTemplate.MODERN, false)));
+        BufferedImage on = page1(RENDERER.render(request(invoice, logo, InvoiceTemplate.MODERN, true)));
+        // the centre band of the page (where the logo is drawn): the grey sheet shows it between the white cards
+        int w = off.getWidth();
+        int h = off.getHeight();
+        int differing = 0;
+        for (int y = (int) (h * 0.25); y < (int) (h * 0.75); y++) {
+            for (int x = (int) (w * 0.25); x < (int) (w * 0.75); x++) {
+                if (off.getRGB(x, y) != on.getRGB(x, y)) differing++;
+            }
+        }
+        assertThat(differing).as("pixels changed by the watermark in the centre area").isGreaterThan(100);
+    }
+
+    private static BufferedImage page1(byte[] pdf) throws IOException {
+        try (PDDocument doc = Loader.loadPDF(pdf)) {
+            return new org.apache.pdfbox.rendering.PDFRenderer(doc).renderImageWithDPI(0, 50, org.apache.pdfbox.rendering.ImageType.RGB);
+        }
+    }
+
     // ── samples ──────────────────────────────────────────────────────────────────────────────────────────
 
     private static RenderRequest request(Invoice invoice, Logo logo, InvoiceTemplate template, boolean watermark) {

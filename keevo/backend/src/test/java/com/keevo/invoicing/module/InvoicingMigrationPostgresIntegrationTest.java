@@ -144,6 +144,10 @@ class InvoicingMigrationPostgresIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT indexdef FROM pg_indexes WHERE schemaname = ? AND indexname = ?",
                 String.class, A, "idx_invoices_sync_keyset"))
                 .endsWith("invoices USING btree (updated_at, ((id)::text))");
+        // P10 V21 — the logo watermark of the document defaults: NOT NULL, false by default
+        assertThat(jdbc.queryForMap("SELECT is_nullable, column_default FROM information_schema.columns WHERE "
+                + "table_schema = ? AND table_name = 'invoicing_document_preferences' AND column_name = 'logo_watermark'",
+                A)).containsEntry("is_nullable", "NO").containsEntry("column_default", "false");
         assertThat(rows(A)).isZero();
         assertThat(tables(B)).as("other tenants untouched").isEmpty();
 

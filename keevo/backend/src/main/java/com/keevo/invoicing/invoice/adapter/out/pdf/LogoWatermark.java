@@ -1,5 +1,7 @@
 package com.keevo.invoicing.invoice.adapter.out.pdf;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import com.keevo.shared.capability.business.CompanyIdentity.Logo;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -14,11 +16,7 @@ import java.io.IOException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
-import java.util.Collections;
 import java.util.HexFormat;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.Optional;
 
 /**
  * P10 — the company logo as a pale watermark of the A4 documents. OpenHTMLtoPDF 1.1.22 has no CSS {@code opacity},
@@ -26,10 +24,11 @@ import java.util.Optional;
  * pixel's alpha multiplied by {@link #OPACITY}, re-encoded as a PNG (PDFBox keeps the alpha as a soft mask: the logo
  * is truly transparent over coloured areas).
  *
- * <p>Pure transformer with a content-addressed memo: the key is the SHA-256 of the logo bytes, so a new logo is a new
- * key (no invalidation needed); at most {@link #CACHE_SIZE} faded logos are kept (least recently used evicted).
- * An undecodable logo → {@code null} (the PDF is printed without watermark) and a warning
- * {@code INVOICE_PDF_WATERMARK_UNREADABLE}; the failure is remembered too, so it is logged once per logo.
+ * <p>Pure transformer with a content-addressed memo (Caffeine, atomic load per key): the key is the SHA-256 of the logo
+ * bytes, so a new logo is a new key (no invalidation needed); the memo is bounded by the size of the kept data URIs
+ * ({@link #CACHE_MAX_WEIGHT} characters). An undecodable logo → {@code null} (the PDF is printed without watermark) and a
+ * warning {@code INVOICE_PDF_WATERMARK_UNREADABLE}; only « not an image » is remembered (logged once per logo), never
+ * an unexpected error (retried at the next PDF).
  */
 public final class LogoWatermark {
 
@@ -39,20 +38,18 @@ public final class LogoWatermark {
     public static final String VARIABLE = "watermark";
     /** About 8 % opacity: visible on screen and on paper, never in the way of the text. */
     static final float OPACITY = 0.08f;
-    /** Longest side of the faded image (≈ 120 mm at 250 dpi: sharp enough, small PDF). */
-    static final int MAX_SIDE_PX = 1200;
-    static final int CACHE_SIZE = 32;
+    /** Longest side of the faded image (company logos are normalized to 600 px at most upstream). */
+    static final int MAX_SIDE_PX = 600;
+    /** Total length of the kept data URIs (≈ 8 MB). */
+    static final long CACHE_MAX_WEIGHT = 8L * 1024 * 1024;
 
-    /** Marker of an undecodable logo in the memo (a {@code null} value would mean « not computed yet »). */
+    /** Marker of an undecodable logo in the memo. */
     private static final String UNREADABLE = "";
 
-    private static final Map<String, String> CACHE = Collections.synchronizedMap(
-            new LinkedHashMap<>(CACHE_SIZE, 0.75f, true) {
-                @Override
-                protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
-                    return size() > CACHE_SIZE;
-                }
-            });
+    private static final Cache<String, String> CACHE = Caffeine.newBuilder()
+            .maximumWeight(CACHE_MAX_WEIGHT)
+            .weigher((String key, String uri) -> Math.max(1, uri.length()))
+            .build();
 
     private LogoWatermark() {
     }
@@ -62,22 +59,21 @@ public final class LogoWatermark {
         if (logo == null || logo.content() == null || logo.content().length == 0) {
             return null;
         }
-        String key = sha256(logo.content());
-        String cached = CACHE.get(key);
-        if (cached == null) {
-            cached = Optional.ofNullable(fade(logo.content())).orElse(UNREADABLE);
-            CACHE.put(key, cached);
-        }
-        return cached.isEmpty() ? null : cached;
+        byte[] content = logo.content();
+        String cached = CACHE.get(sha256(content), k -> fade(content));
+        return cached == null || cached.isEmpty() ? null : cached;
     }
 
-    /** Decode, shrink, fade, encode; {@code null} when the bytes are not an image ImageIO reads. */
+    /**
+     * Decode, shrink, fade, encode. {@link #UNREADABLE} when the bytes are not an image ImageIO reads (remembered);
+     * {@code null} on an unexpected error (not remembered).
+     */
     static String fade(byte[] content) {
         try {
             BufferedImage source = ImageIO.read(new ByteArrayInputStream(content));
             if (source == null || source.getWidth() <= 0 || source.getHeight() <= 0) {
                 log.warn("INVOICE_PDF_WATERMARK_UNREADABLE reason=undecodable");
-                return null;
+                return UNREADABLE;
             }
             BufferedImage faded = faded(source);
             ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -118,12 +114,19 @@ public final class LogoWatermark {
         return target;
     }
 
-    static int cacheSize() {
-        return CACHE.size();
+    static long cacheSize() {
+        CACHE.cleanUp();
+        return CACHE.estimatedSize();
+    }
+
+    static long cacheWeight() {
+        CACHE.cleanUp();
+        return CACHE.asMap().values().stream().mapToLong(v -> Math.max(1, v.length())).sum();
     }
 
     static void clearCache() {
-        CACHE.clear();
+        CACHE.invalidateAll();
+        CACHE.cleanUp();
     }
 
     private static String sha256(byte[] content) {
