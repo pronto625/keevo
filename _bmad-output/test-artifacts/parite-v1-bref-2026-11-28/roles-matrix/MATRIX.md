@@ -29,7 +29,7 @@ manquant) est supprimé en base.
 | Passage | Fichier | Résultat |
 |---------|---------|----------|
 | Avant P09 (backend `e529c261`) | `avant.txt` | 65 lignes KO : écritures fournisseur d'un employé acceptées (REST `POST/PATCH/DELETE`, synchro `CREATE/UPDATE/ARCHIVE_SUPPLIER`), `/sync/devices` listant les appareils de toute l'entreprise |
-| Après P09 (backend `2b59da7d`) | `apres.txt` | 358/358 OK |
+| Après P09 et revue (backend `59734afc`) | `apres.txt` | 358/358 OK |
 
 Corrections côté serveur (P09) :
 - `SupplierController` : `POST`, `PATCH`, `DELETE /suppliers` réservés à `OWNER` et `MANAGER` (403 `FORBIDDEN`) ; lectures inchangées.

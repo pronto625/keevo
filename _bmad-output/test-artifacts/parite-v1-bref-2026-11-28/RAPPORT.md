@@ -136,3 +136,34 @@ Les écarts ont été corrigés en 5 stories, dans `_bmad-output/planning-artifa
 - couleurs de Bref plus foncées en mode clair ;
 - format de référence `KEV-XXXXXX` imposé, alors que la V1 acceptait une référence libre ;
 - rattrapage des jours non clôturés par la clôture automatique.
+
+## P09 — Cloisonnement par rôle (30/11/2026)
+
+**Demande.** Chacun ne voit et ne fait que ce que son rôle permet, à l'écran et dans l'API.
+
+**Corrigé.**
+- **API** (`2b59da7d`, revue `59734afc`, ajouts seulement, compatible V1 2.0.1) :
+  - fournisseurs : création, modification et archivage réservés au propriétaire et au gérant, par l'API comme par la synchro ; la lecture ne change pas ;
+  - `/sync/devices` : un membre ne voit plus que ses propres appareils.
+- **App** (`6a1c2da`, revue `0c081cb` et `3b26e74`, versionCode 13) :
+  - chaque droit d'un rôle personnalisé ouvre exactement son écran, limité à la boutique du membre : Dépenses (voir, saisir, supprimer), Résultat, annulation d'une vente du jour, ventes de toute la boutique, équipe de sa boutique, prix d'achat ;
+  - les droits sont relus au retour au premier plan, au retour du réseau, après un refus du serveur et à l'ouverture d'un écran réservé. Une copie gardée d'une session précédente ne peut que retirer des droits ;
+  - 37 écrans réservés affichent « Accès réservé » quand on les ouvre par un lien direct sans le droit.
+
+**Vérifié.**
+- **Matrice API rejouable** (`roles-matrix/`) : 65 lignes KO avant ; **358/358 OK** après, rejouée après la revue. Elle couvre l'employée simple, un rôle personnalisé par droit, le rôle combiné, la gérante et le propriétaire.
+- **Redmi** (captures `screens/P09/`, index `P09.md`) :
+  - a, employée simple : ses modules V1 seulement, pas d'annulation, 18 liens directs refusés ;
+  - b, rôle ajouté pendant que l'app est ouverte : visible au retour au premier plan, sans attendre 10 minutes ;
+  - c, rôle retiré : tout disparaît, les ventes des collègues aussi (18 → 14) ;
+  - d, propriétaire : rien ne change ;
+  - après la revue : modification de boutique refusée, dépense ouverte avec une autre boutique dans le lien enregistrée dans Akwa, fiche de la gérante refusée au délégué.
+- **Tests** : 566 tests de l'app (547 avant P09), tsc et lint au même niveau qu'avant ; tests du backend verts, paquet par paquet.
+- **Revue** en 5 couches : 44 constats, dont 9 moyens et 9 bas corrigés. Le Redmi a montré un défaut de plus, corrigé : un formulaire vide pour un membre que le délégué ne gère pas. Rien n'est reporté.
+
+**Verdict.** Le cloisonnement est tenu des deux côtés. L'API refuse tout ce qui sort du rôle ou de la boutique, et l'app n'affiche plus d'écran ni de bouton que le serveur refuserait.
+
+**Points pour le propriétaire du produit.**
+- Un employé peut toujours créer, modifier et archiver un produit, et changer un prix dans sa boutique, comme en V1. Le propriétaire est prévenu. C'est à décider.
+- La gestion des fournisseurs suit le rôle (propriétaire et gérant), pas un droit qu'on peut attribuer : le serveur n'a pas de droit « fournisseurs ».
+- Le gérant ne voit plus que ses propres appareils dans `/sync/devices`. Les appareils de son équipe restent visibles depuis la fiche de chaque membre.

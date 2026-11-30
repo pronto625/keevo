@@ -225,3 +225,22 @@ stories:
     \ Profil and in Historique des synchronisations from one source. Verification: release APK (versionCode 7) on the Redmi\
     \ and the emulator, before/after/reference screenshots (screens/P08/, P08.md screen → conforme), functional\
     \ non-regression on the Redmi, submitted forms checked in the DB. No videos.\n"
+- id: P09
+  key: mp09-cloisonnement-roles
+  title: Cloisonnement par role (each member sees and does only what their role allows, screens and API)
+  description: "Product owner, 2026-11-30: everyone sees and does only what their role allows, on screens AND on the API.\
+    \ Audit 2026-11-30 (API probes + Redmi as employee Awa, tenant kv_6s0qob, store Akwa): API already refuses admin, audit,\
+    \ finance, expenses, exports, team, roles, profitability, leaderboard, movements and other stores' data to a plain\
+    \ employee. Gaps to fix: (1) app applies custom roles (19-14) only for PURCHASE_PRICE_VIEW, PRODUCT_MERGE,\
+    \ INVENTORY_SESSION_MANAGE; EXPENSE_VIEW/CREATE/DELETE, FINANCE_VIEW, SALE_CANCEL, TEAM_MANAGE, STORE_SALES_VIEW (full\
+    \ list GET /roles/permissions) must each open exactly their screen/action, limited to the member's store, nothing more\
+    \ (module items, invoice-detail cancel button, team screens); (2) permission freshness: /roles/me re-read on foreground,\
+    \ network return and server access-change signal, never grant a right from a stale persisted copy; (3) direct links\
+    \ (bref-point://...) to reserved pages (roles, audit, exports, user/<id>, expense, finance, profitability, leaderboard,\
+    \ stock-movements, advanced-reports, company-profile, plan, owner settings) refused cleanly in Bref style; (4) backend:\
+    \ supplier writes (REST and /sync/push) restricted to owner (+ manager if the rules say so), reads unchanged (V1 2.0.1);\
+    \ (5) backend: /sync/devices returns only the caller's own devices to a non-owner. Unchanged: employees may still\
+    \ create/edit/archive products and change prices of their store (V1 behaviour). Verification: replayable API matrix\
+    \ (plain employee, custom role carrying each right, manager), release APK versionCode 13 on the Redmi (screens/P09/):\
+    \ plain employee, test custom role on Akwa, role removal, owner non-regression; test data restored afterwards; RAPPORT.md\
+    \ section P09.\n"

@@ -370,7 +370,7 @@ OK  gérante                PATCH /employees/{id}/role (propriétaire seul)     
 OK  gérante                prix d'achat dans /products                                attendu visible → visible
 OK  gérante                GET /suppliers (lecture inchangée)                         attendu 200 → 200
 OK  gérante                PATCH /suppliers/{id} (même nom, permis)                   attendu 200 → 200
-OK  gérante                UPDATE_SUPPLIER (synchro, permis)                          attendu APPLIED → APPLIED LWW_SUPERSEDED
+OK  gérante                UPDATE_SUPPLIER (synchro, permis)                          attendu APPLIED → APPLIED None
 OK  gérante                GET /sync/devices = ses appareils                          attendu les siens → les siens
 OK  gérante                GET /roles                                                 attendu 403/404 → 403
 OK  gérante                GET /roles/permissions                                     attendu 403/404 → 403
