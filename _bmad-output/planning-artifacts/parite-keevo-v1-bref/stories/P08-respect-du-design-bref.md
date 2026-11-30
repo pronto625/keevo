@@ -17,6 +17,7 @@ deferred:
       Empty « Stock : » count for one product in the « Toutes les boutiques » product list after on-device stock writes.
     evidence: |-
       Seen once on the Redmi (Huile Mayor 1L) during the P08 pass; server 177, fresh emulator install shows 177. stockQuantity undefined reaches StockBadge. Routed to P05 (stock cache owner), settle by reading the catalog cache on the device.
+      Resolved 2026-11-30 under P05 (app b949802, e9be171): not a cache — the label wrapped and was clipped in a one-line pill (font 0.81).
     location: >-
       features/product/hooks/use-product-catalog.ts:94
     severity: medium (unverified)
@@ -84,6 +85,19 @@ Deviation inventory (mechanical scan of lines added since 00daac2: hand-made `Pr
 - Given `pnpm test`, `pnpm exec tsc --noEmit`, `pnpm lint`, then tests pass (contrast + design guard included) and no new tsc/lint error (baseline 42 / 5).
 
 ## Spec Change Log
+
+### 2026-11-30 — Follow-up: Bref dropdown menu on the 7 other screens
+- Trigger: Auto Run Result named risk (inline `DropdownSelect` checked on the audit screen only). Checked on the Redmi and emulator-5554 in Bref light, plus Bref dark and Keevo light: transfers, stock movements, leaderboard, profitability, report history, exports (online and phone/offline), and the audit screen again.
+- Found:
+  - Transfers (and every call site where the menu overflows its block above a list: stock movements, report history, profitability in a `FlatList` header): the menu was drawn on top and a tap on an option worked, but Android did not deliver the swipe to the menu, so the list behind scrolled instead. The stores after the 7th (Bonamoussadi, Bepanda, Magasin Logbaba, Boutique Akwa…) could not be reached.
+  - Leaderboard, profitability, exports ×2: the pill read « Toutes » (`insights.profit.allStores`) where every other selector, and Bref's Dashboard, say « Toutes les boutiques ».
+- Amended (app `8990a42`, `60488f6`, pushed):
+  - `components/ui/bref-kit.tsx` `DropdownSelect`: same Bref look (pill, chevron 13, rows `px-4 py-3`, selected `bg-surface-secondary` + Outfit_600, radius 12, border, cap 280). The menu is now drawn in a transparent `Modal` layer, placed under the pill measured on screen (the status-bar height is added: `measureInWindow` counts from below it). It scrolls everywhere, always sits above the content, opens above the pill when there is less than 160 px below (exports at the bottom of the screen), and closes on a tap outside or on back.
+  - `components/ui/dropdown-placement.ts`: pure placement rule, tested by `scripts/dropdown-placement.test.mjs` (4 tests).
+  - The 4 pills use `common.allShops` (« Toutes les boutiques »).
+- Verification: `pnpm test` 516/516, `tsc` 42, lint 5 (baselines). Release APK versionCode 9 on both devices. Screens `screens/P08/suivi-*` (`P08.md` « Suivi du 30/11 »).
+- KEEP: the inline-menu look of the reference (no bottom sheet; VC6).
+
 
 ## Review Triage Log
 
@@ -178,7 +192,7 @@ Status: done
 
 **Review.** 6 layers (blind, edge case, verification gap, intent alignment, FUS-NFR11, visual consistency vs the Bref reference). 61 rows: high 1 (patched), medium 21 (20 patched, 1 = the blocked-count intent row verified on device), low 31 (22 patched, 9 rejected with reasons), false 6, maybe-false 2 (1 rejected, 1 deferred → P05). Patched by verdict: high 1, medium 20, low 22. Rejected: BH6, BH8, BH9, BH13, BH17-part, EC8, EC11, VG3, VG4, IA1, IA2, IA6, IA7, VC16 (reasons in the triage log). Deferred: DEV1 (empty « Stock : » count after on-device stock writes, not caused by P08) → stories/P05 « Deferred items routed 2026-11-29 », mp05 back to in-progress.
 
-**Follow-up review recommended: true** — patched counts high 1, medium 20. Named risk: the inline DropdownSelect menu (absolute, z-index) was checked on the audit screen only; its layering above following content on the 7 other call sites (transfers, stock movements, leaderboard, profitability, report history, exports ×2) is unverified on device.
+**Follow-up review recommended: true** — patched counts high 1, medium 20. Named risk: the inline DropdownSelect menu (absolute, z-index) was checked on the audit screen only; its layering above following content on the 7 other call sites (transfers, stock movements, leaderboard, profitability, report history, exports ×2) is unverified on device. Settled 2026-11-30: see Spec Change Log « Follow-up: Bref dropdown menu » — menu scroll fixed, labels aligned, all 8 screens checked on both devices.
 
 **Verification.** `pnpm test` 504/504 (contrast P06 snapshot and design guard green); `pnpm exec tsc --noEmit` 42 errors (baseline); `pnpm lint` 5 problems (baseline). Release APK versionCode 7 installed on emulator-5554 and on the Redmi (in place). Screens: 30 before/after pairs + reference + Bref dark ×12 + Keevo light ×12 in `test-artifacts/parite-v1-bref-2026-11-28/screens/P08/` (`P08.md`: every screen « conforme oui »). Non-regression on the Redmi 15/15 OK with DB checks (sale online + change, offline sale → kill → online, Awa V1 login, theme switch, sale cancel, free reference product, stock entry + adjust, partial inventory, transfer + reception, day closure after midnight as Awa, audit list + detail, blocked operation, member edit, account deletion + cancel); forms on the emulator (category create/rename/deactivate, customer, shop, feedback, report hour, export with share) OK in DB.
 

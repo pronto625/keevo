@@ -55,11 +55,11 @@ new screens cannot drift again.
 - Form choice chips: `AppChip selected`.
 - Dropdown selector (Customers list: shop, sort; Dashboard: « Toutes les boutiques »), kit `DropdownSelect`: pill
   `bg-surface border border-border rounded-xl px-3 py-2.5`, leading Ionicon 15–16, label Outfit_500 `text-sm`,
-  `chevron-down` / `chevron-up` 13 toggling; opens an **inline menu** under the pill (`absolute top-full left-0 right-0
-  mt-1 bg-surface border border-border rounded-xl z-50 overflow-hidden`, height capped ~280 with scroll), rows
-  `px-4 py-3`, selected row `bg-surface-secondary` + Outfit_600, others Outfit_400; closes on select. Two selectors
-  side by side = two `flex: 1` pills in a row (gap 8). The block holding an open menu sits above the following blocks
-  (zIndex / elevation; `ListHeaderComponentStyle` in a list). Use it instead of a chip row when the options are many
+  `chevron-down` / `chevron-up` 13 toggling; opens an **inline menu** under the pill (pill width, 4 px below, `bg-surface border border-border
+  rounded-xl overflow-hidden`, height capped ~280 with scroll; drawn in a transparent `Modal` layer at the pill's
+  measured position so it scrolls and stays on top everywhere — above the pill near the bottom of the screen), rows
+  `px-4 py-3`, selected row `bg-surface-secondary` + Outfit_600, others Outfit_400; closes on select, on a tap outside or on back. Two
+  selectors side by side = two `flex: 1` pills in a row (gap 8). All-stores option label « Toutes les boutiques ». Use it instead of a chip row when the options are many
   (shops, employees, actions) and only one is chosen at a time.
 - Known original exception: the Day closure screen (00daac2) wraps its shop chips on several rows; keep it, do not copy
   it to new screens.

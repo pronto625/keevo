@@ -3,7 +3,8 @@ title: 'P05 — Corrections campagne telephone (phone campaign defects K01 to K3
 type: 'bugfix'
 created: '2026-11-29'
 status: 'done'
-baseline_revision: 'bda95e7ca008f8681842e0df9f7503f0915a30dd'
+baseline_revision: 'c94363e9f778b0c5b09b2314078142d40bb1d83b'
+previous_baseline_revision: 'bda95e7ca008f8681842e0df9f7503f0915a30dd'
 backend_baseline_revision: '144fa55806f4e3fea408986949f9c025398d2864'
 review_loop_iteration: 0
 followup_review_recommended: true
@@ -125,6 +126,25 @@ Backend (paths under `keevo/backend/src/main/java/com/keevo`):
 
 ## Spec Change Log
 
+### 2026-11-30 — Reopened for the item routed from P08 (empty « Stock : » count on the Redmi)
+- Trigger: « Deferred items routed 2026-11-29 » below (P08 device pass, DEV1). mp05 was set back to in-progress; this pass closes that single item. Baseline moved to `c94363e` (app); the K01–K30 work is unchanged.
+- Root cause (reproduced 2026-11-30 on the Redmi `JRPJDYVK69GYY9KZ`, then on emulator-5554 set to the Redmi display: `wm size 720x1600`, `wm density 320`, `font_scale 0.81`): the data is right. The accessibility text of the row is « Stock : 177 », the server says 177, and the pill is wide enough for « Stock : 177 », but Android draws « 177 » on a second line that the one-line-high pill clips. `features/product/components/stock-badge.tsx` renders its label in a hand-made pill `Text` with `lineHeight: 14` and no `numberOfLines`; with font scale 0.81 at density 2 the measured one-line width and the drawn layout disagree, so the label wraps at the space after « : ». Width-dependent: seen on « Stock : 177 », not on « Stock : 12 ». The cache theory (`patchCatalogCaches` writing `stockQuantity: undefined`) is ruled out: i18next would also leave the accessibility text empty.
+- Diagnostic build (not committed): same label in six variants on the emulator. Wrong: current (clipped), `textBreakStrategy="simple"` and `"balanced"` (wrap onto two lines). Right: `numberOfLines={1}`, no-break spaces, no `lineHeight`.
+- Amended (code only, no change to the intent contract):
+  - `features/product/components/stock-badge.tsx` -- render every state through the kit `StatusPill` (`@/components/ds`). It is already one line (`numberOfLines={1}`), radius 6, 7/2, Outfit_600 11, lineHeight 14. Pass the current colours explicitly as `bg` / `fg` (out: `colors.error + '1F'` / `colors.errorText`; low: `colors.warningSoft` / `colors.onWarningSoft`; untracked and quantity: `colors.surfaceVariant` / `colors.textSecondary`). The pill never wraps or clips, there is one pill implementation, and the colours stay the same (P06 snapshot stays green).
+  - Pure label rule `stockBadgeLabelKey` / `stockBadgeView(product)` (new, e.g. `features/product/utils/stock-badge-view.ts`): state → i18n key + count + colour role, used by `StockBadge`. Unit test (`scripts/stock-badge.test.mjs`, same harness as the other `scripts/*.test.mjs`): 177 / 12 / 0 / negative / low (threshold 0 → 5, custom threshold) / untracked give the right key, the count passed and the role; the count is never `undefined` for a tracked product.
+  - Guard (extend `scripts/design-guard.test.mjs`): `StockBadge` has no raw `<Text` and uses `StatusPill`; `StatusPill` and `TagPill` keep `numberOfLines={1}` on their label.
+  - Same-pattern check: scan the files changed since `00daac2` under `features/**` and `components/**` for hand-made one-line pills (a `<Text` with `lineHeight` inside a `View` with `alignSelf: 'flex-start'` + `borderRadius`, no `numberOfLines`). Move each one to `StatusPill` / `TagPill`, or add `numberOfLines={1}` where a kit pill does not fit. List them in this log.
+- Acceptance (this pass):
+  - Given the Redmi (font 0.81, density 2) or emulator-5554 at the Redmi display, when the product list « Toutes les boutiques » and a single store are opened, then every stock pill shows its full number (« Stock : 177 » for Huile Mayor 1L). Those numbers equal the database sums over active stores for several products, and the store rows for at least two stores.
+  - Given `pnpm test`, then the new stock-badge test, the design guard and the P06 contrast snapshot pass. `pnpm exec tsc --noEmit` stays at 42 errors and `pnpm lint` at 5 problems.
+- KEEP: data path untouched (`withStockTotals`, `stockTotalsByProduct`, `planStockPatch`, `inStore`); it was correct.
+- Done (app `b949802`, pushed; `versionCode 9`):
+  - `StockBadge` → `StatusPill` with the same colours; `features/product/utils/stock-badge-view.ts` (`stockBadgeView` on the same `stockStateOf` rule as the catalogue chips, count passed as is; `stockBadgeLabel(view, t)` builds the label); `scripts/stock-badge.test.mjs` (6 tests, label checked with a fake `t`); design guard +2 tests (StockBadge and MarginBadge on `StatusPill`; kit pills one line).
+  - Same-pattern scan (files changed since `00daac2`): 2 hand-made one-line pills found — `features/product/components/margin-badge.tsx` (→ `StatusPill`, colours passed as `bg` / `fg`; padding 8 → 7 of the kit) and `features/pos/screens/pos-screen.tsx` `StockTag` (font 10 / line height 13, kit pill does not fit → `numberOfLines={1}` on its three labels). Other hits were not one-line pills (auth back buttons `rounded-xl self-start` = `AppButton`, customer archive toggle already annotated `bref-design`, marketing chat bubble).
+  - Checks: `pnpm test` 511/511; `tsc` 42 errors, `pnpm lint` 5 problems (baseline, none in changed files).
+  - Device: Redmi « Toutes les boutiques » Huile Mayor 1L « Stock : 177 » in full (clip P05-27); emulator at the Redmi display (P05-28): all stores Huile 177; Ma Boutique Huile 178, Riz 211; Boutique Akwa Riz 30, Huile −1 → « Rupture », Bissap 12 — each equal to the database sum over active stores (`stock_levels` × `stores.is_active`). Index `videos/P05.md` (« 30/11 »).
+
 ### 2026-11-29 — Device replay (Verification standard), fixes outside the intent contract
 - Trigger: replay KOs R1–R9 (videos/P05.md, « Défauts trouvés au rejeu »).
 - Amended (code only, no change to the intent contract):
@@ -230,6 +250,38 @@ Two reviewers (edge cases + FUS-NFR11): app diff `c985c0b..caea7dd` and backend 
   - `[false]` BE: `closedAt` in UTC opens the wrong day — the app converts it to the local day; GET role list already present at class level (the triage row « roles re-added » is a no-op duplicate, harmless).
   - `[maybe-false]` BE: `LocalDateTime` read as UTC if the JDBC session zone is not UTC — settle by checking `hibernate.jdbc.time_zone` on prod; replay showed the right day; would be low.
 
+### 2026-11-30 — Review pass (reopened item, P08 DEV1)
+Layers: blind hunter, edge-case hunter, verification gap, intent alignment, FUS-NFR11 (5th). Diff `c94363e..b949802` (app); patches in `e9be171`.
+- verdicts: 27 findings — high 0, medium 2, low 14, false 9, maybe-false 2
+- findings:
+  - `[low]` `[reject]` NFR1 `stockBadgeLabelKey` dead code — duplicate of BH7, patched there.
+  - `[low]` `[reject]` NFR2 POS `StockTag` still a hand-made pill with its own sold-out / low rule — pre-existing POS rule (labels `pos.inStock` / `pos.available`, font 10 / lh 13 do not fit the kit pill); the wrap defect is fixed there with `numberOfLines={1}` as the spec allows; unifying the POS stock rule adds surface for no user-visible harm.
+  - `[false]` `[reject]` NFR3 role → colour written by hand instead of `tone` — intentional: the kit `error` tone is `dangerSoft`/`onDangerSoft`, the badge must keep its 00daac2/P06 colours (`error`+1F / `errorText`); switching would move Bref pixels.
+  - `[low]` `[reject]` IA1 item's prescribed cache read and patch-path test not done — the cause was settled another way: on the Redmi the accessibility text read « Stock : 177 » while the drawn pill showed « Stock : », reproduced on emulator-5554 at the Redmi display, and a diagnostic build showed the wrap (six variants, Spec Change Log); the data path is correct, so no patch-path fix exists to test.
+  - `[low]` `[reject]` IA2 the layout cause is checked only statically — the repo has no render harness (`node --test` only); the layout fix is verified on both devices (clips P05-27, P05-28, screens/P05) and locked by the design guard (`numberOfLines={1}` on the kit pills).
+  - `[medium]` `[patch]` IA3 / VG-other / BH4 / BH5 / EC4 coercion of a missing quantity to 0 shows a false « Rupture » and disagrees with the chips and counters (`stockStateOf` callers) — coercion removed; the badge passes the quantity as is (same as `stockStateOf` everywhere).
+  - `[false]` `[reject]` IA4 scope beyond the item (MarginBadge, POS StockTag) — the spec's 2026-11-30 change log asks for the same-pattern scan; both are the same wrap defect.
+  - `[medium]` `[patch]` VG1 label assembly and role → colour choice untested; a regression to `t(key)` without count passes every test — `stockBadgeLabel(view, t)` moved to the pure layer, test with a fake `t` asserts `product.stockQty:177`, `stockLow:5`, `stockOut:0`, `stockUntracked`.
+  - `[low]` `[patch]` VG-other2 normalisation should live in `stockStateOf` — moot after the coercion is removed (same rule everywhere).
+  - `[false]` `[reject]` EC1 POS `StockTag` « Stock : NaN » — `PosProduct.stock` comes from `pos-catalog-mapper.ts:42` (`storeStockQuantity` number or `stockQuantity ?? 0`), never NaN.
+  - `[low]` `[reject]` EC2 narrow POS tile at large font: `numberOfLines={1}` ellipsizes — previously the same label wrapped into a clipped line; an ellipsis is the lesser outcome and only at font scales far above the bench (K29 covers font changes); fixing needs auto-fit logic.
+  - `[low]` `[reject]` EC3 product detail row without `flexWrap` can shrink the stock pill — two short pills on a full-width row; not met at 0.81–1.3 scales on the Redmi; adding guards for a non-observed case.
+  - `[maybe-false]` `[reject]` EC4 Infinity / invalid server quantity shown as « Rupture » — moot after the coercion removal (IA3 patch).
+  - `[maybe-false]` `[reject]` EC5 K29: ellipsis at large font counts as clipping — would only be low (labels ≤ 14 characters); settle with a font-scale 1.3 pass on the POS grid; same answer as EC2.
+  - `[low]` `[reject]` BH1 kit `tone` ignored — duplicate of NFR3 (false).
+  - `[false]` `[reject]` BH2 error colours differ from the kit, `'1F'` suffix breaks on non-6-digit tokens — intentional colour preservation (NFR3); tokens are 6-digit hex and locked by the P06 snapshot test.
+  - `[low]` `[reject]` BH3 « jamais coupée » not guaranteed, pill without `flexShrink: 0` — same as EC2/EC3.
+  - `[false]` `[reject]` BH4 badge and rest disagree on missing quantities — duplicate of IA3 (patched).
+  - `[false]` `[reject]` BH5 « Rupture » for unknown data hides the cause — duplicate of IA3 (patched).
+  - `[low]` `[reject]` BH6 POS `StockTag` half migrated, `null` for missing stock — duplicate of NFR2; the `null` branch is pre-existing.
+  - `[low]` `[patch]` BH6b MarginBadge has no guard — design guard extended to `margin-badge.tsx`.
+  - `[low]` `[patch]` BH7 `stockBadgeLabelKey` dead code — deleted, the test uses `stockBadgeView(...).key`.
+  - `[low]` `[reject]` BH8 design-guard body slicing / regex fragile, no `ds` re-export check — every source file ends with a newline; a broken slice fails loudly; `@/components/ds` re-export is checked by tsc (the badges import from it).
+  - `[false]` `[reject]` BH9a no test for numeric strings / '' / Infinity — moot after the coercion removal; the type is `number`.
+  - `[false]` `[reject]` BH9b no render-level test of « Stock : 177 » — covered by the VG1 patch (pure label with a fake `t`).
+  - `[low]` `[reject]` BH9c `count: number | undefined` should be a union keyed on state — typing nicety, no harm named.
+  - `[false]` `[reject]` BH9d versionCode not bumped — `android/` is git-ignored; the build used for the devices has versionCode 9.
+
 ## Mobile (React Native — dépôt AI/bref)
 
 **Statut** : livré.
@@ -325,5 +377,23 @@ Status: done (2026-11-29).
 - D6.12–D6.14 (export > 5 000 lines);
 - A1.3, A1.9, C4.6/C4.7, accented search (as in the campaign).
 
+### 2026-11-30 — Reopened item (P08 DEV1, empty « Stock : »)
+
+Status: done (2026-11-30).
+
+**Summary.** Root cause found and reproduced: not a cache. On the Redmi (font 0.81, density 2) the stock pill's label « Stock : 177 » wrapped after « : » inside a hand-made pill one line high, so « 177 » was clipped (accessibility text still « Stock : 177 », server 177). Reproduced on emulator-5554 set to the Redmi display; a diagnostic build showed the wrap and which variants fix it. Fix: `StockBadge` renders through the kit `StatusPill` (one line), same colours; pure rule `stockBadgeView` + `stockBadgeLabel` (tested with a fake `t`); same defect fixed on `MarginBadge` (→ `StatusPill`) and the POS `StockTag` (`numberOfLines={1}`); design guard extended.
+
+**Commits (AI/bref `feat/parite-keevo-v1`, pushed).** `b949802` (fix), `e9be171` (review patches).
+
+**Files.** `features/product/components/stock-badge.tsx` (kit pill), `features/product/utils/stock-badge-view.ts` (new pure rule and label), `features/product/components/margin-badge.tsx` (kit pill), `features/pos/screens/pos-screen.tsx` (`StockTag` one line), `scripts/stock-badge.test.mjs` (new), `scripts/design-guard.test.mjs` (badges on `StatusPill`, kit pills one line).
+
+**Review.** 5 layers (blind, edge case, verification gap, intent alignment, FUS-NFR11): 27 rows — medium 2 (patched: label built in the pure layer and tested; no invented « Rupture » for a missing quantity), low 14 (2 patched: dead helper, margin guard; 12 rejected with reasons), false 9, maybe-false 2 (rejected as moot or low). Nothing deferred.
+
+**Follow-up review recommended: true** — two medium entries patched. Named risk: the Android wrap of short auto-width texts with a fixed `lineHeight` at font scale < 1 was fixed on pills only; other one-line labels with `lineHeight` and no `numberOfLines` (outside pills) were not scanned.
+
+**Verification.** `pnpm test` 516/516 (stock-badge, design guard, P06 contrast snapshot green); `tsc` 42 errors, `pnpm lint` 5 problems (baselines). Release APK `versionCode 9` (the implementation pass installed 9 on the Redmi, a release build cannot go back to 8 without uninstalling) installed in place on the Redmi and on emulator-5554. Redmi, product list, pill numbers equal to the database (sum over active stores / store row): all stores Huile 177, Riz 269, Allumettes 12, Savon noir 15, Lait concentré 12, Sucre 3, Biscuits Tango 4; Ma Boutique Huile 178, Riz 211, Savon noir 14, Lait 12, Tango 4, Allumettes and Sucre « Rupture » (no row); Boutique Akwa Huile −1 « Rupture », Riz 30, Savon noir 1, Sucre 2. Capture `screens/P08/suivi-redmi-stock-huile-177.png`, clips P05-27 / P05-28, screens/P05. Non-regression on the Redmi: online sale 1 550 CASH COMPLETED; offline sale 950 → app killed → online → sent once (75 sales, one 950); Awa V1 login by phone + password (username still null).
+
+**Residual risks.** See the named risk above. Margin pill side padding 8 → 7 (kit value).
+
 ### Deferred items routed 2026-11-29
-- [ ] [Deferred-from: P08 device pass, 2026-11-29] Product list « Toutes les boutiques » showed « Stock : » with no number for « Huile Mayor 1L » on the Redmi after a session of stock writes (entry, adjust, inventory, transfer), while the server and a fresh emulator install show « Stock : 177 » [features/product/hooks/use-product-catalog.ts:94 `patchCatalogCaches` spread / features/product/utils/stock-cache.ts `planStockPatch`] — `stockQuantity` reaches `StockBadge` undefined (i18next prints an empty count only for undefined); settle by reading the `['catalog','products']` cache on the device when it shows, find the patch that writes `stockQuantity: undefined`, add a pure test in scripts/stock-movements or a stock-cache test.
+- [x] [Deferred-from: P08 device pass, 2026-11-29] Product list « Toutes les boutiques » showed « Stock : » with no number for « Huile Mayor 1L » on the Redmi after a session of stock writes (entry, adjust, inventory, transfer), while the server and a fresh emulator install show « Stock : 177 » [features/product/hooks/use-product-catalog.ts:94 `patchCatalogCaches` spread / features/product/utils/stock-cache.ts `planStockPatch`] — `stockQuantity` reaches `StockBadge` undefined (i18next prints an empty count only for undefined); settle by reading the `['catalog','products']` cache on the device when it shows, find the patch that writes `stockQuantity: undefined`, add a pure test in scripts/stock-movements or a stock-cache test.
