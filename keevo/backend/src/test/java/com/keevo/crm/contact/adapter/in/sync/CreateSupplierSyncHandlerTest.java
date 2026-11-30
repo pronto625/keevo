@@ -140,6 +140,21 @@ class CreateSupplierSyncHandlerTest {
         verifyNoInteractions(supplierQuery, supplierCommand);
     }
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"EMPLOYEE", "VIEWER"})
+    void handle_replayOfAnAlreadyAppliedCreation_staysApplied_afterTheActorLostTheRight(String role) {
+        actAs(role);
+        var id = UUID.randomUUID();
+        when(supplierQuery.existsById(TENANT_ID, id)).thenReturn(true);
+        var op = new SyncOperation("op-p09-replay", "CREATE_SUPPLIER", null,
+                Map.of("id", id.toString(), "name", "Grossiste", "phone", "+237690000099"), Instant.now());
+
+        var result = handler.handle(op, ACTOR_ID, TENANT_ID);
+
+        assertThat(result.status()).isEqualTo(SyncOperationStatus.APPLIED);
+        verifyNoInteractions(supplierCommand);
+    }
+
     @Test
     void handle_createSupplier_invalidPhone_returnsRejected() {
         var supplierId = UUID.randomUUID();
@@ -178,7 +193,7 @@ class CreateSupplierSyncHandlerTest {
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.ValueSource(strings = {"EMPLOYEE", "VIEWER"})
-    void handle_storeMemberWithoutManagerRole_isRejectedForbidden_beforeAnyRead(String role) {
+    void handle_storeMemberWithoutManagerRole_isRejectedForbidden_beforeAnyWrite(String role) {
         actAs(role);
         var op = new SyncOperation("op-p09", "CREATE_SUPPLIER", null,
                 Map.of("id", UUID.randomUUID().toString(), "name", "Grossiste", "phone", "+237690000099"),
@@ -188,7 +203,7 @@ class CreateSupplierSyncHandlerTest {
 
         assertThat(result.status()).isEqualTo(SyncOperationStatus.REJECTED);
         assertThat(result.reason()).isEqualTo("FORBIDDEN");
-        verifyNoInteractions(supplierQuery, supplierCommand);
+        verifyNoInteractions(supplierCommand);
     }
 
     @Test

@@ -331,13 +331,11 @@ public class SyncController {
         // the raw list counted 18 « appareils actifs » for one phone. Only the devices
         // seen in the last ACTIVE_DEVICE_WINDOW are listed (and labelled so in the app).
         Instant since = Instant.now().minus(ACTIVE_DEVICE_WINDOW);
-        // P09: a member (manager, employee, viewer) only sees its own devices — filtered in SQL.
-        List<UserSyncState> scoped = CurrentActor.isOwner()
-                ? userSyncStateRepository.findAllByTenantId(tenantId)
-                : userSyncStateRepository.findAllByTenantIdAndUserId(tenantId, CurrentActor.actorId());
-        List<UserSyncState> devices = scoped.stream()
-                .filter(d -> lastSeen(d).isAfter(since))
-                .toList();
+        // P09: a member (manager, employee, viewer) only sees its own devices. Both filters (user, active window)
+        // are applied in SQL.
+        List<UserSyncState> devices = CurrentActor.isOwner()
+                ? userSyncStateRepository.findActiveByTenantId(tenantId, since)
+                : userSyncStateRepository.findActiveByTenantIdAndUserId(tenantId, CurrentActor.actorId(), since);
         List<Map<String, Object>> dtos = devices.stream().map(d -> Map.<String, Object>of(
                 "deviceId", d.deviceId(),
                 "userId", d.userId().toString(),
@@ -349,13 +347,6 @@ public class SyncController {
 
     /** J24: a device counts as active if seen (push, pull or update) within this window. */
     static final java.time.Duration ACTIVE_DEVICE_WINDOW = java.time.Duration.ofDays(30);
-
-    private static Instant lastSeen(UserSyncState d) {
-        Instant seen = d.updatedAt() != null ? d.updatedAt() : Instant.EPOCH;
-        if (d.lastPushAt() != null && d.lastPushAt().isAfter(seen)) seen = d.lastPushAt();
-        if (d.lastPullAt() != null && d.lastPullAt().isAfter(seen)) seen = d.lastPullAt();
-        return seen;
-    }
 
     private UUID extractActorId() {
         return (UUID) SecurityContextHolder.getContext().getAuthentication().getPrincipal();

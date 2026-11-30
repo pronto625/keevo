@@ -67,7 +67,6 @@ public class CreateSupplierSyncHandler extends AbstractSyncOperationHandler {
 
     @Override
     protected SyncOperationResult apply(SyncOperation operation, UUID actorId, String tenantId) {
-        SupplierWriteAccess.require(); // P09 — before the idempotency read
         Map<String, Object> p = operation.payload();
         UUID supplierId = UUID.fromString((String) p.get("id"));
 
@@ -76,6 +75,8 @@ public class CreateSupplierSyncHandler extends AbstractSyncOperationHandler {
             return new SyncOperationResult(operation.operationId(), SyncOperationStatus.APPLIED,
                     supplierId.toString(), null);
         }
+        // P09 — after the idempotency read (a replay of an already applied creation stays APPLIED), before any write.
+        SupplierWriteAccess.require();
 
         // Product associations, when provided, are linked by the crm right after the insert.
         @SuppressWarnings("unchecked")

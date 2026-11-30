@@ -61,14 +61,14 @@ public interface UserSyncStateRepository {
     boolean rememberPullVisibility(String deviceId, UUID userId, String visibility);
 
     /**
-     * Returns all device sync states for the given tenant.
-     * Story 5.5 — AC4.
+     * Device sync states of the tenant seen (push, pull or update) at or after {@code since}.
+     * Story 5.5 — AC4; J24: the active window is applied in SQL (no unbounded read).
      */
-    java.util.List<UserSyncState> findAllByTenantId(String tenantId);
+    java.util.List<UserSyncState> findActiveByTenantId(String tenantId, java.time.Instant since);
 
     /**
-     * P09 — the device sync states of one user in the tenant (a non-owner only sees its own devices).
+     * P09 — the active device sync states of one user in the tenant (a non-owner only sees its own devices).
      * One indexed query ({@code idx_user_sync_state_user}).
      */
-    java.util.List<UserSyncState> findAllByTenantIdAndUserId(String tenantId, UUID userId);
+    java.util.List<UserSyncState> findActiveByTenantIdAndUserId(String tenantId, UUID userId, java.time.Instant since);
 }

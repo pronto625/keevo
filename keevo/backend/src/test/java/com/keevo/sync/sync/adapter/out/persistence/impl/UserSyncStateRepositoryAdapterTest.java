@@ -88,44 +88,31 @@ class UserSyncStateRepositoryAdapterTest {
         verify(jdbcTemplate).update(contains("ON CONFLICT"), any(), any(), any());
     }
 
-    // ── findAllByTenantId ────────────────────────────────────────────────────
+    // ── active devices (J24 window in SQL, P09 user filter) ─────────────────
+
+    private static final Instant SINCE = Instant.parse("2026-11-01T00:00:00Z");
 
     @Test
-    void findAllByTenantId_returnsMatchingDevices() {
+    void findActiveByTenantId_appliesTheWindowInSql() {
         UserSyncState device1 = new UserSyncState(
                 "device-1", USER_ID, TENANT_ID, Instant.now(), null, Instant.now());
-        UserSyncState device2 = new UserSyncState(
-                "device-2", UUID.randomUUID(), TENANT_ID, Instant.now(), null, Instant.now());
+        when(jdbcTemplate.query(contains("GREATEST(COALESCE(updated_at"), any(RowMapper.class), eq(TENANT_ID),
+                eq(java.sql.Timestamp.from(SINCE)))).thenReturn(List.of(device1));
 
-        when(jdbcTemplate.query(contains("WHERE tenant_id"), any(RowMapper.class), eq(TENANT_ID)))
-                .thenReturn(List.of(device1, device2));
+        List<UserSyncState> result = adapter.findActiveByTenantId(TENANT_ID, SINCE);
 
-        List<UserSyncState> result = adapter.findAllByTenantId(TENANT_ID);
-
-        assertThat(result).hasSize(2);
-        assertThat(result.get(0).deviceId()).isEqualTo("device-1");
-        assertThat(result.get(1).deviceId()).isEqualTo("device-2");
+        assertThat(result).extracting(UserSyncState::deviceId).containsExactly("device-1");
+        verify(jdbcTemplate).query(contains("COALESCE(last_pull_at, 'epoch'::timestamptz)) >= ?"), any(RowMapper.class),
+                eq(TENANT_ID), eq(java.sql.Timestamp.from(SINCE)));
     }
 
     @Test
-    void findAllByTenantId_emptyWhenNoDevices() {
-        when(jdbcTemplate.query(contains("WHERE tenant_id"), any(RowMapper.class), eq("kv_empty")))
-                .thenReturn(List.of());
-
-        List<UserSyncState> result = adapter.findAllByTenantId("kv_empty");
-
-        assertThat(result).isEmpty();
-    }
-
-    // ── findAllByTenantIdAndUserId (P09) ─────────────────────────────────────
-
-    @Test
-    void findAllByTenantIdAndUserId_filtersInSqlByTenantAndUser() {
+    void findActiveByTenantIdAndUserId_filtersInSqlByTenantUserAndWindow() {
         UserSyncState own = new UserSyncState("device-own", USER_ID, TENANT_ID, Instant.now(), null, Instant.now());
-        when(jdbcTemplate.query(contains("WHERE tenant_id = ? AND user_id = ?"), any(RowMapper.class),
-                eq(TENANT_ID), eq(USER_ID))).thenReturn(List.of(own));
+        when(jdbcTemplate.query(contains("WHERE tenant_id = ? AND user_id = ? AND GREATEST("), any(RowMapper.class),
+                eq(TENANT_ID), eq(USER_ID), eq(java.sql.Timestamp.from(SINCE)))).thenReturn(List.of(own));
 
-        List<UserSyncState> result = adapter.findAllByTenantIdAndUserId(TENANT_ID, USER_ID);
+        List<UserSyncState> result = adapter.findActiveByTenantIdAndUserId(TENANT_ID, USER_ID, SINCE);
 
         assertThat(result).extracting(UserSyncState::deviceId).containsExactly("device-own");
     }

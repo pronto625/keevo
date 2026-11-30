@@ -82,25 +82,24 @@ class SyncControllerDevicesTest {
     }
 
     // J24 (device test): 18 « appareils actifs » for one phone — every account
-    // switch renews the device id. Only devices seen within 30 days count.
+    // switch renews the device id. Only devices seen within 30 days count: the window is applied in SQL.
     @Test
-    void getDevices_listsOnlyDevicesSeenInTheLast30Days() throws Exception {
+    void getDevices_asksTheRepositoryForTheLast30DaysOnly() throws Exception {
         mockJwt("OWNER");
-        Instant old = Instant.now().minus(java.time.Duration.ofDays(45));
-        var stale = new UserSyncState("device-old", actorId, "kv_abc123", old, old, old);
-        var recentPull = new UserSyncState("device-pull", actorId, "kv_abc123",
-                old, Instant.now().minus(java.time.Duration.ofDays(2)), old);
-        var current = new UserSyncState("device-now", actorId, "kv_abc123",
-                null, null, Instant.now());
-        when(userSyncStateRepository.findAllByTenantId("kv_abc123"))
-                .thenReturn(List.of(stale, recentPull, current));
+        var current = new UserSyncState("device-now", actorId, "kv_abc123", null, null, Instant.now());
+        var since = org.mockito.ArgumentCaptor.forClass(Instant.class);
+        when(userSyncStateRepository.findActiveByTenantId(eq("kv_abc123"), since.capture()))
+                .thenReturn(List.of(current));
 
         mockMvc.perform(get("/api/v1/sync/devices")
                         .header("Authorization", "Bearer fake-token"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.length()").value(2))
-                .andExpect(jsonPath("$.data[0].deviceId").value("device-pull"))
-                .andExpect(jsonPath("$.data[1].deviceId").value("device-now"));
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].deviceId").value("device-now"));
+
+        Instant expected = Instant.now().minus(java.time.Duration.ofDays(30));
+        org.assertj.core.api.Assertions.assertThat(since.getValue())
+                .isBetween(expected.minusSeconds(60), expected.plusSeconds(60));
     }
 
     @Test
@@ -109,7 +108,7 @@ class SyncControllerDevicesTest {
         var device = new UserSyncState(
                 "device-abc", actorId, "kv_abc123",
                 Instant.parse("2026-03-24T10:30:00Z"), null, Instant.now());
-        when(userSyncStateRepository.findAllByTenantId("kv_abc123"))
+        when(userSyncStateRepository.findActiveByTenantId(eq("kv_abc123"), any(Instant.class)))
                 .thenReturn(List.of(device));
 
         mockMvc.perform(get("/api/v1/sync/devices")
@@ -136,7 +135,8 @@ class SyncControllerDevicesTest {
     void getDevices_member_listsOnlyOwnDevices(String role) throws Exception {
         mockJwt(role);
         var own = new UserSyncState("device-own", actorId, "kv_abc123", null, null, Instant.now());
-        when(userSyncStateRepository.findAllByTenantIdAndUserId("kv_abc123", actorId)).thenReturn(List.of(own));
+        when(userSyncStateRepository.findActiveByTenantIdAndUserId(eq("kv_abc123"), eq(actorId), any(Instant.class)))
+                .thenReturn(List.of(own));
 
         mockMvc.perform(get("/api/v1/sync/devices")
                         .header("Authorization", "Bearer fake-token"))
@@ -145,7 +145,7 @@ class SyncControllerDevicesTest {
                 .andExpect(jsonPath("$.data[0].deviceId").value("device-own"))
                 .andExpect(jsonPath("$.data[0].userId").value(actorId.toString()));
 
-        org.mockito.Mockito.verify(userSyncStateRepository, org.mockito.Mockito.never()).findAllByTenantId(anyString());
+        org.mockito.Mockito.verify(userSyncStateRepository, org.mockito.Mockito.never()).findActiveByTenantId(anyString(), any());
     }
 
     @Test
@@ -153,7 +153,7 @@ class SyncControllerDevicesTest {
         mockJwt("OWNER");
         var mine = new UserSyncState("device-owner", actorId, "kv_abc123", null, null, Instant.now());
         var employee = new UserSyncState("device-emp", UUID.randomUUID(), "kv_abc123", null, null, Instant.now());
-        when(userSyncStateRepository.findAllByTenantId("kv_abc123")).thenReturn(List.of(mine, employee));
+        when(userSyncStateRepository.findActiveByTenantId(eq("kv_abc123"), any(Instant.class))).thenReturn(List.of(mine, employee));
 
         mockMvc.perform(get("/api/v1/sync/devices")
                         .header("Authorization", "Bearer fake-token"))
@@ -161,6 +161,6 @@ class SyncControllerDevicesTest {
                 .andExpect(jsonPath("$.data.length()").value(2));
 
         org.mockito.Mockito.verify(userSyncStateRepository, org.mockito.Mockito.never())
-                .findAllByTenantIdAndUserId(anyString(), any());
+                .findActiveByTenantIdAndUserId(anyString(), any(), any());
     }
 }

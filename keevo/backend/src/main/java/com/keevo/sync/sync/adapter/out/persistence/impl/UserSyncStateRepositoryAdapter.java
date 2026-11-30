@@ -51,16 +51,21 @@ public class UserSyncStateRepositoryAdapter implements UserSyncStateRepository {
                     + "  updated_at   = NOW() "
                     + OWNER_GUARD;
 
-    private static final String FIND_ALL_BY_TENANT =
-            "SELECT device_id, user_id, tenant_id, last_push_at, last_pull_at, updated_at, "
-                    + "last_scope_restricted, last_scope_store_id, last_scope_known, last_scope_client_stores, "
-                    + "last_scope_visibility FROM public.user_sync_state WHERE tenant_id = ? ORDER BY updated_at DESC";
+    /** J24: last seen = the latest of update, push and pull (nulls ignored), as the active-window rule. */
+    private static final String SEEN_SINCE =
+            " AND GREATEST(COALESCE(updated_at, 'epoch'::timestamptz), COALESCE(last_push_at, 'epoch'::timestamptz), "
+                    + "COALESCE(last_pull_at, 'epoch'::timestamptz)) >= ?";
 
-    private static final String FIND_ALL_BY_TENANT_AND_USER =
+    private static final String SELECT_STATE =
             "SELECT device_id, user_id, tenant_id, last_push_at, last_pull_at, updated_at, "
                     + "last_scope_restricted, last_scope_store_id, last_scope_known, last_scope_client_stores, "
-                    + "last_scope_visibility FROM public.user_sync_state WHERE tenant_id = ? AND user_id = ? "
-                    + "ORDER BY updated_at DESC";
+                    + "last_scope_visibility FROM public.user_sync_state ";
+
+    private static final String FIND_ACTIVE_BY_TENANT =
+            SELECT_STATE + "WHERE tenant_id = ?" + SEEN_SINCE + " ORDER BY updated_at DESC";
+
+    private static final String FIND_ACTIVE_BY_TENANT_AND_USER =
+            SELECT_STATE + "WHERE tenant_id = ? AND user_id = ?" + SEEN_SINCE + " ORDER BY updated_at DESC";
 
     private static final String REMEMBER_PULL_SCOPE =
             "UPDATE public.user_sync_state SET last_scope_restricted = ?, last_scope_store_id = ?, "
@@ -110,13 +115,13 @@ public class UserSyncStateRepositoryAdapter implements UserSyncStateRepository {
     }
 
     @Override
-    public List<UserSyncState> findAllByTenantId(String tenantId) {
-        return jdbcTemplate.query(FIND_ALL_BY_TENANT, rowMapper(), tenantId);
+    public List<UserSyncState> findActiveByTenantId(String tenantId, Instant since) {
+        return jdbcTemplate.query(FIND_ACTIVE_BY_TENANT, rowMapper(), tenantId, Timestamp.from(since));
     }
 
     @Override
-    public List<UserSyncState> findAllByTenantIdAndUserId(String tenantId, UUID userId) {
-        return jdbcTemplate.query(FIND_ALL_BY_TENANT_AND_USER, rowMapper(), tenantId, userId);
+    public List<UserSyncState> findActiveByTenantIdAndUserId(String tenantId, UUID userId, Instant since) {
+        return jdbcTemplate.query(FIND_ACTIVE_BY_TENANT_AND_USER, rowMapper(), tenantId, userId, Timestamp.from(since));
     }
 
     private RowMapper<UserSyncState> rowMapper() {

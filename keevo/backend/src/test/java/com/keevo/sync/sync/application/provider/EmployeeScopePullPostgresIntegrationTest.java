@@ -247,7 +247,7 @@ class EmployeeScopePullPostgresIntegrationTest extends PostgresIntegrationTest {
         assertThat(state.lastScopeRestricted()).isTrue();
         assertThat(state.lastScopeStoreId()).isEqualTo(storeB);
         // the tenant listing maps the same V37 columns
-        assertThat(userSyncStates.findAllByTenantId(SCHEMA)).filteredOn(s -> s.deviceId().equals(device))
+        assertThat(userSyncStates.findActiveByTenantId(SCHEMA, java.time.Instant.EPOCH)).filteredOn(s -> s.deviceId().equals(device))
                 .singleElement().satisfies(s -> {
                     assertThat(s.lastScopeKnown()).isTrue();
                     assertThat(s.lastScopeRestricted()).isTrue();
