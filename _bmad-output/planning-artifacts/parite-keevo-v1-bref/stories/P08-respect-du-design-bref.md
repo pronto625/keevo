@@ -3,7 +3,7 @@ title: 'P08 — Respect du design Bref (Bref design language on every screen add
 type: 'refactor'
 created: '2026-11-29'
 status: 'done'
-baseline_revision: 'e17ed232482832eae369fbeb14b2d2e01c0136f4'
+baseline_revision: '5ddec4db0ac127d2eac68de653a4a44ec8d4e615'
 original_revision: '00daac21cd08b22d77bd53fc965e59758421a5c4'
 review_loop_iteration: 0
 followup_review_recommended: false
@@ -84,6 +84,33 @@ Deviation inventory (mechanical scan of lines added since 00daac2: hand-made `Pr
 - Given the same build, when the functional non-regression set (online sale, offline sale → kill → online, Awa V1 login, theme switch, sale cancel, POS change, product with free reference, stock entry, inventory, transfer + reception, day closure, audit list/detail, blocked operation, member edit, account deletion then cancel) and every form whose fields changed are played on the Redmi (exports on the emulator), then each works as in P07 and the DB shows the expected rows.
 - Given `pnpm test`, `pnpm exec tsc --noEmit`, `pnpm lint`, then tests pass (contrast + design guard included) and no new tsc/lint error (baseline 42 / 5).
 
+### Follow-up 2026-11-30 — tutorial defects D1–D4 (done)
+
+Everything above this heading is done (commits up to `5ddec4d`) and must not be redone. Only the four items below are open. Source: `_bmad-output/tutoriels-bref/README.md` « Défauts vus pendant les tutoriels », screenshots in `_bmad-output/tutoriels-bref/defauts/`. Device checks, APK build and video re-filming are done by the orchestrator, not by the implementer.
+
+**Causes (verified against the running API, tenant `kv_6s0qob`, invoicing owner-disabled):**
+- D1 — `GET /roles` `builtIn[].permissions` lists every module's defaults (EMPLOYEE = `INVOICE_CREATE, SALE_CREATE, INVOICE_SEND, INVOICE_VIEW`), while `GET /roles/permissions` (catalogue) and the `POST/PUT /roles` validation (`CustomRoleService.permissions`, keevo/backend) only accept rights of the company's enabled modules (plus, on update, rights the role already holds). `features/governance/screens/roles-screen.tsx` pre-ticks `basePermissions(v)` (unfiltered builtIn codes) when a « Basé sur » chip is tapped (and in the empty-state CTA), so hidden invoicing rights are sent and the server answers 400 « Un des droits choisis n'est pas disponible pour votre entreprise. ». The FAB opens with `permissions: []`, so behaviour differs by entry point. Server is correct; no backend change.
+- D2 — `features/user/screens/user-detail-screen.tsx:368` passes `user.id` (= `EmployeeDto.userId`, account id, see `features/user/api/user.mapper.ts:73`) as `employeeId` to `features/user/components/custom-role-card.tsx`, which matches `m.id` (employee id) of `GET /employees` → never found → « Aucun », and `PUT /employees/{employeeId}/custom-role` is called with the account id (404 `EMPLOYEE_NOT_FOUND`).
+- D3 — `features/customer/screens/customer-list-screen.tsx` `ArchivedRow`: `AppButton` is always `w-full`; placed in `ListCard`'s `right` slot it takes most of the row, so the title is clipped (« Mme … ») and the phone wraps. Same construct in `features/product/screens/categories-screen.tsx` (« Réactiver »).
+- D4 — `components/ui/confirm-dialog.tsx` `ConfirmHost` always lays buttons in one row of `flex: 1` buttons with `numberOfLines={1}`: the 3-button blocked-operation dialog (« Annuler », « Exporter d'abord », « Continuer sans exporter ») and the 2-button confirmation (« Annuler », « Supprimer définitivement ») clip their labels.
+
+**Execution:**
+- [x] `features/governance/utils/role-rules.ts` (new, pure, no React) -- `grantableCodes(catalogue, baseRole)` → `Set<string> | null` (null = catalogue not loaded; VIEWER → read-only codes only); `presetPermissions(builtIn, baseRole, grantable)` → base role codes ∩ grantable (`[]` when grantable is null); `sendablePermissions(chosen, grantable, held)` → chosen codes kept only if grantable or already held by the edited role (server rule mirrored; chosen unchanged when grantable is null) -- D1 rule.
+- [x] `features/governance/screens/roles-screen.tsx` -- every way to open « Nouveau rôle » (FAB, empty-state CTA) and every « Basé sur » chip tap (also re-tapping the selected one) sets `permissions` to `presetPermissions(...)`; the save sends `sendablePermissions(draft.permissions, grantable, heldOfEditedRole)` (held = permissions of the role being edited, `[]` for a new one); « Droits (N) » counts what will be sent; built-in rows « N droits » count only grantable rights (Employé shows 1 here, not 4) -- a right of a module that is off is never pre-selected, counted or sent.
+- [x] `features/user/utils/member-lookup.ts` (new, pure) -- `memberOfAccount(members, userId)`: the member whose `userId` equals the account id, else whose `id` equals it (same tolerance as `findEmployee` in `features/user/api/user.api.ts`), else `undefined` -- D2 rule.
+- [x] `features/user/components/custom-role-card.tsx` + `features/user/screens/user-detail-screen.tsx` -- prop renamed `userId` (account id); the card reads `GET /employees` members with `id`, `userId`, `customRoleId`, `customRoleName`, finds the member with `memberOfAccount`, shows its `customRoleName` (« Aucun (droits du rôle de base) » only when it really has none), and calls `PUT /employees/{member.id}/custom-role` with the employee id; while the member is not resolved the card is not pressable (no request with a wrong id); after a change, invalidate as today so the card and the member's role refresh -- D2.
+- [x] `components/ui/bref-kit.tsx` -- add `RowAction` (kit, exported from `@/components/ds`): `AppButton size="sm"` (variant outline/danger, label, onPress, a11y passthrough) whose width is its label's (wrapper `flexShrink: 0`, the button not `w-full`), for the `right` slot of `ListCard`; use it in `ArchivedRow` (customer) and the categories « Réactiver » row, and in any other `right={…<AppButton…}` found in files changed since 00daac2; `ArchivedRow` meta (phone) on one line -- D3: full name visible (ellipsis only when it truly does not fit), phone on one line.
+- [x] `components/ui/confirm-layout.ts` (new, pure) + `components/ui/confirm-dialog.tsx` -- `confirmLayout(buttons)` → `'row'` when there are at most 2 buttons and every label has at most 12 characters, else `'stack'`; `ConfirmHost` keeps today's row (outline Cancel left, action right, 48 px, radius 14 — Bref pair) for `'row'`, and for `'stack'` draws full-width 48 px buttons one per line, actions in their given order then Cancel (outline) last, gap 10, labels on one line never clipped -- D4. No colour change.
+- [x] Tests (`node --test`, style of `scripts/*.test.mjs`): `scripts/role-rules.test.mjs` (re-tap « Employé » with invoicing off sends no `INVOICE_*`; VIEWER read-only; edit keeps held rights; catalogue not loaded), `scripts/member-lookup.test.mjs` (account id → member; employee id fallback; unknown → undefined; the real shapes of `/employees`), `scripts/confirm-layout.test.mjs` (the fr and en labels of the blocked-operation dialogs → stack; « Annuler » + « Supprimer » → row).
+- [x] `scripts/design-guard.test.mjs` -- extend: in `.tsx` files changed since 00daac2, an `<AppButton` written directly in a `right={…}` prop is flagged (use `RowAction`); `confirm-dialog.tsx` must lay out through `confirmLayout`; prove the new rule flags the pre-fix `ArchivedRow` text (detector test like the one-line rule).
+
+**Acceptance Criteria (follow-up):**
+- Given invoicing off and the owner on « Nouveau rôle », when he re-taps « Basé sur › Employé » (already selected), ticks « Annuler une vente du jour » and saves, then the role is created (201) with no invoicing right, and the built-in « Employé » row reads « 1 droit ».
+- Given a member with the custom role « Caissier principal », when the owner opens the member's detail, then the « Rôle personnalisé » card shows « Caissier principal »; when he picks another role or « Aucun » from the card, then the server stores it (`GET /employees` `customRoleName`) and the card shows it.
+- Given an archived customer « Mme Ekambi … » on « Afficher les archivés » at 360 dp, then the full name and the phone are each on one line and « Restaurer » is a compact button.
+- Given a blocked operation, when the owner taps « Supprimer » then « Continuer sans exporter », then every button label of both dialogs is fully readable (stacked full-width buttons), and short two-button confirmations keep the Bref side-by-side pair.
+- Given `pnpm test`, `pnpm exec tsc --noEmit`, `pnpm lint`, then all tests pass (521 + new; contrast and design guard green) with tsc 42 and lint 5 (baselines).
+
 ## Spec Change Log
 
 ### 2026-11-30 — Follow-up: Bref dropdown menu on the 7 other screens
@@ -105,6 +132,11 @@ Deviation inventory (mechanical scan of lines added since 00daac2: hand-made `Pr
   - One-line text sweep over every `.tsx` changed since 00daac2 (184 files): 36 pill/counter containers (37 labels) given `numberOfLines={1}`; no colour change. Design guard extended: in code added since 00daac2, the text of a pill (`borderRadius` + `paddingVertical` 0–4, or `rounded-…` + `py-0…1`) or of a fixed-height counter (`minWidth` + `height` ≤ 24) must carry `numberOfLines` (detector tested; proven to flag the unfixed screens).
 - KEEP: the Modal layer placed under the measured pill (scrolls everywhere, opens above at the bottom, closes on outside tap / back); the inline-menu look (VC6).
 
+
+### 2026-11-30 — Follow-up: tutorial defects D1–D4
+- Trigger: four defects seen while filming the user tutorials (`_bmad-output/tutoriels-bref/README.md`): D1 « Nouveau rôle » refused after re-tapping « Basé sur › Employé » (invoicing rights of the built-in preset sent while invoicing is off), D2 « Rôle personnalisé » card always « Aucun » (account id vs employee id), D3 archived customer name clipped by a full-width « Restaurer », D4 clipped buttons in the blocked-operation delete dialogs.
+- Amended (app `768ef8b`, review patches `0fdd480`, pushed): pure rules `role-rules.ts` (`grantableCodes`, `presetPermissions`, `sendablePermissions`, `draftPayload`, `applyPendingPreset`), `member-lookup.ts` (`memberOfAccount`), `confirm-layout.ts` (`confirmLayout`); kit `RowAction`; `ConfirmHost` stacks full-width buttons when there are more than 2 buttons or a label is longer than 12 characters; design guard: no `<AppButton` in a `right={…}` slot, `ConfirmHost` lays out through `confirmLayout`. No backend change: `/roles` built-ins list every module's defaults and the server rightly refuses rights of disabled modules; the app now filters.
+- KEEP: the Bref pair (outline Cancel left, action right) for short two-button confirmations; colours untouched.
 
 ## Review Triage Log
 
@@ -211,9 +243,49 @@ Layers: blind hunter (BH), edge-case hunter (EC), verification gap (VG), intent 
   - `[low]` `[patch]` N3 leftover `zIndex`/`elevation` — same as BH11a.
   - `[low]` `[reject]` N4 option arrays rebuilt inline — no effect, `DropdownSelect` is not memoised.
 
+### 2026-11-30 — Review pass (follow-up, tutorial defects D1–D4, app 768ef8b)
+Layers: blind hunter (BH), edge-case hunter (EC), verification gap (VG), intent alignment (IA), FUS-NFR11 (N). Diff 5ddec4d..768ef8b (42 kB).
+- verdicts: 33 findings — high 0, medium 4, low 18, false 7, maybe-false 4
+- findings:
+  - `[false]` `[reject]` BH1 re-tapping/switching the base chip on an edited role drops its held rights — the chip is not rendered for an existing role (`draft.id` → fixed « base » text); base is immutable on edit.
+  - `[low]` `[reject]` BH2 « Droits (N) » counts held rights of a switched-off module that have no checkbox — the count is what will be sent (the server keeps them); only reachable when a module is cut after the role got rights; showing them needs a new section.
+  - `[false]` `[reject]` BH3 held write right sent for a role whose base became VIEWER — base never changes on edit (UI + server BASE_ROLE_IMMUTABLE).
+  - `[low]` `[reject]` BH4 `grantableFor` rebuilt on every render — a few dozen codes, 4 Sets per render; memoisation adds hooks for no visible gain (same as N1).
+  - `[low]` `[patch]` BH5 card disabled with no retry when `GET /employees` fails — the card stays pressable on `members.isError` and a tap calls `refetch()` (0fdd480).
+  - `[maybe-false]` `[reject]` BH6 `minimumFontScale` is iOS-only, 12-character limit is a count not a width — Android still shrinks with `adjustsFontSizeToFit`; settled on the Redmi (font 0.81) and the emulator (font 1.0): every label of both blocked-operation dialogs readable (see Auto Run Result). Large-font case only would be low.
+  - `[false]` `[reject]` BH7 test cancel label may be `undefined` — `common.cancel` exists in fr and en `common.json` (« Annuler » / « Cancel »), the same key the blocked-operation dialogs use.
+  - `[low]` `[reject]` BH8 tests read source text, not behaviour — the rules are tested as pure functions; the repo has no component renderer; layouts were checked on devices.
+  - `[low]` `[reject]` BH9 `right={…}` guard misses untouched files, variables, other slot names — VG swept every tracked `.tsx` for `<AppButton` in `right=`/`trailing=`/`action=`/`end=`: none left; wider parsing is more machinery than the risk.
+  - `[low]` `[reject]` BH10 Exports « Réessayer » moves from `rounded-full` to `rounded-xl`, no spinner — `rounded-xl` is the reference's AppButton shape (the pill was a P01–P07 deviation); the button is disabled while running, as before.
+  - `[maybe-false]` `[reject]` BH11 `RowAction` width relies on `className` dropping `w-full` — settled on device: « Restaurer » and « Réactiver » take their label's width, full name and phone on one line (screens in the Auto Run Result).
+  - `[medium]` `[patch]` EC1 « Nouveau rôle » opened before the catalogue loads gets an empty preset never re-applied — `presetPending` + pure `applyPendingPreset` applied once both lists arrive, cleared on first tick (0fdd480, tested).
+  - `[medium]` `[patch]` EC2 same with `roles.data` not loaded — same fix as EC1.
+  - `[low]` `[reject]` EC3 held right of a switched-off module cannot be unticked — same as BH2.
+  - `[false]` `[reject]` EC4 catalogue error → draft sent unfiltered → D1 again — with no catalogue the preset is `[]` and no right is shown to tick, so only `[]` (new role) or the role's own held rights (edit, accepted by the server) can be sent.
+  - `[maybe-false]` `[reject]` EC5 large Android font scale clips a ≤ 12-character label in the pair — `adjustsFontSizeToFit` shrinks on Android; only at a large system font, would be low.
+  - `[low]` `[reject]` EC6 two `cancel` buttons — no call site passes two; pre-existing behaviour.
+  - `[low]` `[reject]` EC7 duplicate keys when two actions share a label — no call site does; pre-existing.
+  - `[low]` `[patch]` EC8 `RowAction` disabled not announced — `accessibilityState.disabled` follows `isDisabled` (0fdd480).
+  - `[low]` `[reject]` EC9 braces inside strings confuse the guard's depth counter — none in the scanned slots; a parser would be heavy.
+  - `[low]` `[reject]` EC10 right-slot rule scans whole touched files, not added lines — stricter on purpose; no old occurrence remains.
+  - `[low]` `[patch]` EC11 card « Indisponible » with no retry — same fix as BH5.
+  - `[medium]` `[patch]` VG1 the held-rights lookup lives inline in the screen and no test runs it (a break would silently strip held rights on rename) — moved to pure `draftPayload(draft, catalogue, roles)`; test: editing r1 holding `INVOICE_CREATE` (invoicing off) still sends it, a new draft does not (0fdd480).
+  - `[medium]` `[patch]` IA1 re-tapping the selected « Basé sur » chip still wipes the owner's manual ticks (reported trigger) — a tap on the selected value does nothing (0fdd480).
+  - `[false]` `[reject]` IA2 « never sent » broken when the catalogue is not loaded or for held rights — see EC4; held rights are the role's own state, accepted by the server (`CustomRoleService.permissions`), not pre-selected by the app.
+  - `[maybe-false]` `[reject]` IA3 change-role action from the card only checked by source text — settled on the Redmi: role assigned and changed from the card, `GET /employees` and DB agree (Auto Run Result).
+  - `[false]` `[reject]` IA4 the « + » button now pre-selects base rights (beyond the ask) — required by the spec (every entry point same preset); the old empty start was the inconsistency behind D1.
+  - `[false]` `[reject]` IA5 shared `ConfirmHost` change affects every dialog — intended (owner: stack when labels are long); short pairs keep the identical Bref row.
+  - `[low]` `[reject]` IA6 no end-to-end evidence in the diff — device checks done after the build (Auto Run Result).
+  - `[low]` `[reject]` N1 Sets rebuilt per render — same as BH4.
+  - `[low]` `[reject]` N2 `draft.permissions.includes` in the checkbox loop O(P·D) — pre-existing, P and D are tiny.
+  - `[low]` `[reject]` N3 the card fetches `/employees` again under its own key — pre-existing (19-14 card), bounded team size; sharing the key changes the detail screen's data flow.
+  - `[low]` `[reject]` N4 guard computes line numbers by re-splitting — test-only, negligible.
+
 ## Design Notes
 
 Pattern: **design-system extraction** — Bref's look lived in repeated inline styles; P08 promotes them to small presentational components (props in, no data access) so every screen shares one implementation (Single Source of Truth, composition over per-screen styling). Screens keep their containers/hooks; only JSX/style changes. Cost: rendering only; no new query, effect or subscription; `FilterChips` keeps a horizontal `ScrollView` (O(n) chips, n ≤ shops count); the warehouse check is one `Array.some` over the already observed local shops (no extra query); the blocked-flash hooks into the existing outbox transition (O(1) per transition).
+
+Follow-up D1–D4 (2026-11-30): **pure rules + thin views** — `role-rules.ts`, `member-lookup.ts`, `confirm-layout.ts` are side-effect-free functions the screens call (testable with `node --test`, one source for the rule); `RowAction` is a kit primitive (composition). Cost: `grantableCodes` builds one `Set` from the already-fetched catalogue (O(c)), the filters are O(p) set lookups; `memberOfAccount` is one O(n) `find` over the team list the card already fetches (no new request, no per-row request); `confirmLayout` O(buttons). No new query, effect or subscription.
 
 ## Verification
 
@@ -258,3 +330,18 @@ Status: done
 
 **Residual risks.** Pills not reachable on the bench (remaining-amount button, instalment / client-portal status, coming soon, locked module gate and locked « by store » tag, new invoice) were changed the same mechanical way and are covered by the guard only.
 
+### 2026-11-30 — Follow-up: tutorial defects D1–D4 (review pass and device checks)
+
+**Summary.** D1: a right of a disabled module is never pre-ticked, counted or sent; every entry point of « Nouveau rôle » starts from the same filtered preset (also when opened before the lists load); re-tapping the selected base chip does nothing; an edited role keeps the rights it already holds. D2: the card finds the member by account id and assigns through the employee id. D3: `RowAction` (label-width button) for list-card right slots (customers archived, categories, exports). D4: stacked full-width confirmation buttons for long labels.
+
+**Commits (AI/bref `feat/parite-keevo-v1`, pushed to origin).** `768ef8b` (D1–D4 + tests + guard), `0fdd480` (review patches).
+
+**Files.** features/governance/utils/role-rules.ts (new), features/governance/screens/roles-screen.tsx; features/user/utils/member-lookup.ts (new), features/user/components/custom-role-card.tsx, features/user/screens/user-detail-screen.tsx; components/ui/bref-kit.tsx (`RowAction`), components/ds/index.ts; components/ui/confirm-layout.ts (new), components/ui/confirm-dialog.tsx; features/customer/screens/customer-list-screen.tsx, features/product/screens/categories-screen.tsx, features/insights/screens/exports-screen.tsx; i18n fr/en `user.customRole.unavailable`; scripts/role-rules.test.mjs, member-lookup.test.mjs, confirm-layout.test.mjs (new), design-guard.test.mjs.
+
+**Review.** 5 layers, 33 rows: high 0, medium 4 (all patched: EC1, EC2, VG1, IA1), low 18 (3 patched: BH5, EC8, EC11; 15 rejected with reasons), false 7, maybe-false 4 (settled on device: BH6, BH11, IA3; EC5 rejected). Nothing deferred. Patched by verdict: medium 4, low 3.
+
+**Follow-up review recommended: false** — follow-up pass, no high patched.
+
+**Verification.** `pnpm test` 543/543 (521 + 22; contrast and design guard green); `pnpm exec tsc --noEmit` 42 (baseline); `pnpm lint` 5 problems (baseline). Release APK versionCode 11 installed in place on the Redmi and on emulator-5554. Redmi (Bref light, font 0.81): D1 built-in « Employé · 1 droit », « Vendeur matin » created after re-tapping Employé → DB `{SALE_CANCEL,SALE_CREATE}`; D2 Junior Abena's card « Caissier principal », changed from the card → card and DB « Vendeur matin » (then restored); D3 archived « Béatrice Nkoulou » name and phone on one line, compact « Restaurer ». Emulator: D4 both dialogs stacked and fully readable; « Rattacher » produced (offline sale in a store deleted server-side → « Boutique introuvable ») and re-sent to Ma Boutique (DB). Screens `test-artifacts/parite-v1-bref-2026-11-28/screens/P08/defauts-*` (`P08.md` « Défauts des tutoriels D1 à D4 »). Tutorial clips re-filmed on the emulator (Keevo light): 08 (1:08), 09 (2:08), 33 (1:10, with « Rattacher »), 34 (2:19).
+
+**Residual risks.** The 12-character row limit is a character count: at a very large system font a short label may shrink (Android `adjustsFontSizeToFit`). Custom role rows still count held rights of a disabled module (« Caissier soir · 4 droit(s) »), which is what the server stores. The emulator keeps a local ghost of the temporary store « Boutique Yassa » (deleted server-side for the « Rattacher » take).
