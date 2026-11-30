@@ -197,7 +197,7 @@ public class InvoicePdfRenderer implements InvoiceDocumentRenderer {
         v.put("stampDetail", invoice.status() == InvoiceStatus.CANCELLED && reason != null
                 ? "Motif : " + reason : null);
         v.put("paymentMethod", invoice.status() == InvoiceStatus.PAID && invoice.paymentMethod() != null
-                ? "Mode de paiement : " + text(invoice.paymentMethod()) : null);
+                ? "Mode de paiement : " + BrefLayoutView.methodLabel(invoice.paymentMethod()) : null);
         v.put("stampClass", invoice.isQuote() && invoice.status() == InvoiceStatus.DRAFT ? "stamp"
                 : switch (invoice.status()) {
                     case PAID -> "stamp paid";

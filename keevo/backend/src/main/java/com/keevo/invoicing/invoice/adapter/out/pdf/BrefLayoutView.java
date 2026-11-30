@@ -134,7 +134,7 @@ final class BrefLayoutView {
         boolean showDue = !quote && invoice.status() == InvoiceStatus.ISSUED && remaining > 0;
         v.put("highlightLabel", showDue ? "Reste à payer" : "Total");
         v.put("highlightAmount", PdfFormats.xaf(showDue ? remaining : t.totalTtc()));
-        v.put("paymentMethod", invoice.status() == InvoiceStatus.PAID ? text(invoice.paymentMethod()) : null);
+        v.put("paymentMethod", invoice.status() == InvoiceStatus.PAID ? methodLabel(invoice.paymentMethod()) : null);
 
         // signatures
         v.put("clientSignature", r.clientSignature());
@@ -227,6 +227,26 @@ final class BrefLayoutView {
         return rows;
     }
 
+    /**
+     * P10 review — the French label of a payment method: the app sends codes ({@code mobile_money}, {@code CASH}…),
+     * never printed raw on a document; free text typed by the seller (« MTN MoMo ») is printed as typed.
+     */
+    static String methodLabel(String method) {
+        String typed = text(method);
+        if (typed == null) {
+            return null;
+        }
+        return switch (typed.toLowerCase(java.util.Locale.ROOT).replace('-', '_').replace(' ', '_')) {
+            case "cash", "especes", "espèces" -> "Espèces";
+            case "mobile_money", "momo" -> "Mobile Money";
+            case "bank_transfer", "transfer", "virement" -> "Virement bancaire";
+            case "card", "carte" -> "Carte bancaire";
+            case "cheque", "check", "chèque" -> "Chèque";
+            case "other", "autre" -> "Autre";
+            default -> typed;
+        };
+    }
+
     /** « Échéance 15/12/2026 (payée) » for an instalment, « Versement du 02/11/2026 » for a payment received. */
     static Row paymentRow(InvoicePayment p) {
         String label;
@@ -235,7 +255,7 @@ final class BrefLayoutView {
         } else {
             label = "Versement du " + PdfFormats.date(p.paidAt());
         }
-        String method = text(p.method());
+        String method = methodLabel(p.method());
         if (method != null && p.isPaid()) {
             label = label + " — " + method;
         }
