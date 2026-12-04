@@ -427,6 +427,17 @@ class Corrections2219FullContextTest extends FullContextIntegrationTest {
                 Long.class, late);
         assertThat(stats.path("totalPending").asLong()).isEqualTo(ttcFirst - 1000 + ttcLate);
         assertThat(stats.path("totalAmount").asLong()).isEqualTo(ttcFirst + ttcLate);
+        assertThat(stats.path("uniqueCustomers").asLong()).isEqualTo(1);
+
+        // test E2E du 04/12/2026 — the walk-in client of a till sale (« Client comptoir », no CRM client, no phone) is
+        // not a customer: still one customer
+        UUID counter = draft(o, 500, null);
+        jdbc.update("UPDATE \"" + o.schema() + "\".invoices SET client_name = 'Client comptoir', client_phone = NULL, "
+                + "client_id = NULL WHERE id = ?", counter);
+        json(call(o.token(), HttpMethod.POST, "/api/v1/invoices/" + counter + "/issue", null), 200);
+        JsonNode after = json(call(o.token(), HttpMethod.GET, "/api/v1/invoices/stats", null), 200).path("data");
+        assertThat(after.path("count").asLong()).isEqualTo(3);
+        assertThat(after.path("uniqueCustomers").asLong()).isEqualTo(1);
     }
 
     @Test

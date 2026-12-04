@@ -1,5 +1,6 @@
 package com.keevo.invoicing.invoice.adapter.out.persistence;
 
+import com.keevo.invoicing.invoice.application.usecase.SaleInvoiceMapper;
 import com.keevo.invoicing.invoice.domain.model.ClientInfo;
 import com.keevo.invoicing.invoice.domain.model.DocumentScope;
 import com.keevo.invoicing.invoice.domain.model.Invoice;
@@ -404,9 +405,14 @@ public class JdbcInvoiceRepository implements InvoiceRepository {
                 + "AND p.paid_at IS NOT NULL), 0) AS paid FROM " + table + " inv" + w.sql() + extra + ") s GROUP BY state",
                 (rs, i) -> new Bucket(rs.getString("state"), rs.getLong("n"), rs.getLong("amount"),
                         rs.getLong("credited"), rs.getLong("due")), args.toArray());
+        // the walk-in client of a till sale without a client (« Client comptoir ») is nobody: never counted (test E2E du
+        // 04/12/2026 — « 2 clients » in the report for one real client)
+        List<Object> customerArgs = new ArrayList<>(args);
+        customerArgs.add(SaleInvoiceMapper.COUNTER_CLIENT);
         Long customers = jdbc.queryForObject("SELECT COUNT(DISTINCT COALESCE(NULLIF(client_phone, ''), "
                 + "NULLIF(lower(client_name), ''))) FROM " + table + w.sql() + extra
-                + " AND status <> 'CANCELLED'", Long.class, args.toArray());
+                + " AND status <> 'CANCELLED' AND NOT (client_id IS NULL AND COALESCE(client_phone, '') = '' "
+                + "AND client_name = ?)", Long.class, customerArgs.toArray());
         // money already received on invoices that are not fully paid yet (deposit, paid instalments)
         Long received = jdbc.queryForObject("SELECT COALESCE(SUM(p.amount), 0) FROM " + payments + " p WHERE p.paid_at IS NOT NULL "
                 + "AND p.invoice_id IN (SELECT id FROM " + table + w.sql() + extra + " AND status <> 'CANCELLED' AND "
