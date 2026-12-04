@@ -2,7 +2,8 @@
 # Synchro V1 → refonte en AJOUT SEUL, toutes les 5 min (minuteur systemd keevo2-sync.timer).
 # Copie déployée sur oracle dans ~/keevo-v2/scripts/ (source : ops/keevo-v2/ du dépôt).
 #
-#   1. pg_dump de la prod V1 (keevo_postgres, lecture seule) → base tampon keevo_v1_stage (dans keevo2_postgres) ;
+#   1. pg_dump de la prod V1 (keevo_postgres, lecture seule) → base tampon keevo_v1_stage (dans keevo2_postgres),
+#      réduite au pilote kv_11b5zm et au super-admin +237690399011 (scope-pilote.sql) ;
 #   2. photographie des lignes et colonnes venues de la V1 (sync-snapshot-v1.sql) ;
 #   3. mise au schéma de la refonte de la base tampon par l'API elle-même, dans un conteneur jetable sans aucun envoi
 #      ni tâche planifiée, jamais exposé (keevo2_stage_migrator) ;
@@ -46,6 +47,9 @@ echo "=== $(date -Is) synchro V1 → refonte ($TARGET_DB, ajout seul)"
 "${PSQL[@]}" -d postgres -c "DROP DATABASE IF EXISTS ${STAGE} WITH (FORCE)" -c "CREATE DATABASE ${STAGE} OWNER keevo"
 docker exec keevo_postgres pg_dump -U "${SRC_USER}" -d "${SRC_DB}" -Fc --no-owner --no-privileges \
   | docker exec -i keevo2_postgres pg_restore -U keevo -d ${STAGE} --no-owner --no-privileges --exit-on-error
+
+# 1b. périmètre : le pilote et le super-admin retenu seulement (scope-pilote.sql)
+"${PSQL[@]}" -d ${STAGE} -At < scripts/scope-pilote.sql | sed 's/^/copie V1 filtrée : /'
 
 # 2. ce qui vient de la V1
 "${PSQL[@]}" -d ${STAGE} -At < scripts/sync-snapshot-v1.sql | sed 's/^/lignes V1 : /'
