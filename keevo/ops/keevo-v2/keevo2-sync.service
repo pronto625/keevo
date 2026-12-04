@@ -1,0 +1,9 @@
+[Unit]
+Description=Keevo — synchro V1 → refonte (ajout seul), jusqu'au lundi 07/12/2026 00 h (Cameroun)
+After=docker.service
+
+[Service]
+Type=oneshot
+User=ubuntu
+ExecStart=/home/ubuntu/keevo-v2/scripts/sync-incremental.sh
+TimeoutStartSec=900
