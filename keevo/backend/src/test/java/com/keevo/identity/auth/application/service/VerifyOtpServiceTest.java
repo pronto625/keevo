@@ -274,6 +274,25 @@ class VerifyOtpServiceTest {
     }
 
     @Test
+    @DisplayName("SUPER_ADMIN on the super-admin-identifiers list signs in by code; another phone of the list does not help")
+    void superAdminAllowListed() {
+        MutableTestClock clock = new MutableTestClock(NOW);
+        VerifyOtpService allowing = new VerifyOtpService(
+                new OtpSettings("237", "review@brefpoint.test", "246810", " +237699001122 , boss@ex.com "),
+                new OtpRateLimiter(clock, 3, 5, 10, 30), repo, users, encoder, jwt, clock);
+        User admin = new User(UUID.randomUUID(), PHONE, "pwd-hash", Role.SUPER_ADMIN, true, NOW, 0, null,
+                null, null, null, null, null, null);
+        when(users.findByPhoneNumber(PHONE)).thenReturn(Optional.of(admin));
+
+        assertThat(allowing.verify(new VerifyOtpCommand(PHONE, "123456")).loginToken()).isEqualTo("login-token");
+
+        User other = new User(UUID.randomUUID(), "+237699003344", "pwd-hash", Role.SUPER_ADMIN, true, NOW, 0, null,
+                null, null, null, null, null, null);
+        when(users.findByPhoneNumber("+237699003344")).thenReturn(Optional.of(other));
+        assertCode(() -> allowing.verify(new VerifyOtpCommand("+237699003344", "123456")), ErrorCode.OTP_INVALID);
+    }
+
+    @Test
     @DisplayName("SUPER_ADMIN refused on the review path and after an insert conflict too")
     void superAdminRefusedReviewAndConflict() {
         User admin = new User(UUID.randomUUID(), null, "pwd-hash", Role.SUPER_ADMIN, true, NOW, 0, null,

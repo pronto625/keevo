@@ -162,6 +162,8 @@ keevo:
       verify-per-ip-per-hour: 30
       review-identifier: ${KEEVO_OTP_REVIEW_IDENTIFIER:}
       review-code: ${KEEVO_OTP_REVIEW_CODE:}
+      # Phones / e-mails whose SUPER_ADMIN account may sign in with a code (comma list, empty = nobody)
+      super-admin-identifiers: ${KEEVO_OTP_SUPER_ADMIN_IDENTIFIERS:}
     # Story 19.3 — Google / Apple sign-in: ID tokens verified locally against the provider's published keys. Accepted
     # audiences are comma lists (both the Keevo and com.brefpoint.app apps); an empty list disables that provider.
     social:

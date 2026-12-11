@@ -119,7 +119,7 @@ public class VerifyOtpService implements VerifyOtpUseCase {
 
     private LoginSessionResult openSession(OtpIdentifier identifier, Instant now) {
         Optional<User> existing = find(identifier);
-        existing.ifPresent(VerifyOtpService::refuseSuperAdmin);
+        existing.ifPresent(found -> refuseSuperAdmin(found, identifier));
         User user = existing
                 .map(found -> markVerified(found, identifier, now))
                 .orElseGet(() -> createAccount(identifier, now));
@@ -163,16 +163,17 @@ public class VerifyOtpService implements VerifyOtpUseCase {
         }
         User existing = find(identifier)
                 .orElseThrow(() -> new DomainException(ErrorCode.USER_ALREADY_EXISTS));
-        refuseSuperAdmin(existing);
+        refuseSuperAdmin(existing, identifier);
         return markVerified(existing, identifier, now);
     }
 
     /**
-     * The super-admin never signs in by code: an SMS/WhatsApp code is weaker than its password login. Answered like a
+     * The super-admin signs in by code only from an identifier of {@code keevo.auth.otp.super-admin-identifiers} (empty by
+     * default): an SMS/WhatsApp code is weaker than its password login. Answered like a
      * wrong code (no account created, no verified date written).
      */
-    private static void refuseSuperAdmin(User user) {
-        if (user.getRole() == Role.SUPER_ADMIN) {
+    private void refuseSuperAdmin(User user, OtpIdentifier identifier) {
+        if (user.getRole() == Role.SUPER_ADMIN && !settings.allowsSuperAdmin(identifier)) {
             throw new DomainException(ErrorCode.OTP_INVALID);
         }
     }

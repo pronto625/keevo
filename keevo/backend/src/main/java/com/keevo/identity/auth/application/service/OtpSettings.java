@@ -11,6 +11,8 @@ import java.security.MessageDigest;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Story 19.2 — sign-in code settings ({@code keevo.auth.otp.*}): allowed phone prefixes and the store-review account.
@@ -35,11 +37,22 @@ public class OtpSettings {
     private final List<String> allowedPhonePrefixes;
     private final String reviewIdentifier;
     private final byte[] reviewCode;
+    private final Set<String> superAdminIdentifiers;
 
+    public OtpSettings(String allowedPhonePrefixes, String reviewIdentifier, String reviewCode) {
+        this(allowedPhonePrefixes, reviewIdentifier, reviewCode, "");
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
     public OtpSettings(
             @Value("${keevo.auth.otp.allowed-phone-prefixes:237,241,235,243,221}") String allowedPhonePrefixes,
             @Value("${keevo.auth.otp.review-identifier:}") String reviewIdentifier,
-            @Value("${keevo.auth.otp.review-code:}") String reviewCode) {
+            @Value("${keevo.auth.otp.review-code:}") String reviewCode,
+            @Value("${keevo.auth.otp.super-admin-identifiers:}") String superAdminIdentifiers) {
+        this.superAdminIdentifiers = Arrays.stream(String.valueOf(superAdminIdentifiers).split(","))
+                .map(OtpIdentifier::normalize)
+                .filter(java.util.Objects::nonNull)
+                .collect(Collectors.toUnmodifiableSet());
         List<String> prefixes = Arrays.stream(String.valueOf(allowedPhonePrefixes).split(","))
                 .map(p -> p.replaceAll("\\D", ""))
                 .filter(p -> !p.isEmpty())
@@ -54,6 +67,15 @@ public class OtpSettings {
         }
         this.reviewIdentifier = enabled ? identifier : null;
         this.reviewCode = enabled ? code.getBytes(StandardCharsets.UTF_8) : null;
+    }
+
+    /**
+     * True when this phone or e-mail is on the {@code keevo.auth.otp.super-admin-identifiers} allow-list: only then may a
+     * SUPER_ADMIN account sign in with a code (empty list = never, the default; Story 19.2 review). The platform's
+     * super-admin used a phone + code sign-in in Bref; the list is an explicit, environment-only choice.
+     */
+    public boolean allowsSuperAdmin(OtpIdentifier identifier) {
+        return identifier != null && superAdminIdentifiers.contains(identifier.value());
     }
 
     public List<String> allowedPhonePrefixes() {
