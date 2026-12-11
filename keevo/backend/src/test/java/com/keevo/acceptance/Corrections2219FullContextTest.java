@@ -399,6 +399,24 @@ class Corrections2219FullContextTest extends FullContextIntegrationTest {
     }
 
     @Test
+    @DisplayName("Stats — the counter client of a cash sale (automatic invoice, no CRM client) is not a customer; a "
+            + "typed client without a CRM record still is")
+    void statsSkipTheCounterClient() throws Exception {
+        Owner o = owner();
+        enable(o.tenantId(), "invoicing");
+        UUID named = draft(o, 2500, null);
+        json(call(o.token(), HttpMethod.POST, "/api/v1/invoices/" + named + "/issue", null), 200);
+        UUID counter = draft(o, 1000, null);
+        json(call(o.token(), HttpMethod.POST, "/api/v1/invoices/" + counter + "/issue", null), 200);
+        // what SaleInvoiceMapper writes for a sale without a client: the automatic invoice of the cash sale
+        jdbc.update("UPDATE \"" + o.schema() + "\".invoices SET source_sale_id = ?, client_id = NULL, "
+                + "client_name = 'Client comptoir', client_phone = NULL WHERE id = ?", UUID.randomUUID(), counter);
+
+        JsonNode stats = json(call(o.token(), HttpMethod.GET, "/api/v1/invoices/stats", null), 200).path("data");
+        assertThat(stats.path("uniqueCustomers").asLong()).isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("D4 — an invoice dated before the latest issued one is issued on that latest day, the requested day "
             + "kept; D5 — stats count what is still owed")
     void invoicing() throws Exception {
@@ -433,7 +451,7 @@ class Corrections2219FullContextTest extends FullContextIntegrationTest {
         // not a customer: still one customer
         UUID counter = draft(o, 500, null);
         jdbc.update("UPDATE \"" + o.schema() + "\".invoices SET client_name = 'Client comptoir', client_phone = NULL, "
-                + "client_id = NULL WHERE id = ?", counter);
+                + "client_id = NULL, source_sale_id = ? WHERE id = ?", UUID.randomUUID(), counter);
         json(call(o.token(), HttpMethod.POST, "/api/v1/invoices/" + counter + "/issue", null), 200);
         JsonNode after = json(call(o.token(), HttpMethod.GET, "/api/v1/invoices/stats", null), 200).path("data");
         assertThat(after.path("count").asLong()).isEqualTo(3);
