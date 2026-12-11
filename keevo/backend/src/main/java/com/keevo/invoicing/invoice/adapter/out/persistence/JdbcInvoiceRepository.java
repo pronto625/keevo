@@ -404,9 +404,12 @@ public class JdbcInvoiceRepository implements InvoiceRepository {
                 + "AND p.paid_at IS NOT NULL), 0) AS paid FROM " + table + " inv" + w.sql() + extra + ") s GROUP BY state",
                 (rs, i) -> new Bucket(rs.getString("state"), rs.getLong("n"), rs.getLong("amount"),
                         rs.getLong("credited"), rs.getLong("due")), args.toArray());
+        // The counter client of a cash sale is nobody: an automatic invoice (source_sale_id) without a CRM client
+        // (client_id) carries SaleInvoiceMapper.COUNTER_CLIENT and is not counted as a customer (same rule as the app).
         Long customers = jdbc.queryForObject("SELECT COUNT(DISTINCT COALESCE(NULLIF(client_phone, ''), "
                 + "NULLIF(lower(client_name), ''))) FROM " + table + w.sql() + extra
-                + " AND status <> 'CANCELLED'", Long.class, args.toArray());
+                + " AND status <> 'CANCELLED' AND NOT (source_sale_id IS NOT NULL AND client_id IS NULL)",
+                Long.class, args.toArray());
         // money already received on invoices that are not fully paid yet (deposit, paid instalments)
         Long received = jdbc.queryForObject("SELECT COALESCE(SUM(p.amount), 0) FROM " + payments + " p WHERE p.paid_at IS NOT NULL "
                 + "AND p.invoice_id IN (SELECT id FROM " + table + w.sql() + extra + " AND status <> 'CANCELLED' AND "
