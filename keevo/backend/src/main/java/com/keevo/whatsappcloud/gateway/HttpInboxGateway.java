@@ -100,6 +100,38 @@ public class HttpInboxGateway implements InboxGateway {
     }
 
     @Override
+    public String uploadMedia(byte[] content, String mimeType, String filename) {
+        if (!enabled) {
+            throw MetaGraphException.unavailable("Bref Inbox not configured");
+        }
+        org.springframework.util.LinkedMultiValueMap<String, Object> form = new org.springframework.util.LinkedMultiValueMap<>();
+        org.springframework.core.io.ByteArrayResource file = new org.springframework.core.io.ByteArrayResource(content) {
+            @Override
+            public String getFilename() {
+                return filename;
+            }
+        };
+        org.springframework.http.HttpHeaders part = new org.springframework.http.HttpHeaders();
+        part.setContentType(MediaType.parseMediaType(mimeType));
+        form.add("file", new org.springframework.http.HttpEntity<>(file, part));
+        try {
+            JsonNode r = http.post().uri("/media").contentType(MediaType.MULTIPART_FORM_DATA).body(form)
+                    .accept(MediaType.APPLICATION_JSON).retrieve()
+                    .onStatus(HttpStatusCode::isError, (req, res) -> {
+                        throw new InboxHttpException(res.getStatusCode().value());
+                    }).body(JsonNode.class);
+            return text(r == null ? com.fasterxml.jackson.databind.node.MissingNode.getInstance() : r, "id");
+        } catch (InboxHttpException e) {
+            log.warn("[WhatsApp Inbox] media upload refused ({})", e.status);
+            throw e.status >= 500 ? MetaGraphException.unknown("Bref Inbox answered " + e.status)
+                    : MetaGraphException.refused("Bref Inbox answered " + e.status, null, e.status);
+        } catch (RestClientException e) {
+            log.warn("[WhatsApp Inbox] media upload failed ({}: {})", e.getClass().getSimpleName(), e.getMessage());
+            throw MetaGraphException.unavailable("Bref Inbox unreachable");
+        }
+    }
+
+    @Override
     public TemplateInfo createTemplate(String wabaConnectionId, String name, String language, String category,
                                        List<Map<String, Object>> components) {
         JsonNode r = call("POST", "/waba-connections/" + seg(wabaConnectionId) + "/templates",

@@ -20,12 +20,14 @@ import java.util.Map;
  *       la clé d'Inbox reste dans {@link InboxSettings}) ; {@code wabaId} = le même UUID.</li>
  * </ul>
  * Un envoi est « queued » chez Inbox : l'identifiant renvoyé est celui d'Inbox, repris par ses webhooks pour les statuts.
- * Pas encore pris en charge (refus explicite, rien d'envoyé) : le téléversement d'un média (facture PDF par modèle avec
- * document) et l'exemple d'en-tête média d'un modèle ; la connexion se fait par {@link InboxConnectionService}.
+ * Un fichier (facture PDF, exemple d'en-tête d'un modèle) est téléversé dans la bibliothèque d'Inbox ; l'identifiant
+ * renvoyé est {@value #ASSET_PREFIX} + l'id d'Inbox, que cette classe convertit en {@code assetId} (envoi d'un modèle) ou
+ * {@code example.asset_id} (création d'un modèle). La connexion se fait par {@link InboxConnectionService}.
  */
 public class InboxGraphClient implements MetaGraphClient {
 
     public static final String TOKEN_PREFIX = "inbox:";
+    static final String ASSET_PREFIX = "asset:";
 
     private final InboxGateway inbox;
 
@@ -75,24 +77,24 @@ public class InboxGraphClient implements MetaGraphClient {
         Map<String, Object> template = new LinkedHashMap<>();
         template.put("name", name);
         template.put("language", language);
-        template.put("components", components);
+        template.put("components", withAssetIds(components));
         return inbox.sendMessage(phoneNumberId, plus(to), "template", Map.of("template", template), null);
     }
 
     @Override
     public String uploadMedia(String phoneNumberId, String token, byte[] content, String mimeType, String filename) {
-        throw unsupported("upload-media");
+        return ASSET_PREFIX + inbox.uploadMedia(content, mimeType, filename);
     }
 
     @Override
     public String uploadHeaderSample(String token, byte[] content, String mimeType, String filename) {
-        throw unsupported("upload-header-sample");
+        return ASSET_PREFIX + inbox.uploadMedia(content, mimeType, filename);
     }
 
     @Override
     public MetaTemplate createTemplate(String wabaId, String token, TemplateDraft draft) {
         InboxGateway.TemplateInfo t = inbox.createTemplate(connection(token), draft.name(), draft.language(),
-                draft.category(), HttpMetaGraphClient.components(draft));
+                draft.category(), withAssetExample(HttpMetaGraphClient.components(draft)));
         return new MetaTemplate(t.id(), t.name(), t.language(), meta(t.status()), t.rejectionReason());
     }
 
@@ -107,6 +109,53 @@ public class InboxGraphClient implements MetaGraphClient {
     @Override
     public void deleteTemplate(String wabaId, String token, String name) {
         inbox.deleteTemplate(connection(token), name);
+    }
+
+    /**
+     * Modèle à envoyer : un média d'en-tête {@code {document: {id: "asset:<uuid>", filename}}} devient
+     * {@code {document: {assetId: <uuid>, filename}}} (Inbox le téléverse chez Meta à l'envoi). Le reste est transmis tel quel.
+     */
+    @SuppressWarnings("unchecked")
+    static List<Map<String, Object>> withAssetIds(List<Map<String, Object>> components) {
+        return components.stream().map(component -> {
+            if (!"header".equals(component.get("type")) || !(component.get("parameters") instanceof List<?> parameters)) {
+                return component;
+            }
+            List<Object> converted = parameters.stream().map(p -> {
+                if (!(p instanceof Map<?, ?> param)) {
+                    return p;
+                }
+                Object kind = param.get("type");
+                Object media = kind == null ? null : param.get(kind);
+                if (!(media instanceof Map<?, ?> m) || !(m.get("id") instanceof String id) || !id.startsWith(ASSET_PREFIX)) {
+                    return p;
+                }
+                Map<String, Object> fixed = new LinkedHashMap<>((Map<String, Object>) m);
+                fixed.remove("id");
+                fixed.put("assetId", id.substring(ASSET_PREFIX.length()));
+                Map<String, Object> out = new LinkedHashMap<>((Map<String, Object>) param);
+                out.put((String) kind, fixed);
+                return (Object) out;
+            }).toList();
+            Map<String, Object> out = new LinkedHashMap<>(component);
+            out.put("parameters", converted);
+            return out;
+        }).toList();
+    }
+
+    /** Modèle à créer : l'exemple d'en-tête média {@code header_handle: ["asset:<uuid>"]} devient {@code asset_id}. */
+    @SuppressWarnings("unchecked")
+    static List<Map<String, Object>> withAssetExample(List<Map<String, Object>> components) {
+        return components.stream().map(component -> {
+            if (!(component.get("example") instanceof Map<?, ?> example)
+                    || !(example.get("header_handle") instanceof List<?> handles) || handles.isEmpty()
+                    || !(handles.get(0) instanceof String handle) || !handle.startsWith(ASSET_PREFIX)) {
+                return component;
+            }
+            Map<String, Object> out = new LinkedHashMap<>(component);
+            out.put("example", Map.of("asset_id", handle.substring(ASSET_PREFIX.length())));
+            return out;
+        }).toList();
     }
 
     /** L'UUID de la connexion porté par le « jeton ». */

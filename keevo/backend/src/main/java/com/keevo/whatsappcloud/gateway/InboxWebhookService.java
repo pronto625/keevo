@@ -6,6 +6,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.keevo.whatsappcloud.template.application.WhatsAppTemplateService;
 import com.keevo.whatsappcloud.webhook.application.WhatsAppWebhookService;
+import com.keevo.whatsappcloud.inbox.domain.port.out.WhatsAppInboxRepository;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
@@ -35,9 +37,12 @@ public class InboxWebhookService {
     private final InboxLinkRepository links;
     private final WhatsAppWebhookService storage;
     private final Clock clock;
+    /** L'UUID chez Inbox du numéro de la plateforme (Bref Point) : ses messages vont à l'inbox de la plateforme. */
+    private final String platformPhoneId;
 
     public InboxWebhookService(InboxSettings settings, InboxLinkRepository links, WhatsAppWebhookService storage,
-                               Clock clock) {
+                               Clock clock, @Value("${keevo.whatsapp.inbox.phone-number-id:}") String platformPhoneId) {
+        this.platformPhoneId = platformPhoneId == null ? "" : platformPhoneId.strip();
         this.settings = settings;
         this.links = links;
         this.storage = storage;
@@ -90,8 +95,11 @@ public class InboxWebhookService {
             }
             case "message.received" -> {
                 WhatsAppWebhookService.InboundDelivery m = WhatsAppWebhookService.inboundOf(data, clock.instant());
-                return m != null && withSchema(byPhone(data), schema ->
-                        storage.ingest(schema, List.of(m), List.of()));
+                if (m == null) {
+                    return false;
+                }
+                return isPlatform(data) ? storage.ingest(WhatsAppInboxRepository.PLATFORM, List.of(m), List.of())
+                        : withSchema(byPhone(data), schema -> storage.ingest(schema, List.of(m), List.of()));
             }
             case "message.sent", "message.delivered", "message.read", "message.failed" -> {
                 // a message written from the WhatsApp Business app (source business_app) is not stored yet
@@ -100,8 +108,9 @@ public class InboxWebhookService {
                 if (id.isEmpty() || data.hasNonNull("source")) {
                     return false;
                 }
-                return withSchema(byPhone(data), schema -> storage.ingest(schema, List.of(),
-                        List.of(new WhatsAppWebhookService.StatusDelivery(id, status))));
+                var delivery = List.of(new WhatsAppWebhookService.StatusDelivery(id, status));
+                return isPlatform(data) ? storage.ingest(WhatsAppInboxRepository.PLATFORM, List.of(), delivery)
+                        : withSchema(byPhone(data), schema -> storage.ingest(schema, List.of(), delivery));
             }
             case "template.status_updated" -> {
                 String status = data.path("status").asText("").toUpperCase(Locale.ROOT);
@@ -120,6 +129,10 @@ public class InboxWebhookService {
                 return false;
             }
         }
+    }
+
+    private boolean isPlatform(JsonNode data) {
+        return !platformPhoneId.isEmpty() && platformPhoneId.equals(data.path("phoneNumberId").asText(""));
     }
 
     private Optional<InboxLinkRepository.Link> byPhone(JsonNode data) {

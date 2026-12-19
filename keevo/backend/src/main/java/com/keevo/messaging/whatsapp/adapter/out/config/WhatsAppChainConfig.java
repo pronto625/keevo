@@ -26,7 +26,8 @@ import java.util.Set;
  *   <li>{@code noop} (default) — the logging stub;</li>
  *   <li>{@code wassender}, {@code twilio} — that provider alone;</li>
  *   <li>{@code failover} — Wassender then Twilio;</li>
- *   <li>{@code meta} — Meta Cloud API (sign-in codes by template) then Wassender then Twilio.</li>
+ *   <li>{@code meta} — Meta Cloud API (sign-in codes by template) then Wassender then Twilio;</li>
+ *   <li>{@code inbox} — the same templates through Bref Inbox, then Wassender then Twilio.</li>
  * </ul>
  *
  * An unknown value fails the startup in every profile (missing keys fail it only in prod / staging, see
@@ -48,6 +49,16 @@ public class WhatsAppChainConfig {
                 env.getProperty("keevo.whatsapp.meta.otp-template", MetaWhatsAppProperties.DEFAULT_OTP_TEMPLATE));
     }
 
+    /** {@code keevo.whatsapp.inbox.*} : le numéro de la plateforme par Bref Inbox (preset {@code inbox}). */
+    @Bean
+    public InboxWhatsAppProperties inboxWhatsAppProperties(Environment env) {
+        return new InboxWhatsAppProperties(
+                env.getProperty("keevo.whatsapp.inbox.api-url", ""),
+                env.getProperty("keevo.whatsapp.inbox.api-key", ""),
+                env.getProperty("keevo.whatsapp.inbox.phone-number-id", ""),
+                env.getProperty("keevo.whatsapp.inbox.otp-template", MetaWhatsAppProperties.DEFAULT_OTP_TEMPLATE));
+    }
+
     @Bean
     public WhatsAppSender whatsAppSender(Environment env, List<WhatsAppProvider> available) {
         String preset = env.getProperty(PROPERTY, "noop");
@@ -56,7 +67,7 @@ public class WhatsAppChainConfig {
         Set<String> approved = approvedTemplates(env.getProperty(APPROVED_TEMPLATES, ""));
         if (!approved.isEmpty()) {
             log.info("[WhatsApp] approved platform templates: {}", approved);
-            if (!names.contains("meta")) {
+            if (!names.contains("meta") && !names.contains("inbox")) {
                 log.warn("[WhatsApp] {} is set but the preset has no Meta provider — every message stays free text",
                         APPROVED_TEMPLATES);
             }
@@ -92,8 +103,9 @@ public class WhatsAppChainConfig {
             case "twilio" -> List.of("twilio");
             case "failover" -> List.of("wassender", "twilio");
             case "meta" -> List.of("meta", "wassender", "twilio");
+            case "inbox" -> List.of("inbox", "wassender", "twilio");
             default -> throw new IllegalStateException("[WhatsApp] " + PROPERTY + " has an unknown value '" + value
-                    + "' — expected one of noop, wassender, twilio, failover, meta");
+                    + "' — expected one of noop, wassender, twilio, failover, meta, inbox");
         };
     }
 }

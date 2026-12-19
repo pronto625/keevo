@@ -26,7 +26,9 @@ import java.time.Instant;
 @RequestMapping("/api/v1/whatsapp/connection")
 public class InboxConnectionController {
 
-    public record SessionRequest(@Size(max = 16) String mode, @Size(max = 2) String locale) {
+    /** {@code target} : {@code app} (défaut) ou {@code web}, pour savoir où renvoyer la personne à la fin. */
+    public record SessionRequest(@Size(max = 16) String mode, @Size(max = 2) String locale,
+                                 @Size(max = 8) String target) {
     }
 
     public record SessionView(String url, Instant expiresAt) {
@@ -55,7 +57,8 @@ public class InboxConnectionController {
     @PostMapping("/session")
     public ResponseEntity<ApiResponseWrapper<SessionView>> session(@RequestBody(required = false) SessionRequest body) {
         InboxConnectionService.SessionStarted s = connection.startSession(TenantContext.requireCurrent(),
-                body == null ? null : body.mode(), body == null ? null : body.locale());
+                body == null ? null : body.mode(), body == null ? null : body.locale(),
+                body == null ? null : body.target());
         return ResponseEntity.ok(ApiResponseWrapper.ok(new SessionView(s.url(), s.expiresAt())));
     }
 

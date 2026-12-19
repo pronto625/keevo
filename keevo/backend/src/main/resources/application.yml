@@ -287,7 +287,12 @@ keevo:
     # failover = tries Wassender first, falls back to Twilio automatically
     # meta (Story 19.9b) = sign-in codes by the Meta template (bref_point_otp), Wassender then Twilio as fallback and
     #   for every free-text message (Meta free text only works inside the 24-hour window)
-    provider: ${KEEVO_WHATSAPP_PROVIDER:noop}
+    provider: ${KEEVO_WHATSAPP_PROVIDER:noop}   # inbox = les mêmes modèles par Bref Inbox (keevo.whatsapp.inbox.*)
+    inbox:
+      api-url: ${KEEVO_WHATSAPP_INBOX_API_URL:}
+      api-key: ${KEEVO_WHATSAPP_INBOX_API_KEY:}
+      phone-number-id: ${KEEVO_WHATSAPP_INBOX_PLATFORM_PHONE_ID:}   # UUID du numéro chez Inbox
+      otp-template: ${WHATSAPP_OTP_TEMPLATE:bref_point_otp}
     meta:
       access-token: ${WHATSAPP_ACCESS_TOKEN:}
       phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID:}
@@ -389,7 +394,8 @@ keevo:
       api-url: ${KEEVO_WHATSAPP_INBOX_API_URL:}
       api-key: ${KEEVO_WHATSAPP_INBOX_API_KEY:}
       webhook-secret: ${KEEVO_WHATSAPP_INBOX_WEBHOOK_SECRET:}
-      return-url: ${KEEVO_WHATSAPP_INBOX_RETURN_URL:}
+      return-url: ${KEEVO_WHATSAPP_INBOX_RETURN_URL:}   # https://api-keevo.brefpoint.app/api/v1/whatsapp/connection/return
+      dashboard-url: ${KEEVO_WHATSAPP_INBOX_DASHBOARD_URL:}   # page du dashboard qui reprend après l'inscription
     # Story 21.6 — the platform number (Bref Point): its messages land in the super-admin inbox, platform WhatsApp
     # campaigns and inbox replies leave from it (needs graph=meta). Defaults to the 19.9b platform number keys.
     platform:

@@ -30,6 +30,9 @@ public interface InboxGateway {
      */
     String sendMessage(String phoneId, String to, String type, Map<String, Object> payload, String idempotencyKey);
 
+    /** Téléverse un fichier dans la bibliothèque d'Inbox → son identifiant (utilisable en {@code assetId}). */
+    String uploadMedia(byte[] content, String mimeType, String filename);
+
     TemplateInfo createTemplate(String wabaConnectionId, String name, String language, String category,
                                 List<Map<String, Object>> components);
 

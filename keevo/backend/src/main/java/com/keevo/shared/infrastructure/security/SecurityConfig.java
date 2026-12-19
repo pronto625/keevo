@@ -85,6 +85,7 @@ public class SecurityConfig {
             "/api/v1/payments/webhook/**",   // 21.1 — Mobile Money provider callback (secret path + signature, no JWT)
             "/api/v1/whatsapp/webhook",      // 21.5 — Meta WhatsApp webhook (verify token / X-Hub-Signature-256, no JWT)
             "/api/v1/whatsapp/inbox-webhook", // Bref Inbox webhook (BrefPoint-Signature, no JWT)
+            "/api/v1/whatsapp/connection/return", // Bref Inbox signup return (redirect only, no data, no JWT)
             "/api/v1/portal/**",             // 21.7 — client portal: own session token (kvc_), a merchant JWT is refused
             "/v3/api-docs",
             "/v3/api-docs/**",

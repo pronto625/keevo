@@ -13,7 +13,8 @@ public class InboxGatewayConfig {
         return new InboxSettings(env.getProperty("keevo.whatsapp-cloud.inbox.api-url", ""),
                 env.getProperty("keevo.whatsapp-cloud.inbox.api-key", ""),
                 env.getProperty("keevo.whatsapp-cloud.inbox.webhook-secret", ""),
-                env.getProperty("keevo.whatsapp-cloud.inbox.return-url", ""));
+                env.getProperty("keevo.whatsapp-cloud.inbox.return-url", ""),
+                env.getProperty("keevo.whatsapp-cloud.inbox.dashboard-url", ""));
     }
 
     @Bean

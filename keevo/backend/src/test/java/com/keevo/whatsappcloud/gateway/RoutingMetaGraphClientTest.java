@@ -1,7 +1,6 @@
 package com.keevo.whatsappcloud.gateway;
 
 import com.keevo.whatsappcloud.graph.adapter.out.FakeMetaGraphClient;
-import com.keevo.whatsappcloud.graph.domain.model.MetaGraphException;
 import com.keevo.whatsappcloud.graph.domain.model.TemplateDraft;
 import org.junit.jupiter.api.Test;
 
@@ -11,7 +10,6 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class RoutingMetaGraphClientTest {
 
@@ -39,6 +37,8 @@ class RoutingMetaGraphClientTest {
         public List<TemplateInfo> templates(String waba) {
             return List.of(new TemplateInfo("t1", "promo", "fr", "MARKETING", "approved", null));
         }
+
+        public String uploadMedia(byte[] c, String m, String f) { calls.add("upload " + f); return "asset-uuid"; }
 
         public void deleteTemplate(String waba, String name) { calls.add("delete " + waba + " " + name); }
     }
@@ -82,10 +82,30 @@ class RoutingMetaGraphClientTest {
     }
 
     @Test
-    void mediaUploadsAreRefusedExplicitlyThroughInbox() {
-        assertThatThrownBy(() -> client.uploadMedia("p", InboxGraphClient.token("w"), new byte[1], "application/pdf", "f.pdf"))
-                .isInstanceOf(MetaGraphException.class)
-                .extracting(e -> ((MetaGraphException) e).kind()).isEqualTo(MetaGraphException.Kind.REFUSED);
+    void anInvoicePdfIsUploadedToInboxAndSentAsAnAssetInTheTemplateHeader() {
+        String token = InboxGraphClient.token("w");
+        String mediaId = client.uploadMedia("p", token, new byte[]{1}, "application/pdf", "facture.pdf");
+        assertThat(mediaId).isEqualTo("asset:asset-uuid");
+        var components = List.<Map<String, Object>>of(
+                Map.of("type", "header", "parameters", List.of(Map.of("type", "document",
+                        "document", Map.of("id", mediaId, "filename", "facture.pdf")))),
+                Map.of("type", "body", "parameters", List.of(Map.of("type", "text", "text", "Awa"))));
+        assertThat(InboxGraphClient.withAssetIds(components)).containsExactly(
+                Map.of("type", "header", "parameters", List.of(Map.of("type", "document",
+                        "document", Map.of("assetId", "asset-uuid", "filename", "facture.pdf")))),
+                components.get(1));
+        client.sendTemplate("phone", token, "237690000000", "bref_facture", "fr", components);
+        assertThat(inbox.calls).contains("upload facture.pdf", "send phone +237690000000 template [template]");
+    }
+
+    @Test
+    void aHeaderSampleBecomesAnAssetIdExampleAndAMetaMediaIdIsLeftAlone() {
+        var components = List.<Map<String, Object>>of(Map.of("type", "HEADER", "format", "IMAGE",
+                "example", Map.of("header_handle", List.of("asset:abc"))));
+        assertThat(InboxGraphClient.withAssetExample(components).get(0).get("example")).isEqualTo(Map.of("asset_id", "abc"));
+        var meta = List.<Map<String, Object>>of(Map.of("type", "header", "parameters", List.of(Map.of("type", "document",
+                "document", Map.of("id", "123456")))));
+        assertThat(InboxGraphClient.withAssetIds(meta)).isEqualTo(meta);
     }
 
     @Test

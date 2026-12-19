@@ -58,15 +58,15 @@ public class InboxConnectionService {
         this.jdbc = jdbc;
     }
 
-    public SessionStarted startSession(String schema, String mode, String locale) {
+    public SessionStarted startSession(String schema, String mode, String locale, String target) {
         try {
-            return doStartSession(schema, mode, locale);
+            return doStartSession(schema, mode, locale, target);
         } catch (MetaGraphException e) {
             throw MetaErrors.of(e, false);
         }
     }
 
-    private SessionStarted doStartSession(String schema, String mode, String locale) {
+    private SessionStarted doStartSession(String schema, String mode, String locale, String target) {
         requireEnabled();
         if (settings.returnUrl().isEmpty()) {
             throw new DomainException(ErrorCode.WHATSAPP_CLOUD_UNAVAILABLE, "Inbox return URL not configured");
@@ -74,7 +74,7 @@ public class InboxConnectionService {
         UUID tenantId = tenantId(schema);
         String businessId = links.find(tenantId).map(InboxLinkRepository.Link::businessId)
                 .orElseGet(() -> inbox.createBusiness(tenantName(tenantId), tenantId.toString()));
-        InboxGateway.Session session = inbox.createSignupSession(businessId, settings.returnUrl(),
+        InboxGateway.Session session = inbox.createSignupSession(businessId, returnUrl(target),
                 "coexistence".equals(mode) || "cloud_api".equals(mode) ? mode : null,
                 "en".equals(locale) ? "en" : "fr");
         links.startSession(tenantId, businessId, session.id());
@@ -129,6 +129,12 @@ public class InboxConnectionService {
             }
         }
         return l;
+    }
+
+    /** L'adresse de retour de Keevo, avec la destination finale : {@code app} (mobile) ou {@code web} (dashboard). */
+    String returnUrl(String target) {
+        String t = "web".equals(target) ? "web" : "app";
+        return settings.returnUrl() + (settings.returnUrl().contains("?") ? "&" : "?") + "target=" + t;
     }
 
     private void requireEnabled() {
