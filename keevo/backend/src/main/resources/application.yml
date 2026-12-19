@@ -382,6 +382,14 @@ keevo:
     app-secret: ${KEEVO_WHATSAPP_CLOUD_APP_SECRET:}
     verify-token: ${KEEVO_WHATSAPP_CLOUD_VERIFY_TOKEN:}
     graph-url: ${KEEVO_WHATSAPP_CLOUD_GRAPH_URL:https://graph.facebook.com/v21.0}
+    # Bref Inbox, moteur WhatsApp de Bref Point (plan d'intégration) : désactivé tant que api-url et api-key sont vides.
+    # api-url se termine par /api/v1 ; webhook-secret = whsec_… de la destination <public base>/api/v1/whatsapp/inbox-webhook ;
+    # return-url = page HTTPS où Inbox renvoie la personne (son domaine doit être déclaré chez Inbox : POST /signup-domains).
+    inbox:
+      api-url: ${KEEVO_WHATSAPP_INBOX_API_URL:}
+      api-key: ${KEEVO_WHATSAPP_INBOX_API_KEY:}
+      webhook-secret: ${KEEVO_WHATSAPP_INBOX_WEBHOOK_SECRET:}
+      return-url: ${KEEVO_WHATSAPP_INBOX_RETURN_URL:}
     # Story 21.6 — the platform number (Bref Point): its messages land in the super-admin inbox, platform WhatsApp
     # campaigns and inbox replies leave from it (needs graph=meta). Defaults to the 19.9b platform number keys.
     platform:
