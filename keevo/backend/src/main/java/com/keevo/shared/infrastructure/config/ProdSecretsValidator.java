@@ -87,6 +87,7 @@ public class ProdSecretsValidator {
     private static final String PROVIDER_TWILIO = "twilio";
     private static final String PROVIDER_FAILOVER = "failover";
     private static final String PROVIDER_META = "meta";
+    private static final String PROVIDER_INBOX = "inbox";
     private static final String SMS_SELECTOR = "KEEVO_SMS_PROVIDERS";
     private static final String EMAIL_SELECTOR = "KEEVO_EMAIL_PROVIDERS";
 
@@ -103,6 +104,13 @@ public class ProdSecretsValidator {
     private final String dashboardOrigin;
     private final ChannelSecrets channels;
     private final MetaSecrets meta;
+    private final InboxSecrets inbox;
+
+    /** Bref Inbox ({@code keevo.whatsapp.inbox.*}) : adresse de l'API et clé serveur. */
+    record InboxSecrets(String apiUrl, String apiKey) {
+
+        static final InboxSecrets NONE = new InboxSecrets("", "");
+    }
 
     /** Story 19.9b — Meta WhatsApp Cloud API keys ({@code keevo.whatsapp.meta.*}). */
     record MetaSecrets(String accessToken, String phoneNumberId) {
@@ -146,12 +154,14 @@ public class ProdSecretsValidator {
             @Value("${keevo.email.infobip.base-url:}") String emailInfobipBaseUrl,
             @Value("${keevo.email.infobip.api-key:}") String emailInfobipApiKey,
             @Value("${keevo.whatsapp.meta.access-token:}") String metaAccessToken,
-            @Value("${keevo.whatsapp.meta.phone-number-id:}") String metaPhoneNumberId) {
+            @Value("${keevo.whatsapp.meta.phone-number-id:}") String metaPhoneNumberId,
+            @Value("${keevo.whatsapp.inbox.api-url:}") String inboxApiUrl,
+            @Value("${keevo.whatsapp.inbox.api-key:}") String inboxApiKey) {
         this(adminProperties, jwtPrivateKeyPath, jwtPublicKeyPath, dbPassword, whatsappProvider, wassenderApiUrl,
                 wassenderApiToken, twilioAccountSid, twilioAuthToken, twilioFromNumber, dashboardOrigin,
                 new ChannelSecrets(smsProviders, mboasmsBaseUrl, mboasmsApiKey, smsInfobipBaseUrl, smsInfobipApiKey,
                         emailProviders, emailFrom, resendApiKey, emailInfobipBaseUrl, emailInfobipApiKey),
-                new MetaSecrets(metaAccessToken, metaPhoneNumberId));
+                new MetaSecrets(metaAccessToken, metaPhoneNumberId), new InboxSecrets(inboxApiUrl, inboxApiKey));
     }
 
     ProdSecretsValidator(AdminProperties adminProperties, String jwtPrivateKeyPath, String jwtPublicKeyPath,
@@ -167,6 +177,17 @@ public class ProdSecretsValidator {
                          String dbPassword, String whatsappProvider, String wassenderApiUrl,
                          String wassenderApiToken, String twilioAccountSid, String twilioAuthToken,
                          String twilioFromNumber, String dashboardOrigin, ChannelSecrets channels, MetaSecrets meta) {
+        this(adminProperties, jwtPrivateKeyPath, jwtPublicKeyPath, dbPassword, whatsappProvider, wassenderApiUrl,
+                wassenderApiToken, twilioAccountSid, twilioAuthToken, twilioFromNumber, dashboardOrigin, channels,
+                meta, InboxSecrets.NONE);
+    }
+
+    ProdSecretsValidator(AdminProperties adminProperties, String jwtPrivateKeyPath, String jwtPublicKeyPath,
+                         String dbPassword, String whatsappProvider, String wassenderApiUrl,
+                         String wassenderApiToken, String twilioAccountSid, String twilioAuthToken,
+                         String twilioFromNumber, String dashboardOrigin, ChannelSecrets channels, MetaSecrets meta,
+                         InboxSecrets inbox) {
+        this.inbox = inbox == null ? InboxSecrets.NONE : inbox;
         this.channels = channels == null ? ChannelSecrets.NONE : channels;
         this.meta = meta == null ? MetaSecrets.NONE : meta;
         this.adminProperties = adminProperties;
@@ -272,9 +293,14 @@ public class ProdSecretsValidator {
                             + "invoices) will NOT be delivered.");
                 }
             }
+            case PROVIDER_INBOX -> {
+                // Bref Inbox sends the templates; Wassender/Twilio stay an optional fallback
+                requireProviderValue("KEEVO_WHATSAPP_INBOX_API_URL", inbox.apiUrl());
+                requireProviderValue("KEEVO_WHATSAPP_INBOX_API_KEY", inbox.apiKey());
+            }
             default -> throw new IllegalStateException(
                     "[FailFast] KEEVO_WHATSAPP_PROVIDER has an unknown value — expected one of "
-                            + "noop, wassender, twilio, failover, meta.");
+                            + "noop, wassender, twilio, failover, meta, inbox.");
         }
         log.info("[FailFast] WhatsApp provider configuration ✓");
     }

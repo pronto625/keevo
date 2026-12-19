@@ -95,6 +95,7 @@ class ProdSecretsValidatorTest {
         private String dashboardOrigin = "https://admin.keevo.cm";
         private ProdSecretsValidator.ChannelSecrets channels = ProdSecretsValidator.ChannelSecrets.NONE;
         private ProdSecretsValidator.MetaSecrets meta = ProdSecretsValidator.MetaSecrets.NONE;
+        private ProdSecretsValidator.InboxSecrets inbox = ProdSecretsValidator.InboxSecrets.NONE;
 
         Builder adminPassword(String v) { adminPassword = v; return this; }
         Builder privateKey(String v) { privKey = v; return this; }
@@ -112,11 +113,15 @@ class ProdSecretsValidatorTest {
             meta = new ProdSecretsValidator.MetaSecrets(token, phoneNumberId); return this;
         }
 
+        Builder inbox(String apiUrl, String apiKey) {
+            inbox = new ProdSecretsValidator.InboxSecrets(apiUrl, apiKey); return this;
+        }
+
         ProdSecretsValidator build() {
             return new ProdSecretsValidator(
                     new AdminProperties("+237600000000", adminPassword), privKey, pubKey,
                     dbPassword, provider, wassenderUrl, wassenderToken, twilioSid, twilioToken, twilioFrom,
-                    dashboardOrigin, channels, meta);
+                    dashboardOrigin, channels, meta, inbox);
         }
     }
 
@@ -557,6 +562,20 @@ class ProdSecretsValidatorTest {
         void metaValid() {
             assertThatCode(builder().provider("meta").meta("EAAGrealToken9876543", "1098765432").build()::validate)
                     .doesNotThrowAnyException();
+        }
+
+        @Test
+        @DisplayName("inbox passes with its API url + key")
+        void inboxPasses() {
+            assertThatCode(builder().provider("inbox").inbox("https://inbox-api.example.org/api/v1", "pk_live_realKey123456").build()::validate)
+                    .doesNotThrowAnyException();
+        }
+
+        @Test
+        @DisplayName("inbox without its API key fails fast")
+        void inboxWithoutKeyFails() {
+            assertRejects(builder().provider("inbox").inbox("https://inbox-api.example.org/api/v1", "").build(),
+                    "KEEVO_WHATSAPP_INBOX_API_KEY", null);
         }
 
         @Test
