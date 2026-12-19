@@ -40,8 +40,30 @@ public class HttpInboxGateway implements InboxGateway {
 
     @Override
     public String createBusiness(String name, String externalRef) {
-        JsonNode r = call("POST", "/connected-businesses", Map.of("name", name, "externalRef", externalRef));
-        return text(r, "id");
+        try {
+            JsonNode r = call("POST", "/connected-businesses", Map.of("name", name, "externalRef", externalRef));
+            return text(r, "id");
+        } catch (MetaGraphException e) {
+            // 409 : Inbox connaît déjà cette entreprise (créée depuis un autre backend, ou lien perdu) → on la reprend
+            if (e.kind() == MetaGraphException.Kind.REFUSED && e.metaCode() == 409) {
+                return findBusinessByExternalRef(externalRef).orElseThrow(() -> e);
+            }
+            throw e;
+        }
+    }
+
+    private java.util.Optional<String> findBusinessByExternalRef(String externalRef) {
+        JsonNode list = call("GET", "/connected-businesses?limit=200", null);
+        for (JsonNode b : list.isArray() ? list : list.path("data")) {
+            if (externalRef.equals(b.path("externalRef").asText(null))) {
+                String id = b.path("id").asText(null);
+                if (id != null && !id.isBlank()) {
+                    log.info("[WhatsApp Inbox] existing connected business adopted for this company");
+                    return java.util.Optional.of(id);
+                }
+            }
+        }
+        return java.util.Optional.empty();
     }
 
     @Override
