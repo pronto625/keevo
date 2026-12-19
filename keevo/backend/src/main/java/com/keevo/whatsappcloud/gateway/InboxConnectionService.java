@@ -3,6 +3,8 @@ package com.keevo.whatsappcloud.gateway;
 import com.keevo.shared.domain.exception.DomainException;
 import com.keevo.shared.domain.exception.ErrorCode;
 import com.keevo.shared.infrastructure.persistence.TenantSchema;
+import com.keevo.whatsappcloud.config.MetaErrors;
+import com.keevo.whatsappcloud.graph.domain.model.MetaGraphException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -57,6 +59,14 @@ public class InboxConnectionService {
     }
 
     public SessionStarted startSession(String schema, String mode, String locale) {
+        try {
+            return doStartSession(schema, mode, locale);
+        } catch (MetaGraphException e) {
+            throw MetaErrors.of(e, false);
+        }
+    }
+
+    private SessionStarted doStartSession(String schema, String mode, String locale) {
         requireEnabled();
         if (settings.returnUrl().isEmpty()) {
             throw new DomainException(ErrorCode.WHATSAPP_CLOUD_UNAVAILABLE, "Inbox return URL not configured");
@@ -80,7 +90,11 @@ public class InboxConnectionService {
         }
         InboxLinkRepository.Link l = link.get();
         if ("PENDING".equals(l.status()) && l.sessionId() != null && inbox.isEnabled()) {
-            l = refresh(l);
+            try {
+                l = refresh(l);
+            } catch (MetaGraphException e) {
+                log.warn("[WhatsApp Inbox] session not read ({})", e.kind()); // l'état reste « en attente »
+            }
         }
         return new Status(true, l.connected(), "PENDING".equals(l.status()), l.displayPhoneNumber(), null);
     }
@@ -89,7 +103,11 @@ public class InboxConnectionService {
         UUID tenantId = tenantId(schema);
         links.find(tenantId).ifPresent(l -> {
             if (l.wabaConnectionId() != null) {
-                inbox.disconnect(l.businessId(), l.wabaConnectionId());
+                try {
+                    inbox.disconnect(l.businessId(), l.wabaConnectionId());
+                } catch (MetaGraphException e) {
+                    throw MetaErrors.of(e, false);
+                }
             }
             links.markDisconnected(tenantId);
             log.info("[WhatsApp Inbox] number disconnected for tenant {}", schema);

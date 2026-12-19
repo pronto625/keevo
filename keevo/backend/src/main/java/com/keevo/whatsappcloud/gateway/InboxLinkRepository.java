@@ -15,6 +15,9 @@ public interface InboxLinkRepository {
 
     Optional<Link> find(UUID tenantId);
 
+    /** Le schéma de l'entreprise (vide si elle est supprimée). */
+    Optional<String> tenantSchema(UUID tenantId);
+
     Optional<Link> findByInboxPhone(String inboxPhoneId);
 
     Optional<Link> findByWabaConnection(String wabaConnectionId);

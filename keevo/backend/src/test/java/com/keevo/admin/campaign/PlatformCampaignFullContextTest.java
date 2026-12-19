@@ -112,7 +112,7 @@ class PlatformCampaignFullContextTest extends FullContextIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        fake = (FakeMetaGraphClient) AopTestUtils.getUltimateTargetObject(graph);
+        fake = (FakeMetaGraphClient) ((com.keevo.whatsappcloud.gateway.RoutingMetaGraphClient) AopTestUtils.getUltimateTargetObject(graph)).direct();
         realSms = ReflectionTestUtils.getField(smsChannel, "sms");
         realEmail = ReflectionTestUtils.getField(emailChannel, "email");
         ReflectionTestUtils.setField(smsChannel, "sms", recorder);

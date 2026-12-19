@@ -82,7 +82,7 @@ class WhatsAppCloudFullContextTest extends FullContextIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        fake = (FakeMetaGraphClient) AopTestUtils.getUltimateTargetObject(graph);
+        fake = (FakeMetaGraphClient) ((com.keevo.whatsappcloud.gateway.RoutingMetaGraphClient) AopTestUtils.getUltimateTargetObject(graph)).direct();
         schema = newTenant();
         owner = owner(schema);
         employee = employee(schema);

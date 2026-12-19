@@ -45,8 +45,11 @@ public class WhatsAppCloudGraphConfig {
     }
 
     @Bean
-    public MetaGraphClient metaGraphClient(Environment env, SecretCipher cipher) {
-        return create(env, cipher);
+    public MetaGraphClient metaGraphClient(Environment env, SecretCipher cipher,
+                                           com.keevo.whatsappcloud.gateway.InboxGateway inboxGateway) {
+        // Meta en direct, sauf pour les entreprises connectées par Bref Inbox (jeton « inbox:… »)
+        return new com.keevo.whatsappcloud.gateway.RoutingMetaGraphClient(create(env, cipher),
+                new com.keevo.whatsappcloud.gateway.InboxGraphClient(inboxGateway));
     }
 
     /** The strategy of this environment, validated (also used by tests). */

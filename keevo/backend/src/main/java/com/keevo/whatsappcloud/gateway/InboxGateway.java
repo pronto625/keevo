@@ -2,6 +2,7 @@ package com.keevo.whatsappcloud.gateway;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 /** Port vers l'API de Bref Inbox (une seule clé serveur ; chaque entreprise Keevo est une « entreprise connectée »). */
 public interface InboxGateway {
@@ -21,6 +22,24 @@ public interface InboxGateway {
     List<WabaConnection> connections(String businessId);
 
     void disconnect(String businessId, String wabaConnectionId);
+
+    /**
+     * Envoie un message (text, template…) depuis un numéro d'Inbox ({@code phoneId} = son UUID) → l'identifiant du
+     * message chez Inbox (état « queued » : l'envoi à Meta se fait ensuite ; statuts par webhook). {@code idempotencyKey}
+     * peut être {@code null}.
+     */
+    String sendMessage(String phoneId, String to, String type, Map<String, Object> payload, String idempotencyKey);
+
+    TemplateInfo createTemplate(String wabaConnectionId, String name, String language, String category,
+                                List<Map<String, Object>> components);
+
+    List<TemplateInfo> templates(String wabaConnectionId);
+
+    void deleteTemplate(String wabaConnectionId, String name);
+
+    record TemplateInfo(String id, String name, String language, String category, String status,
+                        String rejectionReason) {
+    }
 
     record Session(String id, String url, Instant expiresAt) {
         @Override

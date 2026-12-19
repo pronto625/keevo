@@ -4,10 +4,15 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.keevo.whatsappcloud.template.application.WhatsAppTemplateService;
+import com.keevo.whatsappcloud.webhook.application.WhatsAppWebhookService;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
 import java.time.Clock;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
 
 /**
  * Webhook de Bref Inbox : signature {@code BrefPoint-Signature} vérifiée sur le corps brut, événement dédoublonné par son
@@ -28,11 +33,14 @@ public class InboxWebhookService {
 
     private final InboxSettings settings;
     private final InboxLinkRepository links;
+    private final WhatsAppWebhookService storage;
     private final Clock clock;
 
-    public InboxWebhookService(InboxSettings settings, InboxLinkRepository links, Clock clock) {
+    public InboxWebhookService(InboxSettings settings, InboxLinkRepository links, WhatsAppWebhookService storage,
+                               Clock clock) {
         this.settings = settings;
         this.links = links;
+        this.storage = storage;
         this.clock = clock;
     }
 
@@ -55,25 +63,78 @@ public class InboxWebhookService {
             return Result.IGNORED; // livraison répétée
         }
         try {
-            process(type, event.path("data"));
+            boolean failed = process(type, event.path("data"));
+            if (failed) {
+                links.forget(id); // Inbox renverra l'événement
+                return Result.RETRY;
+            }
             return Result.ACCEPTED;
         } catch (RuntimeException e) {
-            links.forget(id); // Inbox renverra l'événement
+            links.forget(id);
             log.error("[WhatsApp Inbox] event {} failed: {}", type, e.getClass().getSimpleName());
             return Result.RETRY;
         }
     }
 
-    private void process(String type, JsonNode data) {
-        if (type.equals("connection.disconnected")) {
-            String waba = data.path("wabaConnectionId").asText("");
-            links.findByWabaConnection(waba).ifPresentOrElse(l -> {
-                links.markDisconnected(l.tenantId());
-                log.info("[WhatsApp Inbox] tenant {} disconnected by Inbox ({})", l.tenantId(),
-                        data.path("reason").asText("unknown"));
-            }, () -> log.debug("[WhatsApp Inbox] disconnection of an unknown connection ignored"));
-            return;
+    /** @return {@code true} when the event must be delivered again */
+    private boolean process(String type, JsonNode data) {
+        switch (type) {
+            case "connection.disconnected" -> {
+                String waba = data.path("wabaConnectionId").asText("");
+                links.findByWabaConnection(waba).ifPresentOrElse(l -> {
+                    links.markDisconnected(l.tenantId());
+                    log.info("[WhatsApp Inbox] tenant {} disconnected by Inbox ({})", l.tenantId(),
+                            data.path("reason").asText("unknown"));
+                }, () -> log.debug("[WhatsApp Inbox] disconnection of an unknown connection ignored"));
+                return false;
+            }
+            case "message.received" -> {
+                WhatsAppWebhookService.InboundDelivery m = WhatsAppWebhookService.inboundOf(data, clock.instant());
+                return m != null && withSchema(byPhone(data), schema ->
+                        storage.ingest(schema, List.of(m), List.of()));
+            }
+            case "message.sent", "message.delivered", "message.read", "message.failed" -> {
+                // a message written from the WhatsApp Business app (source business_app) is not stored yet
+                String id = data.path("messageId").asText("");
+                String status = type.substring("message.".length());
+                if (id.isEmpty() || data.hasNonNull("source")) {
+                    return false;
+                }
+                return withSchema(byPhone(data), schema -> storage.ingest(schema, List.of(),
+                        List.of(new WhatsAppWebhookService.StatusDelivery(id, status))));
+            }
+            case "template.status_updated" -> {
+                String status = data.path("status").asText("").toUpperCase(Locale.ROOT);
+                if (!List.of("APPROVED", "REJECTED", "PAUSED", "DISABLED", "PENDING").contains(status)) {
+                    return false; // « deleted », etc.
+                }
+                Optional<InboxLinkRepository.Link> link = links.findByWabaConnection(
+                        data.path("wabaConnectionId").asText(""));
+                String reason = data.path("reason").asText(null);
+                return withSchema(link, schema -> storage.ingestReviews(schema, List.of(
+                        WhatsAppTemplateService.review(data.path("templateId").asText(null),
+                                data.path("name").asText(null), data.path("language").asText(null), status, reason))));
+            }
+            default -> {
+                log.debug("[WhatsApp Inbox] event {} accepted, not used yet", type);
+                return false;
+            }
         }
-        log.debug("[WhatsApp Inbox] event {} accepted, not stored yet", type);
+    }
+
+    private Optional<InboxLinkRepository.Link> byPhone(JsonNode data) {
+        String phone = data.path("phoneNumberId").asText("");
+        return phone.isEmpty() ? Optional.empty() : links.findByInboxPhone(phone);
+    }
+
+    /** Runs {@code action} for the company of a connected link; an unknown or disconnected one is ignored. */
+    private boolean withSchema(Optional<InboxLinkRepository.Link> link,
+                               java.util.function.Predicate<String> action) {
+        if (link.isEmpty() || !link.get().connected()) {
+            log.debug("[WhatsApp Inbox] event for a number no company has connected: ignored");
+            return false;
+        }
+        Optional<String> schema = links.tenantSchema(link.get().tenantId());
+        return schema.isPresent() && action.test(schema.get());
     }
 }

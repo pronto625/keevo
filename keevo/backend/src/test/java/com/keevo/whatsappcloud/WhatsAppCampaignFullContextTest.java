@@ -82,7 +82,7 @@ class WhatsAppCampaignFullContextTest extends FullContextIntegrationTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        fake = (FakeMetaGraphClient) AopTestUtils.getUltimateTargetObject(graph);
+        fake = (FakeMetaGraphClient) ((com.keevo.whatsappcloud.gateway.RoutingMetaGraphClient) AopTestUtils.getUltimateTargetObject(graph)).direct();
         schema = newTenant();
         owner = owner(schema);
         store = jdbc.queryForObject("SELECT id FROM \"" + schema + "\".stores ORDER BY created_at LIMIT 1", UUID.class);

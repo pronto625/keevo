@@ -12,6 +12,8 @@ import com.keevo.whatsappcloud.account.domain.port.out.WhatsAppAccountRepository
 import com.keevo.whatsappcloud.config.MetaErrors;
 import com.keevo.whatsappcloud.graph.domain.model.MetaGraphException;
 import com.keevo.whatsappcloud.graph.domain.model.PhoneNumberInfo;
+import com.keevo.whatsappcloud.gateway.InboxGraphClient;
+import com.keevo.whatsappcloud.gateway.InboxLinkRepository;
 import com.keevo.whatsappcloud.graph.domain.port.out.MetaGraphClient;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -68,6 +70,7 @@ public class WhatsAppAccountService {
     }
 
     private final WhatsAppAccountRepository accounts;
+    private final InboxLinkRepository inboxLinks;
     private final MetaGraphClient graph;
     private final SecretCipher cipher;
     private final ApplicationEventPublisher events;
@@ -75,10 +78,12 @@ public class WhatsAppAccountService {
     private final JdbcTemplate jdbc;
     private final Clock clock;
 
-    public WhatsAppAccountService(WhatsAppAccountRepository accounts, MetaGraphClient graph, SecretCipher cipher,
+    public WhatsAppAccountService(WhatsAppAccountRepository accounts, InboxLinkRepository inboxLinks,
+                                  MetaGraphClient graph, SecretCipher cipher,
                                   ApplicationEventPublisher events, PlatformTransactionManager transactionManager,
                                   JdbcTemplate jdbc, Clock clock) {
         this.accounts = accounts;
+        this.inboxLinks = inboxLinks;
         this.graph = graph;
         this.cipher = cipher;
         this.events = events;
@@ -88,6 +93,10 @@ public class WhatsAppAccountService {
     }
 
     public Status status(String schema) {
+        Optional<Status> viaInbox = inboxStatus(schema);
+        if (viaInbox.isPresent()) {
+            return viaInbox.get();
+        }
         return accounts.find(schema)
                 .map(a -> new Status(true, a.displayPhoneNumber(), a.verifiedName(), a.connectedAt()))
                 .orElse(Status.NOT_CONNECTED);
@@ -160,7 +169,38 @@ public class WhatsAppAccountService {
      * without re-encryption, tampered row) reads as not connected and is logged without its value.
      */
     public Optional<Credentials> credentials(String schema) {
+        Optional<Credentials> inbox = inboxCredentials(schema);
+        if (inbox.isPresent()) {
+            return inbox;
+        }
         return accounts.find(schema).flatMap(this::open);
+    }
+
+    private Optional<Status> inboxStatus(String schema) {
+        try {
+            return inboxLinks.find(tenantId(schema)).filter(InboxLinkRepository.Link::connected)
+                    .map(l -> new Status(true, l.displayPhoneNumber(), null, null));
+        } catch (RuntimeException e) {
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Une entreprise dont le numéro est connecté par Bref Inbox (lien CONNECTED) envoie par Inbox : son « jeton » est
+     * {@link InboxGraphClient#token} (aucun secret), son numéro l'UUID d'Inbox. Sans lien, ou après déconnexion, elle
+     * retombe sur son compte Meta en direct.
+     */
+    private Optional<Credentials> inboxCredentials(String schema) {
+        UUID tenantId;
+        try {
+            tenantId = tenantId(schema);
+        } catch (RuntimeException e) {
+            return Optional.empty();
+        }
+        return inboxLinks.find(tenantId)
+                .filter(l -> l.connected() && l.inboxPhoneId() != null && l.wabaConnectionId() != null)
+                .map(l -> new Credentials(l.wabaConnectionId(), l.inboxPhoneId(),
+                        InboxGraphClient.token(l.wabaConnectionId())));
     }
 
     private Optional<Credentials> open(WhatsAppAccount a) {

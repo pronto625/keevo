@@ -1,14 +1,14 @@
 package com.keevo.whatsappcloud.gateway;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.keevo.shared.domain.exception.DomainException;
-import com.keevo.shared.domain.exception.ErrorCode;
+import com.keevo.whatsappcloud.graph.domain.model.MetaGraphException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientException;
 
 import java.time.Instant;
@@ -83,13 +83,64 @@ public class HttpInboxGateway implements InboxGateway {
                 + "/disconnect", Map.of());
     }
 
+    @Override
+    public String sendMessage(String phoneId, String to, String type, Map<String, Object> payload, String idempotencyKey) {
+        Map<String, Object> body = new java.util.LinkedHashMap<>();
+        body.put("phoneNumberId", phoneId);
+        body.put("to", to);
+        body.put("type", type);
+        body.putAll(payload);
+        JsonNode r = call("POST", "/messages", body, idempotencyKey);
+        String id = r.path("id").asText("");
+        if (id.isBlank()) {
+            // accepté sans identifiant : le message a peut-être été pris, jamais renvoyé
+            throw MetaGraphException.unknown("send: no message id in Inbox's answer");
+        }
+        return id;
+    }
+
+    @Override
+    public TemplateInfo createTemplate(String wabaConnectionId, String name, String language, String category,
+                                       List<Map<String, Object>> components) {
+        JsonNode r = call("POST", "/waba-connections/" + seg(wabaConnectionId) + "/templates",
+                Map.of("name", name, "language", language, "category", category, "components", components));
+        return template(r);
+    }
+
+    @Override
+    public List<TemplateInfo> templates(String wabaConnectionId) {
+        JsonNode r = call("GET", "/waba-connections/" + seg(wabaConnectionId) + "/templates", null);
+        List<TemplateInfo> out = new ArrayList<>();
+        for (JsonNode t : r) {
+            out.add(template(t));
+        }
+        return out;
+    }
+
+    @Override
+    public void deleteTemplate(String wabaConnectionId, String name) {
+        call("DELETE", "/waba-connections/" + seg(wabaConnectionId) + "/templates/" + seg(name), null);
+    }
+
+    private static TemplateInfo template(JsonNode t) {
+        return new TemplateInfo(text(t, "id"), text(t, "name"), text(t, "language"), t.path("category").asText(null),
+                t.path("status").asText("pending"), t.path("rejectionReason").asText(null));
+    }
+
     private JsonNode call(String method, String path, Object body) {
+        return call(method, path, body, null);
+    }
+
+    private JsonNode call(String method, String path, Object body, String idempotencyKey) {
         if (!enabled) {
-            throw new DomainException(ErrorCode.WHATSAPP_CLOUD_UNAVAILABLE, "Bref Inbox not configured");
+            throw MetaGraphException.unavailable("Bref Inbox not configured");
         }
         try {
             RestClient.RequestBodySpec spec = http.method(org.springframework.http.HttpMethod.valueOf(method))
                     .uri(path).accept(MediaType.APPLICATION_JSON);
+            if (idempotencyKey != null) {
+                spec = spec.header("Idempotency-Key", idempotencyKey);
+            }
             if (body != null) {
                 spec = spec.contentType(MediaType.APPLICATION_JSON).body(body);
             }
@@ -101,17 +152,27 @@ public class HttpInboxGateway implements InboxGateway {
             return node == null ? com.fasterxml.jackson.databind.node.MissingNode.getInstance() : node;
         } catch (InboxHttpException e) {
             log.warn("[WhatsApp Inbox] {} {} refused ({})", method, path.replaceAll("/[0-9a-f-]{20,}", "/…"), e.status);
-            throw new DomainException(ErrorCode.WHATSAPP_CLOUD_META_ERROR, "Bref Inbox answered " + e.status);
+            if (e.status >= 500) {
+                // Inbox a échoué après avoir reçu la requête : elle a peut-être été prise
+                throw MetaGraphException.unknown("Bref Inbox answered " + e.status);
+            }
+            throw MetaGraphException.refused("Bref Inbox answered " + e.status, null, e.status);
+        } catch (ResourceAccessException e) {
+            boolean timeout = e.getCause() instanceof java.net.SocketTimeoutException;
+            log.warn("[WhatsApp Inbox] {} {} ({})", method, timeout ? "timed out" : "unreachable",
+                    e.getCause() == null ? "I/O" : e.getCause().getClass().getSimpleName());
+            throw timeout ? MetaGraphException.unknown("Bref Inbox read timeout")
+                    : MetaGraphException.unavailable("Bref Inbox unreachable");
         } catch (RestClientException e) {
-            log.warn("[WhatsApp Inbox] {} unreachable ({})", method, e.getClass().getSimpleName());
-            throw new DomainException(ErrorCode.WHATSAPP_CLOUD_META_ERROR, "Bref Inbox unreachable");
+            log.warn("[WhatsApp Inbox] {} unreadable answer", method);
+            throw MetaGraphException.unknown("Bref Inbox unreadable answer");
         }
     }
 
     private static String text(JsonNode n, String field) {
         String v = n.path(field).asText(null);
         if (v == null || v.isBlank()) {
-            throw new DomainException(ErrorCode.WHATSAPP_CLOUD_META_ERROR, "Bref Inbox answer without " + field);
+            throw MetaGraphException.unknown("Bref Inbox answer without " + field);
         }
         return v;
     }

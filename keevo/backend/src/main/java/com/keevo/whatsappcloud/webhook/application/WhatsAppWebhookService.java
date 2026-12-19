@@ -169,6 +169,63 @@ public class WhatsAppWebhookService {
         return failed ? Result.RETRY : Result.ACCEPTED;
     }
 
+    // ── Bref Inbox (the same storage, fed by Inbox's webhook instead of Meta's) ───────────────────
+
+    /** A message received through Bref Inbox: {@code id} is Inbox's message id (stored as {@code wa_message_id}). */
+    public record InboundDelivery(String from, String id, Instant at, String type, String body, String contactName) {
+    }
+
+    /** A delivery status of a message sent through Bref Inbox ({@code id} = Inbox's message id). */
+    public record StatusDelivery(String id, String status) {
+    }
+
+    /** {@code message.received} of Bref Inbox → a delivery; {@code null} when it carries no usable sender or id. */
+    public static InboundDelivery inboundOf(JsonNode data, Instant now) {
+        String from = ContactPhone.digitsOrNull(data.path("from").asText(null));
+        String id = data.path("messageId").asText("");
+        if (from == null || id.isEmpty() || id.length() > 128) {
+            return null;
+        }
+        String type = data.path("type").asText("text");
+        String name = data.path("contactName").asText("");
+        return new InboundDelivery(from, id, at(data.path("occurredAt").asText(null), now), storedType(type),
+                bounded(body(data.path("content"), type), 8192), name.isBlank() ? null : bounded(name.strip(), 200));
+    }
+
+    /** The messages and statuses of one company received through Bref Inbox → {@code true} when they must be retried. */
+    public boolean ingest(String schema, List<InboundDelivery> messages, List<StatusDelivery> statuses) {
+        try {
+            if (!usable(schema)) {
+                return false;
+            }
+            List<Inbound> in = messages.stream()
+                    .map(m -> new Inbound("", m.from(), m.id(), m.at(), m.type(), m.body(), m.contactName())).toList();
+            List<Status> st = statuses.stream().map(x -> new Status("", x.id(), x.status())).toList();
+            Stored stored = store(schema, in, st);
+            notifier.dispatch(stored.notices());
+            replier.dispatch(stored.replies());
+            return false;
+        } catch (RuntimeException e) {
+            log.error("[WhatsApp Cloud] Inbox delivery not stored for tenant {} ({})", schema,
+                    e.getClass().getSimpleName(), e);
+            return true;
+        }
+    }
+
+    /** Template reviews of one company received through Bref Inbox → {@code true} when they must be retried. */
+    public boolean ingestReviews(String schema, List<TemplateReview> reviews) {
+        try {
+            if (usable(schema)) {
+                templates.applyReviews(schema, reviews);
+            }
+            return false;
+        } catch (RuntimeException e) {
+            log.error("[WhatsApp Cloud] Inbox template review not stored for tenant {} ({})", schema,
+                    e.getClass().getSimpleName());
+            return true;
+        }
+    }
+
     // ── messages and statuses ─────────────────────────────────────────────────────────────────────
 
     private boolean processMessages(Parsed parsed) {

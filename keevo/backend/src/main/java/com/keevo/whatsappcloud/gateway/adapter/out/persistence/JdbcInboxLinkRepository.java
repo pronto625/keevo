@@ -28,6 +28,12 @@ public class JdbcInboxLinkRepository implements InboxLinkRepository {
     }
 
     @Override
+    public Optional<String> tenantSchema(UUID tenantId) {
+        return jdbc.query("SELECT schema_name FROM public.tenants WHERE id = ? AND status <> 'DELETED'",
+                (rs, i) -> rs.getString(1), tenantId).stream().findFirst();
+    }
+
+    @Override
     public Optional<Link> findByInboxPhone(String inboxPhoneId) {
         return jdbc.query("SELECT " + COLUMNS + " FROM public.whatsapp_inbox_links WHERE inbox_phone_id = ?",
                 (rs, i) -> map(rs), inboxPhoneId).stream().findFirst();

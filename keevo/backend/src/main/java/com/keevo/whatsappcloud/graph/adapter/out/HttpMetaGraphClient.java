@@ -210,7 +210,7 @@ public class HttpMetaGraphClient implements MetaGraphClient {
     }
 
     /** Bref's {@code createTemplate} component layout. */
-    static List<Map<String, Object>> components(TemplateDraft d) {
+    public static List<Map<String, Object>> components(TemplateDraft d) {
         List<Map<String, Object>> components = new ArrayList<>();
         String header = d.headerFormat() == null ? "NONE" : d.headerFormat();
         if ("TEXT".equals(header)) {
